@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { applyUpgradePlan } from "@/lib/upgradeHelper";
 import { paymentEmitter } from "@/lib/paymentEvents";
 import { releaseOrderPromoHold } from "@/lib/marketing";
-import { isGatewayAmountValid, isOrderPaid, isStaleGatewaySession, settleOrderAsPaid, settlementSourceStatuses } from "@/lib/paymentSettlement";
+import { isDifferentGatewayPayment, isGatewayAmountValid, isOrderPaid, isStaleGatewaySession, settleOrderAsPaid, settlementSourceStatuses } from "@/lib/paymentSettlement";
+import { isGatewayClaim } from "@/lib/paymentSession";
 import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { NextRequest, NextResponse } from "next/server";
@@ -134,10 +135,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
+    // Evaluasi status transaksi Midtrans
+    const isPaid =
+      trxStatus === "settlement" ||
+      (trxStatus === "capture" && fraudStatus === "accept");
+
     // Cek Idempotency: Jika sudah PAID, return ok
     if (order.status === "PAID") {
       // Pemenuhan layanan yang gagal pada pengiriman sebelumnya dicoba lagi di sini (idempoten lewat fulfilledAt).
       if (!order.fulfilledAt) await applyUpgradePlan(orderId);
+
+      // Transaksi lain milik order yang sama juga dibayar (QR lama yang pembatalannya gagal): uangnya harus dikembalikan.
+      if (isPaid && isDifferentGatewayPayment(order, body.transaction_id, rawOrderId)) {
+        let duplicateStatus: "PAID" | "FAILED" | "PENDING";
+        try {
+          duplicateStatus = (await new MidtransGateway().verify(rawOrderId)).status;
+        } catch (err) {
+          logger.error("MidtransWebhook", `Pembayaran kedua order ${orderId} gagal dikonfirmasi ke API Midtrans.`, err, { orderId, rawOrderId });
+          return NextResponse.json({ status: "retry", reason: "gateway_status_unavailable" }, { status: 503 });
+        }
+        if (duplicateStatus === "PAID") {
+          logger.error("MidtransWebhook", `Pembayaran ganda untuk order ${orderId}: order sudah lunas lewat transaksi lain; perlu pengembalian dana manual.`, undefined, {
+            orderId, rawOrderId, grossAmount, paidTxId: order.gatewayTxId, duplicateTxId: body.transaction_id,
+          });
+          if (webhookLogId) {
+            await prisma.webhookLog.update({
+              where: { id: webhookLogId },
+              data: { status: "paid_on_closed_order", processedAt: new Date() },
+            });
+          }
+          return NextResponse.json({ status: "ignored", reason: "duplicate_payment" }, { status: 200 });
+        }
+      }
+
       if (webhookLogId) {
         await prisma.webhookLog.update({
           where: { id: webhookLogId },
@@ -146,11 +176,6 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({ status: "ok", note: "already_paid" });
     }
-
-    // Evaluasi status transaksi Midtrans
-    const isPaid =
-      trxStatus === "settlement" ||
-      (trxStatus === "capture" && fraudStatus === "accept");
 
     if (isPaid) {
       // Nominal yang dibayar harus sama dengan nominal yang ditagihkan saat init gateway
@@ -205,7 +230,12 @@ export async function POST(req: NextRequest) {
 
       // Transisi ke PAID + marketing dalam satu transaksi (atomic check-and-set,
       // aman terhadap webhook duplikat bersamaan)
-      const settled = await settleOrderAsPaid(orderId, { paymentMethod: "GATEWAY" }, { from: sources });
+      const paidTxId = typeof body.transaction_id === "string" && body.transaction_id ? body.transaction_id : null;
+      const settled = await settleOrderAsPaid(
+        orderId,
+        { paymentMethod: "GATEWAY", ...(paidTxId ? { gatewayTxId: paidTxId } : {}) },
+        { from: sources },
+      );
 
       if (!settled) {
         // Order sudah diproses proses lain (mis. polling /status bersamaan) — pastikan fulfillment & webhookLog tuntas
@@ -241,6 +271,14 @@ export async function POST(req: NextRequest) {
 
       // If this is an UPGRADE order, update planType on the linked original order
       await applyUpgradePlan(orderId);
+
+      // QR lain yang masih tersimpan pada order (yang dibayar QR lama) dimatikan agar tidak terbayar dua kali.
+      if (order.gatewayTxId && !isGatewayClaim(order.gatewayTxId) && isDifferentGatewayPayment(order, paidTxId, rawOrderId)) {
+        const leftover = await new MidtransGateway().cancel(order.gatewayTxId);
+        if (!leftover.success) {
+          logger.error("MidtransWebhook", "QR yang tersisa setelah pelunasan gagal dibatalkan", undefined, { orderId, gatewayTxId: order.gatewayTxId, error: leftover.error });
+        }
+      }
 
       const activatedInv =
         order.orderType === "NEW"

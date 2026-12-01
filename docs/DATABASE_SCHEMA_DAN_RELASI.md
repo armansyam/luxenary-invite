@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: SKEMA DATABASE & KAMUS DATA
 **Luxenary Invite Platform — PostgreSQL Schema, Entity Relations, & Lifecycle State Machines**
 
-Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **30 model**, **18 enum**, **46 migrasi kronologis** per v1.1.0 — 22 November 2026).
+Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **30 model**, **18 enum**, **47 migrasi kronologis** per v1.1.0 — 1 Desember 2026).
 
 ---
 

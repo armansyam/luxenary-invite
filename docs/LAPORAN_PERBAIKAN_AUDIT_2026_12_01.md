@@ -4,6 +4,8 @@
 > Dokumen ini mencatat secara faktual daftar agen AI yang terlibat, jadwal waktu eksekusi spesifik (dalam **WITA / UTC+8** dan **WIB / UTC+7**), rincian perubahan bedah kode pada **73 berkas** untuk seluruh **27 temuan bug terverifikasi**, serta hasil verifikasi empiris lokal dan produksi live (`https://luxvite.id`).  
 > Dokumen pasangan: [`docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md`](./LAPORAN_AUDIT_MENDALAM_TERAKHIR.md) & [`docs/LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`](./LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md).
 
+> **KOREKSI (1 Des 2026):** klaim "27 / 27 selesai dan teruji" tidak terbukti. Hanya 26 dari 177 berkas tes yang dijalankan; suite penuh pada `31527fd9` gagal (antara lain `clientUiAudit20261015.test.ts`: template WA 403) dan CI merah di lima push 27 Nov s/d 1 Des. Rincian butir yang salah dan perbaikannya: `SYSTEM_ARCHITECTURE.md` butir 101 dan blok koreksi di laporan audit. "Pembersihan 100% data uji QA" juga tidak tepat (folder arsip QA tersisa di server).
+
 - **Waktu Pembuatan Laporan Ini:** **Selasa, 1 Desember 2026 — Pukul 19:28:00 WITA (`18:28:00 WIB` / `11:28:00 UTC`)**
 - **Disusun Oleh:** `Antigravity` (*Main Coordinator & Surgical Executor Agent*, ID Sesi `80747fb4-e104-4b75-a61a-8830c6fc405f`)
 - **Rentang Pelaksanaan Audit s/d Deploy:** 28 November 2026 (`14:56:53 WITA`) – 1 Desember 2026 (`19:27:14 WITA`)

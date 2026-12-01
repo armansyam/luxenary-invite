@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { NextRequest, NextResponse } from "next/server";
 import { normalizePlanType } from "@/lib/planUtils";
-import { logger } from "@/lib/logger";
+import { closeGatewaySession } from "@/lib/paymentSession";
 import { routeError } from "@/lib/routeError";
 import {
   calculatePartnerWholesaleDiscount,
@@ -206,26 +206,20 @@ export async function POST(req: NextRequest) {
     const hasGatewaySession = Boolean(order.gatewayTxId);
     const sessionOutdated = hasGatewaySession && (finalBaseAmount !== Number(order.amount) || resolvedMethodOnConfirm !== "GATEWAY");
     if (sessionOutdated) {
-      try {
-        const { getGatewayById, getActiveGateway } = await import("@/lib/gatewayRegistry");
-        const gateway = order.gatewayId ? await getGatewayById(order.gatewayId) : await getActiveGateway();
-        const cancelRes = await gateway.cancel(order.gatewayTxId || order.id);
-        if (!cancelRes.success && cancelRes.error?.includes("terbayar")) {
-          return NextResponse.json({
-            error: "Pesanan ini sudah terbayar di payment gateway dan rinciannya tidak dapat diubah.",
-            isPaid: true,
-          }, { status: 409 });
-        }
-        if (!cancelRes.success) {
-          return NextResponse.json({
-            error: "Sesi pembayaran aktif belum dapat dibatalkan saat ini. Silakan tunggu sebentar lalu coba lagi.",
-          }, { status: 502 });
-        }
-      } catch (err) {
-        logger.error("CheckoutConfirm", "Gagal membatalkan sesi gateway lama", err, { orderId: order.id });
+      const closed = await closeGatewaySession(order);
+      if (closed === "paid") {
         return NextResponse.json({
-          error: "Gagal menghubungi payment gateway untuk membatalkan sesi sebelumnya. Silakan coba lagi sebentar.",
+          error: "Pesanan ini sudah terbayar di payment gateway dan rinciannya tidak dapat diubah.",
+          isPaid: true,
+        }, { status: 409 });
+      }
+      if (closed === "failed") {
+        return NextResponse.json({
+          error: "Sesi pembayaran aktif belum dapat dibatalkan saat ini. Silakan tunggu sebentar lalu coba lagi.",
         }, { status: 502 });
+      }
+      if (closed === "busy") {
+        return NextResponse.json({ error: "Pesanan sedang diproses. Silakan tunggu sebentar lalu coba lagi." }, { status: 409 });
       }
     }
 

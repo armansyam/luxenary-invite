@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 const STORAGE_KEY = "lux_active_inv_id";
@@ -43,6 +43,7 @@ export function ClientInvitationProvider({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
+  const refetchedTargetRef = useRef("");
 
   const refreshInvitations = useCallback(async (): Promise<ClientInvitationSummary[]> => {
     try {
@@ -104,10 +105,10 @@ export function ClientInvitationProvider({
           window.localStorage.setItem(STORAGE_KEY, target);
         }
       }
-    } else if (!loading) {
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(STORAGE_KEY, target);
-      }
+    } else if (!loading && refetchedTargetRef.current !== target) {
+      // Sekali per ID: muat ulang mengganti `invitations` dan menjalankan efek ini lagi, sehingga tanpa penanda ini ID yang
+      // memang tidak ada (undangan sudah dihapus, tautan lama) memuat ulang tanpa henti.
+      refetchedTargetRef.current = target;
       void refreshInvitations();
     }
   }, [enabled, pathname, invitations, selectedId, loading, refreshInvitations]);

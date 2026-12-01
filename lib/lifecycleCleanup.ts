@@ -259,9 +259,19 @@ export async function runLifecycleCleanup(options: LifecycleCleanupOptions = {})
 
   // Undangan yang diturunkan moderasi (TAKEN_DOWN) tidak boleh dikirim email retensi maupun disalin ke arsip NAS publik
   // (yang menayangkannya kembali sebagai ARCHIVED 200 OK). Media & foto tamunya dibersihkan setelah masa retensi lewat
-  // dengan status tetap TAKEN_DOWN.
+  // dengan status tetap TAKEN_DOWN. `memoriesUploadLocked` saja bukan penanda sudah bersih: pemilik bisa mengunci kamera
+  // sebelum undangannya diturunkan, jadi sisa isi di DB ikut menentukan.
   const takenDown = await prisma.invitation.findMany({
-    where: { ...scope, status: "TAKEN_DOWN", memoriesUploadLocked: false },
+    where: {
+      ...scope,
+      status: "TAKEN_DOWN",
+      OR: [
+        { memoriesUploadLocked: false },
+        { guestMemories: { some: {} } },
+        { draft: { isNot: null } },
+        { media: { some: { localPath: { contains: "/invitations/" } } } },
+      ],
+    },
     select: {
       id: true,
       eventData: true,
@@ -282,6 +292,7 @@ export async function runLifecycleCleanup(options: LifecycleCleanupOptions = {})
         await fs.promises.rm(path.join(process.cwd(), "data", "drafts", `${inv.id}.html`), { force: true }).catch(() => {});
         const media = await prisma.invitationMedia.findMany({ where: { invitationId: inv.id }, select: { localPath: true } });
         await Promise.all(media.map((item) => (isInvitationOwnedUpload(item.localPath, inv.id) ? deleteFile(item.localPath) : Promise.resolve(false))));
+        await prisma.invitationMedia.deleteMany({ where: { invitationId: inv.id, localPath: { contains: "/invitations/" } } });
         await deleteInvitationBucketObjects(inv.id);
         await fs.promises.rm(path.join(process.cwd(), "public", "uploads", "invitations", inv.id), { recursive: true, force: true }).catch(() => {});
         await prisma.invitation.updateMany({ where: { id: inv.id, status: "TAKEN_DOWN" }, data: { memoriesUploadLocked: true } });
@@ -365,7 +376,7 @@ export async function purgeExpiredFreeDrafts(
       orderId: null,
       createdAt: { lt: cutoff },
     },
-    select: { id: true, userId: true, invitationSlug: true, subdomain: true, customDomain: true },
+    select: { id: true, invitationSlug: true, subdomain: true, customDomain: true },
   });
 
   if (dryRun || expired.length === 0) return expired.length;
@@ -373,16 +384,12 @@ export async function purgeExpiredFreeDrafts(
   let purged = 0;
   for (const inv of expired) {
     try {
-      // Hapus baris DB terlebih dahulu di bawah kunci transaksi yang sama dengan activateFreeDraftForOrder
-      // agar draf yang baru saja diaktifkan pembayaran tidak pernah terhapus berkas maupun barisnya.
-      const deletedCount = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`free_draft_user:${inv.userId}`}))`;
-        const res = await tx.invitation.deleteMany({
-          where: { id: inv.id, isFreeDraft: true, status: "DRAFT", orderId: null },
-        });
-        return res.count;
+      // Baris DB dihapus sebelum berkas. Syaratnya sama dengan updateMany di activateFreeDraftForOrder, sehingga draf yang
+      // baru saja diaktifkan pembayaran tidak lagi cocok dan berkasnya tidak tersentuh.
+      const deleted = await prisma.invitation.deleteMany({
+        where: { id: inv.id, isFreeDraft: true, status: "DRAFT", orderId: null },
       });
-      if (deletedCount === 0) continue;
+      if (deleted.count === 0) continue;
 
       await deletePublishedHtml(inv.id).catch(() => {});
       await deleteInvitationDraft(inv.id).catch(() => {});

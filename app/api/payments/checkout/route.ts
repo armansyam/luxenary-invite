@@ -1,6 +1,5 @@
-import { getActiveGateway, getActiveGatewayId, getGatewayById } from "@/lib/gatewayRegistry";
-import { computeGatewayCharge } from "@/lib/paymentFees";
-import { awaitConcurrentGatewaySession } from "@/lib/paymentSession";
+import { getActiveGateway, getActiveGatewayId } from "@/lib/gatewayRegistry";
+import { isGatewayClaim, openGatewaySession } from "@/lib/paymentSession";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
@@ -139,6 +138,7 @@ export async function POST(req: Request) {
     if (
       order.status === "PENDING" &&
       order.gatewayId === activeGatewayId &&
+      !isGatewayClaim(order.gatewayTxId) &&
       order.gatewaySessionExpiresAt &&
       order.gatewaySessionExpiresAt.getTime() > now &&
       (order.gatewayQrString || order.gatewayCheckoutUrl)
@@ -162,71 +162,17 @@ export async function POST(req: Request) {
     // Kenapa: Midtrans memerlukan pembatalan resmi via API agar status
     //         di jaringan perbankan (ASPI / BI) langsung hangus dan tidak terjadi pembayaran ganda.
     // ──────────────────────────────────────────────────────────────────────
-    const prevGatewayTxId = order.gatewayTxId;
-    const prevGatewayId = order.gatewayId;
-
-    if (prevGatewayTxId && order.status === "PENDING") {
-      // Ambil gateway yang sebelumnya menangani order ini
-      const prevGw = prevGatewayId
-        ? await getGatewayById(prevGatewayId).catch(() => null)
-        : null;
-
-      if (prevGw) {
-        const cancelResult = await prevGw.cancel(prevGatewayTxId);
-        if (!cancelResult.success) {
-          // Jika gagal dibatalkan karena sudah terbayar — STOP, jangan proses lagi
-          if (cancelResult.error?.includes("terbayar")) {
-            return NextResponse.json(
-              { error: "Transaksi ini sudah terbayar dan tidak bisa diproses ulang." },
-              { status: 409 }
-            );
-          }
-          // Jika cancel gagal karena alasan lain (network timeout, dll) — log tapi tetap lanjut
-          // karena kemungkinan transaksi sudah expired di gateway
-          logger.warn("PaymentsCheckout", "Pembatalan sesi gateway lama gagal; sesi baru tetap dibuat", { orderId: order.id, gatewayId: prevGatewayId, error: cancelResult.error });
-        }
-      }
+    const opened = await openGatewaySession(order, gw, activeGatewayId, appUrl);
+    if (opened.status === "paid") {
+      return NextResponse.json({ error: "Transaksi ini sudah terbayar dan tidak bisa diproses ulang." }, { status: 409 });
     }
-
-    // Nominal tagihan dan masa berlaku dari AdminSetting — satu sumber kebenaran, dibagi dengan penerbitan ulang QRIS
-    const { finalAmount, expiryMinutes } = await computeGatewayCharge(Number(order.amount));
-
-    let initResult: Awaited<ReturnType<typeof gw.init>>;
-    try {
-      initResult = await gw.init(orderId, finalAmount, appUrl);
-    } catch (initError) {
-      // Permintaan bersamaan untuk order yang sama: yang kedua ditolak gateway, sesi dari yang pertama dipakai bersama.
-      const concurrent = await awaitConcurrentGatewaySession(orderId, activeGatewayId, prevGatewayTxId);
-      if (!concurrent) throw initError;
-      return NextResponse.json({ ...concurrent, serverTime: Date.now(), gateway: activeGatewayId });
+    if (opened.status === "shared") {
+      return NextResponse.json({ ...opened.session, serverTime: Date.now(), gateway: activeGatewayId });
     }
-    const { checkoutUrl, qrString, sessionId, expiryTimestamp, gatewayTxId } = initResult;
-
-    // Kedaluwarsa sesi dari gateway bila ada, selain itu `payment_expiry_minutes`. Batas hidup order (expiredAt)
-    // tidak disentuh: sesi yang habis diterbitkan ulang lewat /api/payments/qris/regenerate.
-    const serverNow = Date.now();
-    const expiryMs = Math.min(expiryTimestamp ?? (serverNow + expiryMinutes * 60 * 1000), order.expiredAt?.getTime() ?? Infinity);
-
-    // Simpan ke DB — termasuk gatewayId dan gatewayTxId untuk keperluan cancel berikutnya. Bersyarat PENDING: order yang
-    // lunas selama init gateway tidak boleh dikembalikan ke PENDING.
-    const saved = await prisma.order.updateMany({
-      where: { id: orderId, status: "PENDING" },
-      data: {
-        paymentMethod: "GATEWAY",
-        rejectReason: null,
-        // Rekam gateway yang menangani order ini + ID transaksi di sisi gateway
-        gatewayId: activeGatewayId,
-        gatewayTxId: gatewayTxId || orderId, // Fallback ke orderId jika gateway tidak mengembalikan txId spesifik
-        // Nominal yang benar-benar ditagihkan ke gateway (termasuk biaya layanan mode BUYER) — dipakai webhook untuk validasi
-        chargedAmount: finalAmount,
-        gatewayQrString: qrString ?? null,
-        gatewayCheckoutUrl: qrString ? null : (checkoutUrl ?? null),
-        gatewaySessionExpiresAt: new Date(expiryMs),
-      },
-    });
-    if (saved.count === 0) {
+    if (opened.status !== "opened") {
       return NextResponse.json({ error: "Pesanan sudah diproses. Muat ulang halaman untuk melihat status terbarunya." }, { status: 409 });
     }
+    const serverNow = Date.now();
 
     // Kirim email instruksi tagihan (UNPAID) secara terjamin
     if (order.user?.email) {
@@ -249,10 +195,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({
-      checkoutUrl,
-      qrString,
-      sessionId,
-      expiryTimestamp: expiryMs,
+      ...opened.session,
       gateway: activeGatewayId,
       serverTime: serverNow,
     });

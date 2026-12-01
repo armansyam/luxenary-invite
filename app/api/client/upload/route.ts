@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
     const relativePathBase = `invitations/${safeInvitationId}`;
     const isAudio = file.type.startsWith("audio/") || file.name.endsWith(".mp3") || file.name.endsWith(".wav") || file.name.endsWith(".m4a") || slotKey === "MUSIC";
     const isVideo = !isAudio && (file.type.startsWith("video/") || file.name.endsWith(".mp4") || file.name.endsWith(".webm") || file.name.endsWith(".mov"));
-    const VIDEO_CAPABLE_SLOTS = new Set(["LANDING_COVER", "LANDING_COVER_DESKTOP", "GLOBAL_FIXED_BG", "CLOSING_COVER"]);
+    // Sama dengan slot `allowVideo` di StudioThemeAndCoverSections.tsx.
+    const VIDEO_CAPABLE_SLOTS = new Set(["LANDING_COVER", "LANDING_COVER_DESKTOP", "HOME_PHOTO", "DESKTOP_SIDEBAR", "GLOBAL_FIXED_BG", "CLOSING_COVER"]);
     if (isAudio && slotKey !== "MUSIC") {
       return NextResponse.json({ error: "Berkas audio hanya dapat diunggah pada slot Musik Latar." }, { status: 400 });
     }

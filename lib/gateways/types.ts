@@ -4,8 +4,11 @@
  */
 
 export interface PaymentGateway {
-  /** Inisialisasi transaksi, kembalikan URL redirect pembayaran atau string QRIS */
-  init(orderId: string, amount: number, appUrl?: string): Promise<{
+  /**
+   * Inisialisasi transaksi, kembalikan URL redirect pembayaran atau string QRIS.
+   * @param isRetry - order ini sudah pernah punya transaksi di gateway, sehingga order_id gateway-nya harus baru
+   */
+  init(orderId: string, amount: number, appUrl?: string, isRetry?: boolean): Promise<{
     checkoutUrl?: string;
     qrString?: string;
     sessionId?: string;

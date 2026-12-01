@@ -465,19 +465,6 @@ export async function syncDraftToR2(invitationId: string): Promise<void> {
 }
 
 /**
- * Sync Database Retention Settings to Cloudflare R2 Lifecycle Rules
- * @param days - Number of days to retain objects
- */
-/**
- * Nonaktif: penghapusan foto kenangan tamu di R2 wajib mengikuti `Invitation.galleryExpiresAt` per undangan melalui
- * `purgeGuestMemories` pada cron harian (`lib/lifecycleCleanup.ts`), bukan umur objek statis level bucket (yang akan
- * menghapus paksa foto klien yang membeli perpanjangan `GALLERY_EXTENSION` +30 hari).
- */
-export async function syncR2LifecycleRule(_days: number): Promise<boolean> {
-  return false;
-}
-
-/**
  * Upload Portfolio File (HTML or Asset) with Hybrid Storage Support
  */
 export async function uploadPortfolioFile(buffer: Buffer, relativePath: string, mimeType: string): Promise<string> {

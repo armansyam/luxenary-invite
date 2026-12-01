@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: PANDUAN REFERENSI API (API REFERENCE)
 **Luxenary Invite Platform — Katalog Lengkap REST Endpoints, SSE Stream, & Webhooks**
 
-Dokumen ini memuat katalog **138 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. Seluruh rute API telah terhubung ke pelacakan error terpusat (`routeError` / `forwardException`).
+Dokumen ini memuat katalog **140 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 126 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
 
 ---
 

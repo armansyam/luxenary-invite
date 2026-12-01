@@ -2,6 +2,7 @@ import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { processOrderPaidMarketing } from "@/lib/marketing";
 import { triggerPartnerClientActivationOnPaid } from "@/lib/clientActivation";
+import { isGatewayClaim } from "@/lib/paymentSession";
 import { logger } from "@/lib/logger";
 
 type AmountLike = Prisma.Decimal | number | string;
@@ -32,6 +33,23 @@ export function isStaleGatewaySession(order: { id: string; gatewayTxId: string |
   if (typeof eventTxId !== "string" || eventTxId === "") return false;
   if (order.gatewayTxId === order.id) return false;
   return order.gatewayTxId !== eventTxId;
+}
+
+/**
+ * Apakah notifikasi pelunasan berasal dari transaksi gateway selain yang tercatat pada order. Satu order bisa punya
+ * beberapa transaksi (order_id berakhiran `-r...`); order yang sudah lunas lewat transfer manual selalu dianggap berbeda.
+ * `gatewayTxId` dapat berupa ID transaksi (QRIS) atau order_id gateway (Snap); sesi yang tidak tercatat tidak bisa
+ * dibandingkan sehingga dianggap sama.
+ */
+export function isDifferentGatewayPayment(
+  order: { status: string; paymentMethod: string; gatewayTxId: string | null },
+  eventTxId: unknown,
+  eventOrderId: string
+): boolean {
+  if (order.status === "PAID" && order.paymentMethod !== "GATEWAY") return true;
+  if (typeof eventTxId !== "string" || eventTxId === "") return false;
+  if (!order.gatewayTxId || isGatewayClaim(order.gatewayTxId)) return false;
+  return order.gatewayTxId !== eventTxId && order.gatewayTxId !== eventOrderId;
 }
 
 /**

@@ -78,7 +78,7 @@ export class MidtransGateway implements PaymentGateway {
     return { serverKey, clientKey, snapUrl, apiUrl };
   }
 
-  async init(orderId: string, amount: number, appUrl?: string): Promise<{
+  async init(orderId: string, amount: number, appUrl?: string, isRetry?: boolean): Promise<{
     checkoutUrl?: string;
     qrString?: string;
     sessionId?: string;
@@ -97,7 +97,7 @@ export class MidtransGateway implements PaymentGateway {
     let upgradedFromPlan = "";
     let targetPlanType = "";
     let shippingAddress = "";
-    let hasPriorGatewayAttempt = false;
+    let hasPriorGatewayAttempt = isRetry === true;
 
     try {
       const order = await prisma.order.findUnique({
@@ -117,7 +117,7 @@ export class MidtransGateway implements PaymentGateway {
         },
       });
 
-      if (order?.gatewayTxId) hasPriorGatewayAttempt = true;
+      if (isRetry === undefined && order?.gatewayTxId) hasPriorGatewayAttempt = true;
       if (order?.user?.name) {
         customerFullName = order.user.name.trim();
         const parts = customerFullName.split(/\s+/);
@@ -442,13 +442,18 @@ export class MidtransGateway implements PaymentGateway {
       }
 
       // 404 = transaksi tidak ditemukan di Midtrans (misal belum dibuat atau sudah bersih)
-      // 412 = transaksi sudah dalam status final (misal sudah expire atau sudah cancel sebelumnya)
-      if (response.status === 404 || data?.status_code === "404" || response.status === 412 || data?.status_code === "412") {
-        return { success: true };
+      if (response.status === 404 || data?.status_code === "404") return { success: true };
+
+      // 412 = status final tanpa menyebut yang mana: expire/cancel aman, tetapi settlement berarti uangnya sudah masuk.
+      if (response.status === 412 || data?.status_code === "412") {
+        const { status } = await this.verify(gatewayTxId);
+        return status === "PAID"
+          ? { success: false, error: "Transaksi sudah terbayar, tidak bisa dibatalkan." }
+          : { success: true };
       }
 
-      // Jika response OK tapi status tidak dikenali, anggap berhasil
-      if (response.ok) return { success: true };
+      // Midtrans dapat menjawab HTTP 200 dengan status_code galat di body.
+      if (response.ok && String(data?.status_code ?? "200").startsWith("2")) return { success: true };
 
       return { success: false, error: data?.error_messages?.join(", ") || JSON.stringify(data) };
     } catch (err: any) {

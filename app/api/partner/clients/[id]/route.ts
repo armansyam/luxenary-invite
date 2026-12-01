@@ -4,6 +4,7 @@ import { routeError } from "@/lib/routeError";
 import { PARTNER_COOKIE_NAME, getPartnerSessionFromRequest } from "@/lib/partnerAuth";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { deleteFile } from "@/lib/storage";
+import { isGatewayClaim } from "@/lib/paymentSession";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -101,28 +102,30 @@ export async function DELETE(
       );
     }
 
-    // Batalkan sesi gateway aktif sebelum menghapus order PENDING agar QRIS tidak lagi valid.
+    // Baris order hanya boleh hilang bila sesi gateway-nya pasti mati: QR yang masih hidup lalu dibayar akan menghasilkan
+    // uang masuk tanpa order. Order EXPIRED ikut diperiksa karena pembatalannya dulu bisa saja gagal.
     for (const o of targetUser.orders) {
-      if (o.status === "PENDING" && o.gatewayTxId) {
-        try {
-          const { getGatewayById, getActiveGateway } = await import("@/lib/gatewayRegistry");
-          const gw = o.gatewayId ? await getGatewayById(o.gatewayId) : await getActiveGateway();
-          if (gw.cancel) {
-            const cancelRes = await gw.cancel(o.gatewayTxId);
-            if (cancelRes && !cancelRes.success && cancelRes.error?.includes("terbayar")) {
-              return NextResponse.json(
-                { error: "Tagihan klien ini baru saja terbayar di gateway sehingga tidak dapat dihapus." },
-                { status: 409 },
-              );
-            }
-          }
-        } catch (err) {
-          logger.warn("PartnerClientDelete", "Gagal membatalkan sesi gateway sebelum hapus klien", {
-            orderId: o.id,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
+      if (!o.gatewayTxId) continue;
+      let cancelRes: { success: boolean; error?: string };
+      try {
+        const { getGatewayById, getActiveGateway } = await import("@/lib/gatewayRegistry");
+        const gw = o.gatewayId ? await getGatewayById(o.gatewayId) : await getActiveGateway();
+        cancelRes = isGatewayClaim(o.gatewayTxId) ? { success: false, error: "sesi sedang diganti" } : await gw.cancel(o.gatewayTxId);
+      } catch (err) {
+        cancelRes = { success: false, error: err instanceof Error ? err.message : String(err) };
       }
+      if (cancelRes.success) continue;
+      if (cancelRes.error?.includes("terbayar")) {
+        return NextResponse.json(
+          { error: "Tagihan klien ini baru saja terbayar di gateway sehingga tidak dapat dihapus." },
+          { status: 409 },
+        );
+      }
+      logger.warn("PartnerClientDelete", "Sesi gateway belum dapat dipastikan mati; klien tidak dihapus", { orderId: o.id, error: cancelRes.error });
+      return NextResponse.json(
+        { error: "Tagihan klien ini belum dapat dibatalkan di payment gateway. Silakan coba lagi sebentar." },
+        { status: 502 },
+      );
     }
 
     const proofUrls = targetUser.orders.map((o) => o.proofImageUrl).filter((u): u is string => Boolean(u));

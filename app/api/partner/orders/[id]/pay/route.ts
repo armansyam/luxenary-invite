@@ -3,13 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { routeError } from "@/lib/routeError";
 import { PARTNER_COOKIE_NAME, getPartnerSessionFromRequest } from "@/lib/partnerAuth";
 import { rateLimitDb } from "@/lib/rateLimit";
-import { getActiveGateway, getActiveGatewayId, getGatewayById } from "@/lib/gatewayRegistry";
-import { computeGatewayCharge } from "@/lib/paymentFees";
-import { awaitConcurrentGatewaySession } from "@/lib/paymentSession";
+import { getActiveGateway, getActiveGatewayId } from "@/lib/gatewayRegistry";
+import { isGatewayClaim, openGatewaySession } from "@/lib/paymentSession";
 import { getTrustedAppUrl } from "@/lib/serverDomainUtils";
 import { getPublicPlatformSettings } from "@/lib/settings";
 import { isPartnerWholesaleInvoice } from "@/lib/clientActivation";
-import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +118,7 @@ export async function POST(
     // Idempotency: gunakan kembali sesi QRIS/Snap aktif jika belum kedaluwarsa
     if (
       order.gatewayId === activeGatewayId &&
+      !isGatewayClaim(order.gatewayTxId) &&
       order.gatewaySessionExpiresAt &&
       order.gatewaySessionExpiresAt.getTime() > now &&
       (order.gatewayQrString || order.gatewayCheckoutUrl)
@@ -141,71 +140,15 @@ export async function POST(
       });
     }
 
-    // Cancel sesi gateway lama sebelum membuat sesi baru
-    const prevGatewayTxId = order.gatewayTxId;
-    const prevGatewayId = order.gatewayId;
-    if (prevGatewayTxId) {
-      const prevGw = prevGatewayId ? await getGatewayById(prevGatewayId).catch(() => null) : null;
-      if (prevGw) {
-        const cancelRes = await prevGw.cancel(prevGatewayTxId);
-        if (!cancelRes.success && cancelRes.error?.includes("terbayar")) {
-          return NextResponse.json(
-            { error: "Transaksi ini sudah terbayar. Muat ulang status pesanan." },
-            { status: 409 },
-          );
-        }
-        if (!cancelRes.success) {
-          logger.warn("PartnerOrderPay", "Pembatalan sesi gateway lama gagal; melanjutkan sesi baru", {
-            orderId: order.id,
-            error: cancelRes.error,
-          });
-        }
-      }
+    const opened = await openGatewaySession(order, gw, activeGatewayId, appUrl);
+    if (opened.status === "paid") {
+      return NextResponse.json(
+        { error: "Transaksi ini sudah terbayar. Muat ulang status pesanan." },
+        { status: 409 },
+      );
     }
 
-    const { finalAmount, expiryMinutes } = await computeGatewayCharge(Number(order.amount));
-
-    let initResult: Awaited<ReturnType<typeof gw.init>>;
-    try {
-      initResult = await gw.init(order.id, finalAmount, appUrl);
-    } catch (initError) {
-      const concurrent = await awaitConcurrentGatewaySession(order.id, activeGatewayId, prevGatewayTxId);
-      if (!concurrent) throw initError;
-      return NextResponse.json({
-        success: true,
-        paymentMethod: "GATEWAY",
-        orderId: order.id,
-        invoiceNumber: order.invoiceNumber,
-        amount: Number(order.amount),
-        chargedAmount: finalAmount,
-        ...concurrent,
-        gateway: activeGatewayId,
-        serverTime: Date.now(),
-      });
-    }
-
-    const { checkoutUrl, qrString, sessionId, expiryTimestamp, gatewayTxId } = initResult;
-    const serverNow = Date.now();
-    const expiryMs = Math.min(
-      expiryTimestamp ?? (serverNow + expiryMinutes * 60 * 1000),
-      order.expiredAt?.getTime() ?? Infinity,
-    );
-
-    const saved = await prisma.order.updateMany({
-      where: { id: order.id, status: "PENDING" },
-      data: {
-        paymentMethod: "GATEWAY",
-        rejectReason: null,
-        gatewayId: activeGatewayId,
-        gatewayTxId: gatewayTxId || order.id,
-        chargedAmount: finalAmount,
-        gatewayQrString: qrString ?? null,
-        gatewayCheckoutUrl: qrString ? null : (checkoutUrl ?? null),
-        gatewaySessionExpiresAt: new Date(expiryMs),
-      },
-    });
-
-    if (saved.count === 0) {
+    if (opened.status !== "opened" && opened.status !== "shared") {
       return NextResponse.json(
         { error: "Pesanan sudah diproses. Muat ulang halaman untuk melihat status terbaru." },
         { status: 409 },
@@ -218,14 +161,11 @@ export async function POST(
       orderId: order.id,
       invoiceNumber: order.invoiceNumber,
       amount: Number(order.amount),
-      chargedAmount: finalAmount,
-      qrString,
-      checkoutUrl,
-      sessionId,
-      expiryTimestamp: expiryMs,
+      chargedAmount: opened.chargedAmount,
+      ...opened.session,
       expiredAt: order.expiredAt?.toISOString() ?? null,
       gateway: activeGatewayId,
-      serverTime: serverNow,
+      serverTime: Date.now(),
     });
   } catch (error) {
     return routeError("PartnerOrderPay", error, "Gagal memulai pembayaran tagihan mitra.");

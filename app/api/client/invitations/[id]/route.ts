@@ -923,16 +923,19 @@ export async function PUT(
       },
     });
 
-    // Bersihkan berkas non-slot DB (musik, QRIS amplop, sampul kamera, logo vendor) milik undangan ini yang dihapus/diganti.
+    // Bersihkan berkas non-slot DB (musik, QRIS amplop, sampul kamera, logo vendor) milik undangan ini yang dihapus. Nama
+    // berkas per slot tetap dan hanya `?t=` yang berubah saat diganti, jadi pembanding wajib tanpa query: URL lama dan baru
+    // menunjuk objek yang sama. Hanya selama DRAFT: HTML terbit masih memakai berkas lama sampai diterbitkan ulang.
     const collectNonSlotOwnedUrls = (musicVal: unknown, fsVal: unknown): Set<string> => {
       const out = new Set<string>();
       const addIfOwned = (u: unknown) => {
         if (typeof u === "string" && u.trim() && isInvitationOwnedUpload(u.trim(), id)) {
-          out.add(u.trim());
+          out.add(u.trim().split("?")[0]);
         }
       };
       addIfOwned(musicVal);
       const fsObj = parseFeatureSettings(fsVal);
+      addIfOwned(fsObj.musicUrl);
       addIfOwned(fsObj.qrisImageUrl);
       addIfOwned(fsObj.memoriesCoverPhoto);
       addIfOwned(fsObj.openingCoverPhoto);
@@ -945,11 +948,11 @@ export async function PUT(
       }
       return out;
     };
-    const prevOwnedNonSlot = collectNonSlotOwnedUrls(currentInv.musicUrl, currentInv.featureSettings);
-    const nextOwnedNonSlot = collectNonSlotOwnedUrls(updated.musicUrl, updated.featureSettings);
-    for (const oldUrl of prevOwnedNonSlot) {
-      if (!nextOwnedNonSlot.has(oldUrl)) {
-        await deleteFile(oldUrl).catch(() => {});
+    if (currentInv.status === "DRAFT" && updated.status === "DRAFT") {
+      const prevOwnedNonSlot = collectNonSlotOwnedUrls(currentInv.musicUrl, currentInv.featureSettings);
+      const nextOwnedNonSlot = collectNonSlotOwnedUrls(updated.musicUrl, updated.featureSettings);
+      for (const oldUrl of prevOwnedNonSlot) {
+        if (!nextOwnedNonSlot.has(oldUrl)) await deleteFile(oldUrl);
       }
     }
 
@@ -1082,7 +1085,10 @@ export async function PATCH(
         const rawFs = body.featureSettings && typeof body.featureSettings === "object" && !Array.isArray(body.featureSettings)
           ? (body.featureSettings as Record<string, unknown>)
           : null;
+        // Harus memuat semua kunci yang dikirim UI setelah terbit: template WA (/dashboard/guests), GuestOpeningSetupModal,
+        // dan PrintableQRCardModal.
         const POST_PUBLISH_PATCH_KEYS = new Set([
+          "waTemplate",
           "showGuestMemories",
           "memoriesFilter",
           "memoriesDateStamp",
@@ -1093,11 +1099,9 @@ export async function PATCH(
           "memoriesCoverPhoto",
           "memoriesOpeningLayout",
           "memoriesSessions",
-          "memoriesQrCardStyle",
-          "memoriesQrCardAccent",
-          "memoriesQrCardBg",
-          "memoriesQrCardTitle",
-          "memoriesQrCardSubtitle",
+          "memoriesCardLayout",
+          "memoriesCardEyebrow",
+          "memoriesCardInstruction",
         ]);
         if (!rawFs || Object.keys(rawFs).some((k) => !POST_PUBLISH_PATCH_KEYS.has(k))) {
           return NextResponse.json(

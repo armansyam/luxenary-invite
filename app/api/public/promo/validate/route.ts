@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { HttpError, routeError } from "@/lib/routeError";
 import { calculatePartnerWholesaleDiscount, isPartnerWholesaleInvoice } from "@/lib/clientActivation";
+import { closeGatewaySession } from "@/lib/paymentSession";
 
 export const dynamic = "force-dynamic";
 
@@ -299,6 +300,7 @@ export async function DELETE(req: NextRequest) {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       select: {
+        id: true,
         userId: true,
         status: true,
         planType: true,
@@ -327,14 +329,15 @@ export async function DELETE(req: NextRequest) {
     if (order.status === "PENDING" && order.promoCodeApplied) {
       const hasGatewaySession = Boolean(order.gatewayTxId);
       if (hasGatewaySession) {
-        const { getGatewayById, getActiveGateway } = await import("@/lib/gatewayRegistry");
-        const gateway = order.gatewayId ? await getGatewayById(order.gatewayId) : await getActiveGateway();
-        const cancelRes = await gateway.cancel(order.gatewayTxId || orderId);
-        if (!cancelRes.success && cancelRes.error?.includes("terbayar")) {
+        const closed = await closeGatewaySession(order);
+        if (closed === "paid") {
           return NextResponse.json({ error: "Pesanan ini sudah terbayar di payment gateway dan promo tidak dapat dilepas." }, { status: 409 });
         }
-        if (!cancelRes.success) {
+        if (closed === "failed") {
           return NextResponse.json({ error: "Sesi pembayaran aktif belum dapat dibatalkan saat ini. Silakan coba lagi sebentar." }, { status: 502 });
+        }
+        if (closed === "busy") {
+          return NextResponse.json({ error: "Pesanan sedang diproses. Silakan tunggu sebentar lalu coba lagi." }, { status: 409 });
         }
       }
 

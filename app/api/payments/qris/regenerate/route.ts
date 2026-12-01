@@ -1,10 +1,8 @@
-import { getActiveGateway, getActiveGatewayId, getGatewayById } from "@/lib/gatewayRegistry";
+import { getActiveGateway, getActiveGatewayId } from "@/lib/gatewayRegistry";
 import { prisma } from "@/lib/prisma";
-import { computeGatewayCharge } from "@/lib/paymentFees";
-import { awaitConcurrentGatewaySession } from "@/lib/paymentSession";
+import { openGatewaySession } from "@/lib/paymentSession";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
-import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { getTrustedAppUrl } from "@/lib/serverDomainUtils";
@@ -110,66 +108,19 @@ export async function POST(req: NextRequest) {
     const gw = await getActiveGateway();
     const activeGatewayId = await getActiveGatewayId();
 
-    // Batalkan sesi gateway lama jika sebelumnya pernah ada transaksi
-    const prevGatewayTxId = order.gatewayTxId;
-    const prevGatewayId = order.gatewayId;
-    if (prevGatewayTxId) {
-      const prevGw = prevGatewayId ? await getGatewayById(prevGatewayId).catch(() => null) : null;
-      if (prevGw) {
-        const cancelResult = await prevGw.cancel(prevGatewayTxId);
-        if (!cancelResult.success && cancelResult.error?.includes("terbayar")) {
-          return NextResponse.json(
-            { error: "Transaksi ini sudah terbayar dan tidak bisa diproses ulang." },
-            { status: 409 }
-          );
-        }
-      }
+    const opened = await openGatewaySession(order, gw, activeGatewayId, appUrl);
+    if (opened.status === "paid") {
+      return NextResponse.json({ error: "Transaksi ini sudah terbayar dan tidak bisa diproses ulang." }, { status: 409 });
     }
-
-    // Nominal (termasuk biaya layanan BUYER) dan masa berlaku sama persis dengan checkout awal
-    const { finalAmount, expiryMinutes } = await computeGatewayCharge(Number(order.amount));
-
-    let initResult: Awaited<ReturnType<typeof gw.init>>;
-    try {
-      initResult = await gw.init(orderId, finalAmount, appUrl);
-    } catch (initError) {
-      // Permintaan bersamaan untuk order yang sama: yang kedua ditolak gateway, sesi dari yang pertama dipakai bersama.
-      const concurrent = await awaitConcurrentGatewaySession(orderId, activeGatewayId, prevGatewayTxId);
-      if (!concurrent) throw initError;
-      return NextResponse.json({ success: true, ...concurrent, gateway: activeGatewayId, serverTime: Date.now() });
-    }
-    const { checkoutUrl, qrString, sessionId, expiryTimestamp, gatewayTxId } = initResult;
-
-    // Sesi baru tidak boleh melewati batas hidup order, dan batas hidup order (expiredAt) tidak diperpanjang.
-    const expiryMs = Math.min(expiryTimestamp ?? (serverNow + expiryMinutes * 60 * 1000), order.expiredAt?.getTime() ?? Infinity);
-
-    // Sesi QRIS baru disimpan TANPA merubah ID atau menghapus diskon. Bersyarat PENDING: init gateway memakan waktu, dan
-    // order yang lunas di sela itu tidak boleh dikembalikan ke PENDING.
-    const saved = await prisma.order.updateMany({
-      where: { id: orderId, status: "PENDING" },
-      data: {
-        paymentMethod: "GATEWAY",
-        rejectReason: null,
-        gatewayId: activeGatewayId,
-        gatewayTxId: gatewayTxId || orderId,
-        chargedAmount: finalAmount,
-        gatewayQrString: qrString ?? null,
-        gatewayCheckoutUrl: qrString ? null : (checkoutUrl ?? null),
-        gatewaySessionExpiresAt: new Date(expiryMs),
-      },
-    });
-    if (saved.count === 0) {
+    if (opened.status !== "opened" && opened.status !== "shared") {
       return NextResponse.json({ error: "Pesanan sudah diproses. Muat ulang halaman untuk melihat status terbarunya." }, { status: 409 });
     }
 
     return NextResponse.json({
       success: true,
-      checkoutUrl,
-      qrString,
-      sessionId,
-      expiryTimestamp: expiryMs,
+      ...opened.session,
       gateway: activeGatewayId,
-      serverTime: serverNow,
+      serverTime: Date.now(),
     });
   } catch (error) {
     return routeError("QrisRegenerate", error, "Gagal memperbarui sesi QRIS");

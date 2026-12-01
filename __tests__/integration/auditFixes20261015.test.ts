@@ -10,6 +10,8 @@ import { NextRequest } from "next/server";
 
 let sessionUser: Record<string, unknown> | null = null;
 vi.mock("@/auth", () => ({ auth: vi.fn(async () => (sessionUser ? { user: sessionUser } : null)) }));
+// Halaman dipanggil langsung sebagai fungsi, di luar request scope Next; halaman kamera membaca host untuk tautan kembali.
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3000" }) }));
 
 import { prisma, pool } from "@/lib/prisma";
 import { POST as activateDomain } from "@/app/api/admin/custom-domains/activate/route";

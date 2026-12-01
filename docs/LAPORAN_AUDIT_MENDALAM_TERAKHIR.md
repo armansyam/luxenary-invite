@@ -2,6 +2,8 @@
 
 > **Instruksi Wajib bagi AI Agent & Developer:** Selalu baca dokumen ini saat mengecek hasil analisis teknis terakhir, daftar *bug* terbuka, dan cakupan pengujian produksi sebelum merencanakan sprint perbaikan berikutnya. Setelah suatu butir diperbaiki dan diverifikasi secara empiris, perbarui statusnya dari `[ ]` menjadi `[x]` beserta hash commit pembuktiannya.
 
+> **KOREKSI (1 Des 2026, setelah verifikasi ulang dengan tes):** tanda `[x]` di bawah berarti "disunting di `cab304fa`", bukan "terbukti benar". Pada `cab304fa`: `P1-11` dan `P1-02` membawa regresi; `P0-03`, `P0-04`, dan `P1-08` belum menyelesaikan masalahnya; kelimanya diperbaiki kemudian (`SYSTEM_ARCHITECTURE.md` butir 101). `P0-07` tidak menolak `DRAFT` berbayar (sengaja), `P0-06` hanya menutup tema yang belum dirilis, `P2-08` tidak menutup enumerasi email mitra, kunci pada `P1-10` tidak sama dengan aktivasi (data aman lewat syarat query), dan `P0-05` menyisakan fungsi mati yang kini dihapus. Rencana `P1-11` ("batasi PATCH hanya `memories*`") keliru karena tidak memeriksa kunci yang dikirim UI.
+
 - **Tanggal Audit:** 28 November 2026 (Diselesaikan & Diverifikasi Penuh: **1 Desember 2026**)
 - **Status Eksekusi Perbaikan:** **27 / 27 TUNTAS (`[x]` Gelombang 1, 2, & 3 — Commit `cab304fa`; rincian agen pelaksana & jadwal waktu lengkap tercatat di [`docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md`](./LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md); hasil uji keamanan empiris & invarian tercatat di [`docs/LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`](./LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md))**
 - **Commit Produksi Baseline Saat Audit:** `0ec263e7` (`https://luxvite.id` — Next.js 16.4.6, PostgreSQL 17.11, Cloudflare R2, Caddy, PM2 Cluster)
@@ -20,7 +22,7 @@
    - Blokir akses langsung `/published/*` (`404`) dan `/api/mcp` dari subdomain/custom domain (`404`).
    - Subdomain kosong/belum terdaftar (`307` ke `https://luxvite.id/?notice=subdomain-available`).
    - Internal in-process rewrite subdomain (`0ec263e7`): `/`, `/?to=Nama`, `/Nama` (`307`), `/sharemoment`, `/memories`, dan `/s/<sub>/memories` (`307`) terverifikasi **1 hop `via: 1.1 Caddy`**, `x-middleware-rewrite` relatif, **0 console errors**, dan **0 loop RSC `307` / CORS error** di Chrome.
-2. **Siklus Inti Klien & Tamu (Akun QA Terisolasi, Telah Dibersihkan 100%):**
+2. **Siklus Inti Klien & Tamu (Akun QA Terisolasi; baris DB sudah dibersihkan, folder `data/archives/qaraka-qanadia-281126` masih tersisa di server):**
    - Aktivasi akun klien mitra `/auth/set-password?token=...` → auto-login → Wizard `/dashboard/setup` (4 langkah) → Studio Editor → unggah 4 foto WebP ke R2 (`https://cdn.luxvite.id`) → Audit Pra-Rilis → simpan PIN Panitia → Publikasi (`PUBLISHED`).
    - Sisi tamu di subdomain: buka sampul `?to=Budi+Santoso` → kirim RSVP nyata (`200`) → unggah foto kamera tamu `/api/public/memories/upload` ke R2 (`200`) → muat galeri `/memories` & navigasi SPA ke `/sharemoment`.
    - Dasbor klien: `/dashboard/moments` fetch foto R2 via CORS (`200`), buka kunci PIN `/receptionist` & `/welcome`, isolasi harga grosir `INV-WO-` pada `/checkout`, serta tampilan baca-saja `ARCHIVED` + ekspor CSV + sub-strip mobile `+ Undangan Baru`.
@@ -29,7 +31,7 @@
 
 ### B. Alur yang BELUM Diuji Langsung (Live E2E) di Produksi
 *(Baru teruji melalui Vitest lokal pada `luxenary_test` atau inspeksi kode — belum dieksekusi klik/transaksi nyata di VPS produksi)*
-1. **Pembayaran Uang Riil & Rekonsiliasi Gateway:** Pembayaran QRIS/Snap Midtrans live hingga webhook `settlement`, regenerasi QRIS kedaluwarsa di `/payment`, serta unggah bukti transfer manual → ACC/Tolak Admin → email kuitansi.
+1. **Pembayaran Uang Riil & Rekonsiliasi Gateway:** Pembayaran QRIS Midtrans produksi hingga webhook `settlement` sudah terjadi satu kali (27 Nov 2026 22:02 WIB, `INV-WO-1795791631346-B79F09`, Rp4.950, dikonfirmasi API Midtrans). Yang belum diuji: pembayaran setelah `cab304fa`, regenerasi QRIS kedaluwarsa di `/payment`, serta unggah bukti transfer manual → ACC/Tolak Admin → email kuitansi.
 2. **Autentikasi OTP Email Penuh:** Registrasi mandiri `/login` (Tab Daftar + Turnstile + baca kode OTP dari inbox email riil) dan alur *Lupa Kata Sandi* OTP klien maupun mitra.
 3. **Transaksi Lanjutan Multi-Undangan & Add-On:** Pembelian undangan ke-2 mandiri (`INV-LUX-...`), Upgrade paket (`UPG-...`), bundel Top-Up Kuota Foto / Perpanjangan Galeri `+30 Hari` (`BDL-...`), dan pemakaian kupon promo publik.
 4. **Siklus Penuh Portal Mitra (`/partner`) & Payout Admin:** Login mitra → tambah klien & tagihan grosir `INV-WO-...` → batalkan/buat ulang QRIS → pencairan komisi lama / upload bukti transfer di Admin Marketing → unduh bukti di Portal Mitra.
