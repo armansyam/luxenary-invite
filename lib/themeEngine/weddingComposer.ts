@@ -9,7 +9,7 @@ import { safeParseParticipants, type WeddingParticipants, type WeddingPerson } f
 import { parseFeatureSettings } from "@/lib/featureSettings";
 import { buildCalendarTitle, buildGoogleCalendarUrl } from "@/lib/invitationUtils";
 import { buildCheckinQrBaseUrl, buildCheckinQrUrl, qrInitials } from "@/lib/checkinQr";
-import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
+import { getEventTimezoneOffset, getPrimaryEventEnd, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { logger } from "@/lib/logger";
 import { applyBuilderTexts, builderTextsOf } from "@/lib/themeBuilder/texts";
 import { storedVariant } from "@/lib/themeBuilder/spec";
@@ -845,7 +845,7 @@ export async function composeWeddingData(inv: any) {
         var countInput = document.getElementById('rsvpCount');
         var messageInput = document.getElementById('rsvpMessage');
         var statusBox = document.getElementById('luxRsvpStatusBox');
-        var wishesList = document.getElementById('wishesList') || document.getElementById('wishesFeed');
+        var wishesList = document.getElementById('wishesList') || document.getElementById('wishesFeed') || document.getElementById('wishesStream');
 
         var name = nameInput ? nameInput.value.trim() : '';
         var status = statusSelect ? statusSelect.value : 'hadir';
@@ -872,8 +872,21 @@ export async function composeWeddingData(inv: any) {
             message: message
           })
         })
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
+        .then(function(res) {
+          return res.json().catch(function() { return {}; }).then(function(data) {
+            return { ok: res.ok, data: data };
+          });
+        })
+        .then(function(result) {
+          var data = result.data || {};
+          if (!result.ok || !data.success) {
+            var errMsg = data.error || ${jsonForInlineScript(dict.rsvpSendError)};
+            if (statusBox) {
+              statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:rgba(248,113,113,0.15); border:1px solid rgba(248,113,113,0.3); color:#f87171;';
+              statusBox.textContent = errMsg;
+            }
+            return;
+          }
           if (statusBox) {
             statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:rgba(74,222,128,0.15); border:1px solid rgba(74,222,128,0.3); color:#4ade80; font-weight:600;';
             statusBox.textContent = ${jsonForInlineScript(dict.rsvpSentSuccess)};
@@ -930,7 +943,7 @@ export async function composeWeddingData(inv: any) {
           .then(function(res) { return res.json(); })
           .then(function(data) {
             if (data && data.success && Array.isArray(data.rsvps) && data.rsvps.length > 0) {
-              var wishesList = document.getElementById('wishesList') || document.getElementById('wishesFeed');
+              var wishesList = document.getElementById('wishesList') || document.getElementById('wishesFeed') || document.getElementById('wishesStream');
               if (!wishesList) return;
               wishesList.innerHTML = data.rsvps.map(function(r) {
                 var isHadir = String(r.status).toLowerCase() === 'hadir';
@@ -1152,7 +1165,12 @@ export async function composeWeddingData(inv: any) {
   const memoriesSectionSubtitle = customLabels.memoriesSubtitle || "Buka kamera dan jepret momen candid seru Anda selama menghadiri pernikahan kami langsung ke album kenangan bersama:";
 
   // Undangan virtual demo membawa momen contoh sendiri; undangan nyata membacanya dari DB.
-  const guestMemories = Array.isArray(inv.guestMemories)
+  // Saat Kamar Gelap Digital (memoriesDelayedReveal) aktif sebelum acara selesai, foto tamu tidak boleh ikut dipanggang ke HTML publik.
+  const darkroomEnd = getPrimaryEventEnd(events);
+  const isDarkroomActive = Boolean(featureSettings.memoriesDelayedReveal) && darkroomEnd !== null && new Date() < darkroomEnd;
+  const guestMemories = isDarkroomActive
+    ? []
+    : Array.isArray(inv.guestMemories)
     ? inv.guestMemories
     : await prisma.guestMemory.findMany({ where: { invitationId }, orderBy: { createdAt: "desc" }, take: 40 });
 

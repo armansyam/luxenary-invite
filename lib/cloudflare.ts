@@ -1,10 +1,11 @@
 import { invalidateInvitationLookup } from "./cache";
+import { getApexRootDomain } from "./domainUtils";
 import { getDynamicServerRootDomain } from "./serverDomainUtils";
 
 /**
  * Halaman undangan terbit di-cache edge 1 jam (s-maxage), jadi setiap perubahan status atau isi wajib membersihkan
  * cache lookup L1 dan URL publiknya (subdomain, slug, custom domain). Dipanggil juga dari cron, di luar request:
- * domain akar lalu diambil dari NEXT_PUBLIC_ROOT_DOMAIN.
+ * domain akar diutamakan dari konfigurasi apex agar panggilan dari host subdomain/custom domain tetap mem-purge apex.
  */
 export async function purgeInvitationEdgeCache(inv: {
   id?: string | null;
@@ -13,7 +14,11 @@ export async function purgeInvitationEdgeCache(inv: {
   customDomain?: string | null;
 }): Promise<Awaited<ReturnType<typeof purgeCloudflareCache>> | null> {
   invalidateInvitationLookup(inv.invitationSlug, inv.subdomain, inv.id, inv.customDomain);
-  const rootDomain = (await getDynamicServerRootDomain("")).split(":")[0].toLowerCase();
+  const configuredApex = getApexRootDomain().split(":")[0].toLowerCase();
+  const rootDomain =
+    configuredApex && configuredApex !== "localhost"
+      ? configuredApex
+      : (await getDynamicServerRootDomain("")).split(":")[0].toLowerCase();
   const urls: string[] = [];
   if (rootDomain && inv.subdomain) urls.push(`https://${inv.subdomain}.${rootDomain}/`);
   if (rootDomain && inv.invitationSlug) urls.push(`https://${rootDomain}/${inv.invitationSlug}`);

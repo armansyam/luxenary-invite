@@ -59,19 +59,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Akun pengguna tidak ditemukan." }, { status: 404 });
   }
 
+  const body = await req.json();
+  const requestedOrderId = typeof body?.orderId === "string" && body.orderId.trim() ? body.orderId.trim() : null;
+
   // ── Guard: User must have a PAID order to create an invitation ──────────────
-  // Prioritaskan order NEW lunas yang belum punya undangan agar pembelian undangan ke-2 membuat baris baru,
-  // tidak menimpa draf undangan pertama.
-  const unlinkedPaidOrder = await prisma.order.findFirst({
-    where: {
-      userId: userId,
-      status: "PAID",
-      orderType: "NEW",
-      invitation: { is: null },
-    },
-    orderBy: { paidAt: "desc" },
-    include: { invitation: true },
-  });
+  // Utamakan orderId eksplisit dari ?order= bila valid dan belum tertaut, lalu fallback ke order NEW lunas terbaru.
+  const explicitPaidOrder = requestedOrderId
+    ? await prisma.order.findFirst({
+        where: {
+          id: requestedOrderId,
+          userId: userId,
+          status: "PAID",
+          orderType: "NEW",
+          invitation: { is: null },
+        },
+        include: { invitation: true },
+      })
+    : null;
+
+  const unlinkedPaidOrder =
+    explicitPaidOrder ||
+    (await prisma.order.findFirst({
+      where: {
+        userId: userId,
+        status: "PAID",
+        orderType: "NEW",
+        invitation: { is: null },
+      },
+      orderBy: { paidAt: "desc" },
+      include: { invitation: true },
+    }));
 
   const paidOrder =
     unlinkedPaidOrder ||
@@ -100,7 +117,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await req.json();
   const {
     themeId,
     weddingDate,

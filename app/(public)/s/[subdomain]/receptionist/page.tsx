@@ -3,7 +3,11 @@ import { prisma } from "@/lib/prisma";
 import ReceptionistScannerClient from "@/app/components/features/ReceptionistScannerClient";
 import StaffLockScreen from "@/app/components/features/StaffLockScreen";
 import { getAdminSetting, hasPlanCapability } from "@/lib/settings";
+import { isSubdomainExpired } from "@/lib/domainUtils";
+import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { participantNames } from "@/lib/participantUtils";
+
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ subdomain: string }>;
@@ -14,23 +18,36 @@ export default async function ReceptionistPage({ params }: PageProps) {
   const subdomain = rawSubdomain?.trim().toLowerCase() || "";
   if (!subdomain) notFound();
 
-  const [invitation, platformName] = await Promise.all([
+  const [invitation, platformName, lifecycleSettings] = await Promise.all([
     prisma.invitation.findUnique({
       where: { subdomain },
       select: {
         id: true,
         staffPin: true,
         status: true,
+        isFreeDraft: true,
         eventType: true,
+        eventData: true,
         participantsJson: true,
         order: { select: { planType: true } },
       },
     }),
-    getAdminSetting("platform_name", "Platform Undangan")
+    getAdminSetting("platform_name", "Platform Undangan"),
+    getLifecycleSettings(),
   ]);
 
-  // Undangan yang diturunkan atau sudah diarsipkan tidak lagi punya meja resepsionis.
-  if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") notFound();
+  // Undangan yang diturunkan, sudah diarsipkan, lewat masa tenggang subdomain, atau Draf Gratis tidak punya meja resepsionis.
+  if (
+    !invitation ||
+    invitation.isFreeDraft ||
+    invitation.status === "TAKEN_DOWN" ||
+    invitation.status === "ARCHIVED" ||
+    (invitation.status !== "DRAFT" &&
+      lifecycleSettings.autoRecycleSubdomain &&
+      isSubdomainExpired(invitation.eventData, lifecycleSettings.subdomainGraceDays))
+  ) {
+    notFound();
+  }
 
   // Fitur Meja Resepsionis dinamis sesuai kapabilitas paket di Admin Settings
   const hasQrCheckin = await hasPlanCapability(invitation.order?.planType, "qr_checkin");

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { routeError } from "@/lib/routeError";
 import { parseFeatureSettings } from "@/lib/featureSettings";
 import { getPrimaryEventEnd } from "@/lib/lifecycleDates";
+import { hasPlanCapability } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +19,35 @@ export async function GET(
       return NextResponse.json({ error: "Missing invitationId" }, { status: 400 });
     }
 
-    // Galeri hanya untuk undangan yang sudah terbit: draf dan undangan yang diturunkan tidak boleh membocorkan fotonya.
+    // Galeri hanya untuk undangan yang aktif disajikan: draf, arsip, draf gratis, dan undangan yang diturunkan ditolak.
     const invitation = await prisma.invitation.findUnique({
       where: { id: invitationId },
-      select: { status: true, featureSettings: true, eventData: true },
+      select: {
+        status: true,
+        isFreeDraft: true,
+        featureSettings: true,
+        eventData: true,
+        order: { select: { planType: true } },
+      },
     });
-    if (!invitation || invitation.status === "DRAFT" || invitation.status === "TAKEN_DOWN") {
+    if (
+      !invitation ||
+      invitation.isFreeDraft ||
+      invitation.status === "DRAFT" ||
+      invitation.status === "TAKEN_DOWN" ||
+      invitation.status === "ARCHIVED"
+    ) {
+      return NextResponse.json({ error: "Not Found" }, { status: 404 });
+    }
+
+    const fs = parseFeatureSettings(invitation.featureSettings);
+    if (fs.showGuestMemories === false || (invitation.order && !(await hasPlanCapability(invitation.order.planType, "guest_memories")))) {
       return NextResponse.json({ error: "Not Found" }, { status: 404 });
     }
 
     // Kamar gelap (rilis tertunda): foto baru dibuka setelah acara utama selesai, sama dengan halaman galeri.
     const eventEnd = getPrimaryEventEnd(invitation.eventData);
-    if (parseFeatureSettings(invitation.featureSettings).memoriesDelayedReveal && eventEnd !== null && new Date() < eventEnd) {
+    if (fs.memoriesDelayedReveal && eventEnd !== null && new Date() < eventEnd) {
       return NextResponse.json([], { headers: { "Cache-Control": "no-store" } });
     }
 

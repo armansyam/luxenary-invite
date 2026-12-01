@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { hasPlanCapability } from "@/lib/settings";
 import { sseEmitter, startSseBridge, type NewMemoryEvent } from "@/lib/sseEmitter";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +30,14 @@ export async function GET(req: Request) {
 
   const invitation = await prisma.invitation.findUnique({
     where: { id: invitationId },
-    select: { status: true },
+    select: { status: true, isFreeDraft: true, order: { select: { planType: true } } },
   });
-  if (!invitation || (invitation.status !== "PUBLISHED" && invitation.status !== "EVENT_FINISHED")) {
+  if (
+    !invitation ||
+    invitation.isFreeDraft ||
+    (invitation.status !== "PUBLISHED" && invitation.status !== "EVENT_FINISHED") ||
+    (invitation.order && !(await hasPlanCapability(invitation.order.planType, "guest_memories")))
+  ) {
     return new Response("Undangan tidak ditemukan atau tidak aktif.", { status: 404 });
   }
 

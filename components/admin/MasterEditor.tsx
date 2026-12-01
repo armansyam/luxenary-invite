@@ -20,6 +20,7 @@ interface LoadedMaster {
   name: string;
   eventType: string;
   isActive: boolean;
+  series?: string | null;
 }
 
 const DEVICES = [
@@ -265,6 +266,7 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
         name: data.master.name,
         eventType: data.master.eventType || "WEDDING",
         isActive: Boolean(data.master.isActive),
+        series: data.master.series ?? null,
       });
       setGroups(data.colorGroups ?? []);
       setFontTokens(data.fonts ?? []);
@@ -501,6 +503,9 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
       doc.head.appendChild(style);
     }
     const rules: string[] = [];
+    if (!master?.isActive || master?.series === "DRAFT_REVIEW") {
+      rules.push("#themePreloader, .preloader-screen { display: none !important; }");
+    }
     if (layoutMode) rules.push("* { user-select: none !important; -webkit-user-select: none !important; } svg * { pointer-events: visiblePainted !important; } .lux-mo { pointer-events: auto !important; cursor: pointer; } [data-lux-me-sel] { outline: 2px dashed var(--accent, currentColor) !important; outline-offset: 3px !important; cursor: move !important; }");
     if (!showCover) {
       rules.push("#coverScreen, .cover-screen, .cover-overlay, #coverOverlay { display: none !important; } html, body { overflow: auto !important; }");
@@ -534,7 +539,7 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
         doc.head.appendChild(split);
       }
     }
-  }, [layoutMode, showCover, selected, device, coverView, docVersion, overrides.elements]);
+  }, [layoutMode, showCover, selected, device, coverView, docVersion, overrides.elements, master?.isActive, master?.series]);
 
   const [missingSelectors, setMissingSelectors] = useState<string[]>([]);
   useEffect(() => {
@@ -666,9 +671,14 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
     const doc = el.ownerDocument;
     const cover = doc.getElementById("coverScreen");
     const open = cover?.querySelector<HTMLElement>('[onclick*="penInvitation("]');
-    if (cover && open && !cover.contains(el) && !cover.classList.contains("opened")) {
-      open.click();
-      setTimeout(highlight, 1200);
+    if (cover && !cover.contains(el) && !cover.classList.contains("opened")) {
+      if (!master?.isActive || master?.series === "DRAFT_REVIEW" || !open) {
+        setShowCover(false);
+        setTimeout(highlight, 80);
+      } else {
+        open.click();
+        setTimeout(highlight, 1200);
+      }
     } else highlight();
   };
 
@@ -1494,6 +1504,7 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
               <iframe
                 ref={iframeRef}
                 title="Pratinjau master"
+                sandbox={!master?.isActive || master?.series === "DRAFT_REVIEW" ? "allow-same-origin" : undefined}
                 srcDoc={previewHtml}
                 onLoad={() => { applyToPreview(); attachLayoutHandlers(); }}
                 style={{ width: deviceWidth, height: 820, transform: `scale(${scale})`, transformOrigin: "top left" }}

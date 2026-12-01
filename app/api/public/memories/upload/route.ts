@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Data tidak valid." }, { status: 400 });
     }
     senderName = senderName.trim() || "Guest";
-    senderEmail = senderEmail.trim() || "guest@system";
+    senderEmail = (senderEmail.trim() || "guest@system").toLowerCase();
     caption = caption.trim();
     if (senderName.length > RSVP_NAME_MAX || senderEmail.length > SENDER_ID_MAX || caption.length > RSVP_MESSAGE_MAX) {
       return NextResponse.json({ error: "Nama, identitas, atau pesan terlalu panjang." }, { status: 400 });
@@ -119,6 +119,8 @@ export async function POST(req: NextRequest) {
         status: true,
         memoriesUploadLocked: true,
         invitationSlug: true,
+        subdomain: true,
+        customDomain: true,
         featureSettings: true,
         extraMemoriesQuota: true,
         memoriesNotifiedMilestones: true,
@@ -151,10 +153,14 @@ export async function POST(req: NextRequest) {
 
     // Cek apakah status undangan sudah EVENT_FINISHED, ARCHIVED, atau upload dikunci oleh klien
     if (invitation.memoriesUploadLocked || invitation.status === "EVENT_FINISHED" || invitation.status === "ARCHIVED" || invitation.status === "TAKEN_DOWN") {
-      const galleryUrl = `/${invitation.invitationSlug}/memories`;
+      const reqHost = (req.headers.get("x-lux-host") || req.headers.get("host") || "").split(":")[0].toLowerCase();
+      const onOwnHost =
+        (invitation.customDomain && reqHost === invitation.customDomain.toLowerCase()) ||
+        (invitation.subdomain && reqHost.startsWith(`${invitation.subdomain.toLowerCase()}.`));
+      const galleryUrl = onOwnHost ? "/memories" : `/${invitation.invitationSlug}/memories`;
       return NextResponse.json(
         { locked: true, galleryUrl, message: "Rangkaian acara telah selesai dan periode pengiriman momen telah ditutup oleh penyelenggara." },
-        { status: 423 } // 423 Locked — HTTP status yang tepat untuk resource terkunci
+        { status: 423 }
       );
     }
 
@@ -278,10 +284,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── 2. VALIDASI JATAH ROLL PER TAMU (Guest Roll Limit) ──
-    // Klien (pengantin) bebas mengatur berapa roll per tamu di pengaturan undangannya
+    // ── 2. VALIDASI JATAH ROLL PER TAMU & BATAS KONTRIBUTOR ACARA ──
     const clientShotsQuota = typeof fs.memoriesShotsQuota === "number" ? fs.memoriesShotsQuota : planQuota.shotsQuota;
     const shotsQuota = clientShotsQuota > 0 ? clientShotsQuota : (planQuota.shotsQuota || 5);
+    const maxContributors = typeof fs.memoriesMaxContributors === "number" ? fs.memoriesMaxContributors : planQuota.maxContributors;
 
     let guestUploadedCount = 0;
     if (senderEmail) {
@@ -302,6 +308,24 @@ export async function POST(req: NextRequest) {
           },
           { status: 403 }
         );
+      }
+
+      if (maxContributors > 0 && guestUploadedCount === 0) {
+        const distinctSenders = await prisma.guestMemory.findMany({
+          where: { invitationId },
+          select: { senderEmail: true },
+          distinct: ["senderEmail"],
+        });
+        if (distinctSenders.length >= maxContributors) {
+          return NextResponse.json(
+            {
+              quotaExceeded: true,
+              maxContributors,
+              message: "Batas jumlah tamu kontributor kamera kenangan untuk acara ini telah tercapai.",
+            },
+            { status: 403 }
+          );
+        }
       }
     }
 
@@ -371,12 +395,22 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        if (senderEmail && shotsQuota > 0) {
+        if (senderEmail) {
           const atomicGuestCount = await tx.guestMemory.count({
             where: { invitationId, senderEmail },
           });
-          if (atomicGuestCount >= shotsQuota) {
+          if (shotsQuota > 0 && atomicGuestCount >= shotsQuota) {
             throw new Error("ERR_GUEST_ROLL_EXCEEDED");
+          }
+          if (maxContributors > 0 && atomicGuestCount === 0) {
+            const distinctSenders = await tx.guestMemory.findMany({
+              where: { invitationId },
+              select: { senderEmail: true },
+              distinct: ["senderEmail"],
+            });
+            if (distinctSenders.length >= maxContributors) {
+              throw new Error("ERR_CONTRIBUTOR_LIMIT_EXCEEDED");
+            }
           }
         }
 
@@ -453,6 +487,17 @@ export async function POST(req: NextRequest) {
             quotaExceeded: true,
             shotsQuota,
             message: "Seluruh jepretan roll kamera Anda telah terpakai. Terima kasih telah ikut mengabadikan acara ini!",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (saveErr.message === "ERR_CONTRIBUTOR_LIMIT_EXCEEDED") {
+        return NextResponse.json(
+          {
+            quotaExceeded: true,
+            maxContributors,
+            message: "Batas jumlah tamu kontributor kamera kenangan untuk acara ini telah tercapai.",
           },
           { status: 403 }
         );

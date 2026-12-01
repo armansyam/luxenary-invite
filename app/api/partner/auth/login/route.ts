@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!partner.passwordHash) {
+      await rateLimitDb(failKey, PARTNER_LOGIN_FAIL_LIMIT, PARTNER_LOGIN_FAIL_WINDOW_MS);
       return NextResponse.json(
         {
           error: "Akun mitra belum diaktivasi. Klik tab Aktivasi Akun untuk verifikasi OTP dan membuat kata sandi pertama Anda.",

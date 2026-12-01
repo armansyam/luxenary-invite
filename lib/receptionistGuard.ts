@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { verifyReceptionistToken } from "@/lib/receptionistAuth";
+import { hasPlanCapability } from "@/lib/settings";
 
 export const RECEPTIONIST_TOKEN_HEADER = "x-receptionist-token";
 
@@ -13,8 +14,8 @@ export function readReceptionistToken(headers: Headers): string {
 }
 
 /**
- * Memverifikasi token sesi resepsionis terhadap PIN undangan yang tersimpan saat ini.
- * Mengembalikan false untuk undangan yang tidak ada, PIN belum diatur, token salah, atau kedaluwarsa.
+ * Memverifikasi token sesi resepsionis terhadap PIN, status siklus hidup, dan kapabilitas paket undangan.
+ * Menolak undangan yang tidak ada, Draf Gratis, TAKEN_DOWN, ARCHIVED, paket tanpa qr_checkin, PIN berubah, atau kedaluwarsa.
  */
 export async function isReceptionistAuthorized(
   invitationId: string,
@@ -23,7 +24,18 @@ export async function isReceptionistAuthorized(
   if (!invitationId || !token) return false;
   const invitation = await prisma.invitation.findUnique({
     where: { id: invitationId },
-    select: { staffPin: true },
+    select: {
+      staffPin: true,
+      status: true,
+      isFreeDraft: true,
+      order: { select: { planType: true } },
+    },
   });
-  return verifyReceptionistToken(token, invitationId, invitation?.staffPin);
+  if (!invitation || invitation.isFreeDraft || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") {
+    return false;
+  }
+  if (invitation.order && !(await hasPlanCapability(invitation.order.planType, "qr_checkin"))) {
+    return false;
+  }
+  return verifyReceptionistToken(token, invitationId, invitation.staffPin);
 }

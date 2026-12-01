@@ -32,10 +32,12 @@ export default async function RootMemoriesRedirectPage() {
     redirect("/demo/memories");
   }
 
-  const inv =
-    user.invitations.find((item) => item.status === "PUBLISHED" || item.status === "EVENT_FINISHED") ||
-    user.invitations.find((item) => item.status !== "ARCHIVED" && item.status !== "TAKEN_DOWN") ||
-    user.invitations[0];
+  const inv = user.invitations.find(
+    (item) => item.status === "PUBLISHED" || item.status === "EVENT_FINISHED",
+  );
+  if (!inv) {
+    redirect("/dashboard/moments");
+  }
   const resolved = resolveEffectiveInvitationUrl({
     customDomain: inv.customDomain,
     subdomain: inv.subdomain,

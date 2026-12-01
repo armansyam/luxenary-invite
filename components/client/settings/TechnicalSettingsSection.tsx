@@ -31,6 +31,7 @@ export interface TechnicalSettingsContext {
   isWeddingEvent: boolean;
   launchStage: LaunchStage;
   platformName: string;
+  refreshInvitations?: () => Promise<unknown>;
   router: AppRouterInstance;
   saveSuccess: Record<string, boolean>;
   savingCustomDomain: boolean;
@@ -98,6 +99,7 @@ export function TechnicalSettingsSection({ ctx }: { ctx: TechnicalSettingsContex
   } = ctx;
 
   const isArchivedOrTakenDown = formData.status === "ARCHIVED" || formData.status === "TAKEN_DOWN";
+  const isCustomDomainLocked = isArchivedOrTakenDown || formData.status === "EVENT_FINISHED";
   const isSubdomainLocked =
     formData.status === "PUBLISHED" ||
     formData.status === "EVENT_FINISHED" ||
@@ -405,9 +407,9 @@ export function TechnicalSettingsSection({ ctx }: { ctx: TechnicalSettingsContex
           </span>
         </div>
 
-        {isArchivedOrTakenDown && !invitation?.customDomain ? (
+        {isCustomDomainLocked && !invitation?.customDomain ? (
           <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-500">
-            Undangan ini telah diarsipkan atau dinonaktifkan sehingga tidak dapat menautkan domain kustom baru.
+            Acara telah selesai atau undangan telah diarsipkan sehingga tidak dapat menautkan domain kustom baru.
           </div>
         ) : !canUseCustomDomain && !invitation?.customDomain ? (
           /* Mode Terkunci: Memerlukan kapabilitas Custom Domain */
@@ -590,7 +592,55 @@ export function TechnicalSettingsSection({ ctx }: { ctx: TechnicalSettingsContex
         <div className="space-y-2">
           <label className="block text-[11px] font-bold text-stone-700">Domain Anda</label>
           <div className="space-y-3">
-            {canUseCustomDomain ? (
+            {invitation?.customDomain && (isCustomDomainLocked || !isCustomDomainEnabled || !canUseCustomDomain) ? (
+              <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Domain Terhubung (Baca-Saja)</span>
+                  <span className="text-sm font-mono font-bold text-stone-900 break-all">{invitation.customDomain}</span>
+                  <p className="text-[11px] text-stone-500">
+                    Penambahan atau penggantian domain dikunci pada status ini, namun Anda tetap dapat melepaskan domain milik Anda kapan saja.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingCustomDomain}
+                  onClick={async () => {
+                    const confirmed = await feedback.confirm({
+                      title: "Lepaskan domain kustom",
+                      message: "Apakah Anda yakin ingin melepaskan domain kustom dari undangan ini?",
+                      confirmLabel: "Lepaskan",
+                      danger: true,
+                    });
+                    if (!confirmed) return;
+                    setSavingCustomDomain(true);
+                    setCustomDomainError(null);
+                    try {
+                      const res = await fetch("/api/client/custom-domain", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ invitationId: invitation.id, customDomain: "" }),
+                      });
+                      const data = await res.json();
+                      if (res.ok) {
+                        setCustomDomain("");
+                        setInvitation((prev: any) => (prev ? { ...prev, customDomain: null } : null));
+                        setCustomDomainSuccess(true);
+                        void ctx.refreshInvitations?.();
+                      } else {
+                        setCustomDomainError(data.error || "Gagal melepaskan domain");
+                      }
+                    } catch (e: any) {
+                      setCustomDomainError(e.message || "Gagal melepaskan domain");
+                    } finally {
+                      setSavingCustomDomain(false);
+                    }
+                  }}
+                  className="shrink-0 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs text-rose-700 font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Lepaskan Domain
+                </button>
+              </div>
+            ) : canUseCustomDomain ? (
               <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 space-y-3">
                 <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200/70">
                   <h5 className="text-amber-950 font-bold text-xs mb-1 flex items-center gap-1.5">
@@ -656,6 +706,7 @@ export function TechnicalSettingsSection({ ctx }: { ctx: TechnicalSettingsContex
                             setCustomDomain("");
                             setInvitation((prev: any) => prev ? { ...prev, customDomain: null } : null);
                             setCustomDomainSuccess(true);
+                            void ctx.refreshInvitations?.();
                           } else {
                             setCustomDomainError(data.error || "Gagal melepaskan domain");
                           }
@@ -695,6 +746,7 @@ export function TechnicalSettingsSection({ ctx }: { ctx: TechnicalSettingsContex
                         if (response.ok) {
                           setCustomDomainSuccess(true);
                           setInvitation((prev: any) => prev ? { ...prev, customDomain: resData.customDomain } : null);
+                          void ctx.refreshInvitations?.();
                         } else {
                           setCustomDomainError(resData.error || "Gagal menyimpan domain");
                         }

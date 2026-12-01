@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     } else {
       const ownInvitation = await prisma.invitation.findFirst({
         where: { userId },
-        orderBy: { createdAt: "asc" },
+        orderBy: { createdAt: "desc" },
         select: { id: true },
       });
       if (!ownInvitation) {

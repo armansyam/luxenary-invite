@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { routeError } from "@/lib/routeError";
 import { PARTNER_COOKIE_NAME, getPartnerSessionFromRequest } from "@/lib/partnerAuth";
+import { PARTNER_WHOLESALE_INVOICE_PREFIX } from "@/lib/clientActivation";
 import { getPublicPlatformSettings } from "@/lib/settings";
 import {
   MIN_PAYABLE_AMOUNT_IDR,
@@ -94,7 +95,10 @@ export async function GET(req: NextRequest) {
             id: true,
             passwordHash: true,
             orders: {
-              where: { orderType: "NEW" },
+              where: {
+                orderType: "NEW",
+                invoiceNumber: { startsWith: PARTNER_WHOLESALE_INVOICE_PREFIX },
+              },
               orderBy: { createdAt: "desc" },
               select: {
                 id: true,

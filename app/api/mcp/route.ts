@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateMcpBearer } from "@/lib/mcp/auth";
+import { authenticateMcpBearer, consumeAdditionalMcpBatchSlots } from "@/lib/mcp/auth";
 import { handleMcpJsonRpc, type JsonRpcRequest, type JsonRpcResponse } from "@/lib/mcp/protocol";
 import { routeError } from "@/lib/routeError";
 
@@ -66,6 +66,24 @@ export async function POST(req: NextRequest) {
           },
           { status: 400, headers: NO_STORE_HEADERS }
         );
+      }
+
+      if (payload.length > 1) {
+        const batchSlotCheck = await consumeAdditionalMcpBatchSlots(auth.key.id, payload.length - 1);
+        if (!batchSlotCheck.ok) {
+          return NextResponse.json(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: {
+                code: -32029,
+                message: `Batas ${batchSlotCheck.rateLimitPerMin} permintaan per menit untuk kunci MCP ini terlampaui pada eksekusi batch.`,
+                data: { code: "MCP_RATE_LIMITED" },
+              },
+            },
+            { status: 429, headers: NO_STORE_HEADERS },
+          );
+        }
       }
 
       const responses: JsonRpcResponse[] = [];

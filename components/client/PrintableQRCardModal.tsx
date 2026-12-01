@@ -138,8 +138,8 @@ export default function PrintableQRCardModal({
 
   if (!isOpen) return null;
 
-  const hasValidDomain = !!(invitation?.subdomain?.trim() || invitation?.customDomain?.trim());
-  const isPublished = invitation?.status === "PUBLISHED";
+  const hasValidDomain = !!(invitation?.subdomain?.trim() || invitation?.customDomain?.trim() || invitation?.invitationSlug?.trim());
+  const isPublished = invitation?.status === "PUBLISHED" || invitation?.status === "EVENT_FINISHED";
   const canGenerateQr = hasValidDomain && isPublished && Boolean(shareMomentUrl && shareMomentUrl.trim());
 
   const coupleTitle = resolveInvitationDisplayName(invitation ?? {});

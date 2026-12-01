@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { prisma } from "@/lib/prisma";
+import { invalidateInvitationLookup } from "@/lib/cache";
 import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
 import { buildAndSavePublishedHtml } from "@/lib/staticPublisher";
 import { hasPlanCapability } from "@/lib/settings";
@@ -121,6 +122,7 @@ export async function POST(
       data: { status: nextStatus },
     });
 
+    invalidateInvitationLookup(invitation.invitationSlug, invitation.subdomain, invitation.id, invitation.customDomain);
     await purgeInvitationEdgeCache(invitation);
 
     return NextResponse.json({

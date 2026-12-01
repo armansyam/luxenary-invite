@@ -5,9 +5,11 @@ export const dynamic = "force-dynamic";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Batas koneksi per undangan pada proses ini — mencegah SSE connection flood
+// Batas koneksi per undangan & total proses ini — mencegah SSE connection flood
 const connectionCounts = new Map<string, number>();
+let totalConnections = 0;
 const MAX_SSE_CONNECTIONS_PER_INVITATION = 50;
+const MAX_TOTAL_SSE_CONNECTIONS = 1000;
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -15,6 +17,10 @@ export async function GET(req: Request) {
 
   if (!UUID_REGEX.test(invitationId)) {
     return new Response("invitationId tidak valid", { status: 400 });
+  }
+
+  if (totalConnections >= MAX_TOTAL_SSE_CONNECTIONS) {
+    return new Response("Server sedang penuh. Silakan coba lagi sebentar.", { status: 503 });
   }
 
   const token = (searchParams.get("token") || "").trim() || readReceptionistToken(req.headers);
@@ -30,6 +36,7 @@ export async function GET(req: Request) {
 
   startSseBridge();
   connectionCounts.set(invitationId, currentCount + 1);
+  totalConnections += 1;
 
   let cleanup = () => {};
 
@@ -56,6 +63,7 @@ export async function GET(req: Request) {
         const count = connectionCounts.get(invitationId) || 1;
         if (count <= 1) connectionCounts.delete(invitationId);
         else connectionCounts.set(invitationId, count - 1);
+        totalConnections = Math.max(0, totalConnections - 1);
         try {
           controller.close();
         } catch {

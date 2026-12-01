@@ -463,8 +463,9 @@ export default function EditInvitation() {
       .then((r) => r.json())
       .then((data) => {
         setPlatformSettings(data);
-        if (data.support_whatsapp) {
-          setAdminWhatsapp(data.support_whatsapp);
+        const supportWa = data.supportWhatsapp || data.support_whatsapp;
+        if (supportWa) {
+          setAdminWhatsapp(supportWa);
         }
       })
       .catch((err) => console.error(err));

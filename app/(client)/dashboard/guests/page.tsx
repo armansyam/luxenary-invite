@@ -563,6 +563,7 @@ export default function GuestsPage() {
       ? resolveEffectiveInvitationUrl({
           customDomain: invitationData?.customDomain,
           subdomain: invitationData?.subdomain,
+          invitationSlug: invitationData?.invitationSlug,
           guestSlug: guestName,
         })
       : { url: "" };
@@ -617,6 +618,7 @@ export default function GuestsPage() {
     const resolved = resolveEffectiveInvitationUrl({
       customDomain: invitationData?.customDomain,
       subdomain: invitationData?.subdomain,
+      invitationSlug: invitationData?.invitationSlug,
       guestSlug: guest.name,
     });
 
@@ -859,39 +861,55 @@ export default function GuestsPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {invitationData?.status === "PUBLISHED" && invitationData?.subdomain ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = `${window.location.origin}/s/${invitationData.subdomain}/receptionist`;
-                      navigator.clipboard.writeText(`Tautan Portal Resepsionis: ${url}\nPIN Akses: ${invitationData?.staffPin || ""}`);
-                      feedback.notify("Tautan Scanner & PIN berhasil disalin untuk Panitia / WO.", "success");
-                    }}
-                    className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                  >
-                    <svg className="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                    </svg>
-                    <span>Salin Info WO</span>
-                  </button>
-                  <a
-                    href={`/s/${invitationData.subdomain}/receptionist`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <span>Buka Scanner</span>
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                    </svg>
-                  </a>
-                </>
-              ) : (
-                <span className="text-[11px] text-stone-400 bg-white/80 border border-stone-200 px-3 py-1.5 rounded-lg font-medium">
-                  Tersedia setelah Publish
-                </span>
-              )}
+              {(() => {
+                const isReceptionistActive =
+                  invitationData?.status === "PUBLISHED" || invitationData?.status === "EVENT_FINISHED";
+                const resolvedScannerBase = isReceptionistActive
+                  ? resolveEffectiveInvitationUrl({
+                      customDomain: invitationData?.customDomain,
+                      subdomain: invitationData?.subdomain,
+                      invitationSlug: invitationData?.invitationSlug,
+                    }).url.replace(/\/+$/, "")
+                  : "";
+                const scannerUrl = resolvedScannerBase ? `${resolvedScannerBase}/receptionist` : "";
+
+                if (!scannerUrl) {
+                  return (
+                    <span className="text-[11px] text-stone-400 bg-white/80 border border-stone-200 px-3 py-1.5 rounded-lg font-medium">
+                      Tersedia setelah Publish
+                    </span>
+                  );
+                }
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`Tautan Portal Resepsionis: ${scannerUrl}\nPIN Akses: ${invitationData?.staffPin || ""}`);
+                        feedback.notify("Tautan Scanner & PIN berhasil disalin untuk Panitia / WO.", "success");
+                      }}
+                      className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <svg className="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                      <span>Salin Info WO</span>
+                    </button>
+                    <a
+                      href={scannerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <span>Buka Scanner</span>
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </a>
+                  </>
+                );
+              })()}
             </div>
           </div>
         );
@@ -1072,8 +1090,12 @@ export default function GuestsPage() {
           <p className="text-xs text-stone-400">Klik tombol &ldquo;Tambah Tamu&rdquo; untuk mulai memasukkan daftar undangan Anda</p>
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
-            className="mt-2 px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl transition cursor-pointer"
+            disabled={isGuestMutationBlocked}
+            onClick={() => {
+              if (isGuestMutationBlocked) return;
+              setShowAddModal(true);
+            }}
+            className="mt-2 px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           >
             Tambah Tamu Pertama
           </button>
@@ -1111,8 +1133,12 @@ export default function GuestsPage() {
                       <input
                         type="checkbox"
                         checked={isSent}
-                        onChange={() => toggleWaStatus(guest.id, guest.waStatus)}
-                        className="w-4 h-4 text-emerald-700 rounded border-stone-300 focus:ring-emerald-700 cursor-pointer shrink-0"
+                        disabled={isGuestMutationBlocked}
+                        onChange={() => {
+                          if (isGuestMutationBlocked) return;
+                          toggleWaStatus(guest.id, guest.waStatus);
+                        }}
+                        className="w-4 h-4 text-emerald-700 rounded border-stone-300 focus:ring-emerald-700 cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
                         title={isSent ? "Undangan sudah dikirim" : "Centang jika sudah dikirim"}
                       />
                       <div className="min-w-0">
@@ -1212,7 +1238,7 @@ export default function GuestsPage() {
                     </div>
 
                     {/* Send WhatsApp Button */}
-                    {isPublished ? (
+                    {isPublished && !isGuestMutationBlocked ? (
                       <a
                         href={waUrl}
                         target="_blank"
@@ -1241,22 +1267,27 @@ export default function GuestsPage() {
                           <span>Kirim WA</span>
                         </button>
 
-                        {/* Tooltip Melayang saat Draft (Opsi 2) */}
-                        <div className="pointer-events-none absolute bottom-full right-0 mb-2 hidden group-hover:flex flex-col items-end z-30 transition-all duration-150">
-                          <div className="bg-stone-900/95 text-stone-200 text-[10px] font-medium px-2.5 py-1.5 rounded-xl shadow-xl whitespace-nowrap border border-stone-700/60 flex items-center gap-1.5 backdrop-blur-xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
-                            <span>Publikasikan undangan di Pengaturan untuk mengaktifkan pengiriman</span>
+                        {!isPublished && !isGuestMutationBlocked && (
+                          <div className="pointer-events-none absolute bottom-full right-0 mb-2 hidden group-hover:flex flex-col items-end z-30 transition-all duration-150">
+                            <div className="bg-stone-900/95 text-stone-200 text-[10px] font-medium px-2.5 py-1.5 rounded-xl shadow-xl whitespace-nowrap border border-stone-700/60 flex items-center gap-1.5 backdrop-blur-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                              <span>Publikasikan undangan di Pengaturan untuk mengaktifkan pengiriman</span>
+                            </div>
+                            <div className="w-2 h-2 bg-stone-900/95 rotate-45 mr-5 -mt-1 border-r border-b border-stone-700/60"></div>
                           </div>
-                          <div className="w-2 h-2 bg-stone-900/95 rotate-45 mr-5 -mt-1 border-r border-b border-stone-700/60"></div>
-                        </div>
+                        )}
                       </div>
                     )}
 
                     {/* Delete Button */}
                     <button
                       type="button"
-                      onClick={() => setGuestToDelete({ id: guest.id, name: guest.name })}
-                      className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                      disabled={isGuestMutationBlocked}
+                      onClick={() => {
+                        if (isGuestMutationBlocked) return;
+                        setGuestToDelete({ id: guest.id, name: guest.name });
+                      }}
+                      className="p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                       title="Hapus Tamu"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

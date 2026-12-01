@@ -60,6 +60,10 @@ export async function POST(
         },
       });
       if (updated.count === 0) return false;
+      await tx.promoHold.updateMany({
+        where: { orderId, status: "HELD" },
+        data: { expiresAt: reuploadDeadline },
+      });
       await tx.adminAuditLog.create({
         data: {
           adminId: adminActorId(session),

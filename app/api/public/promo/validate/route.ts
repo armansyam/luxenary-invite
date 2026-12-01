@@ -333,6 +333,9 @@ export async function DELETE(req: NextRequest) {
         if (!cancelRes.success && cancelRes.error?.includes("terbayar")) {
           return NextResponse.json({ error: "Pesanan ini sudah terbayar di payment gateway dan promo tidak dapat dilepas." }, { status: 409 });
         }
+        if (!cancelRes.success) {
+          return NextResponse.json({ error: "Sesi pembayaran aktif belum dapat dibatalkan saat ini. Silakan coba lagi sebentar." }, { status: 502 });
+        }
       }
 
       const priceKey = { TIER_1: "price_tier1", TIER_2: "price_tier2", TIER_3: "price_tier3" }[normalizePlanType(order.planType) as "TIER_1" | "TIER_2" | "TIER_3"];

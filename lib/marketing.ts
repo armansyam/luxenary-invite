@@ -24,28 +24,24 @@ export async function processOrderPaidMarketing(
       },
     });
 
-    if (!order) return;
+    if (!order || !order.promoCouponId || !order.promoCoupon) return;
 
-    // 1. Konsumsi PromoHold jika ada
+    // 1. Konsumsi PromoHold jika masih aktif tertahan untuk kupon order ini
     if (order.promoHold) {
-      // Idempotency check: jika sudah CONSUMED, jangan proses ulang
       if (order.promoHold.status === "CONSUMED") {
         return;
       }
-
       await client.promoHold.update({
         where: { id: order.promoHold.id },
-        data: { status: "CONSUMED" },
+        data: { status: "CONSUMED", promoCode: order.promoCoupon.code },
       });
     }
 
-    // 2. Update usage count kupon promo publik (tanpa pencatatan utang/komisi mitra)
-    if (order.promoCoupon) {
-      await client.promoCoupon.update({
-        where: { id: order.promoCoupon.id },
-        data: { usageCount: { increment: 1 } },
-      });
-    }
+    // 2. Update usage count kupon promo publik
+    await client.promoCoupon.update({
+      where: { id: order.promoCoupon.id },
+      data: { usageCount: { increment: 1 } },
+    });
   } catch (error) {
     logger.error("Marketing", "Gagal memproses pemakaian kupon untuk order lunas", error, { orderId });
     throw error;

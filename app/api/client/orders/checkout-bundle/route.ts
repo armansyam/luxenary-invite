@@ -44,6 +44,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
     }
 
+    const sessionUser = session.user as { id: string; role?: string; isAdmin?: boolean; isRemote?: boolean };
+    if (
+      sessionUser.isAdmin === true ||
+      sessionUser.isRemote === true ||
+      sessionUser.role === "ADMIN" ||
+      sessionUser.role === "SUPER_ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "Akun Administrator atau Mode Remote Admin tidak dapat membuat pesanan klien." },
+        { status: 403 },
+      );
+    }
+
     const userId = session.user.id;
     const body = await req.json().catch(() => ({}));
     const {

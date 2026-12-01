@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
+import { invalidateInvitationLookup } from "@/lib/cache";
+import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
 import { buildAndSavePublishedHtml } from "@/lib/staticPublisher";
 import { parseFeatureSettings, isValidMemoriesFilter, isValidShotsQuota } from "@/lib/featureSettings";
 import { logger } from "@/lib/logger";
@@ -194,10 +196,13 @@ export async function DELETE(
       where: { id: memoryId },
     });
 
+    invalidateInvitationLookup(invitation.invitationSlug, invitation.subdomain, invitation.id, invitation.customDomain);
+
     // HTML terbit memuat thumbnail momen tamu; foto yang dihapus pemilik tidak boleh tetap tampil di sana.
     if (invitation.status === "PUBLISHED" || invitation.status === "EVENT_FINISHED") {
       try {
         await buildAndSavePublishedHtml(invitation.id);
+        await purgeInvitationEdgeCache(invitation);
       } catch (err) {
         // Memori sudah terhapus; yang gagal hanya HTML terbit, yang akan terbit ulang saat undangan dibangun berikutnya.
         logger.error("InvitationMemories", "Gagal membangun ulang HTML terbit setelah menghapus memori", err, { invitationId: invitation.id });
@@ -334,6 +339,17 @@ export async function PATCH(
         featureSettings: updatedFs,
       },
     });
+
+    invalidateInvitationLookup(invitation.invitationSlug, invitation.subdomain, invitation.id, invitation.customDomain);
+
+    if (invitation.status === "PUBLISHED" || invitation.status === "EVENT_FINISHED") {
+      try {
+        await buildAndSavePublishedHtml(invitation.id);
+        await purgeInvitationEdgeCache(invitation);
+      } catch (err) {
+        logger.error("InvitationMemories", "Gagal membangun ulang HTML terbit setelah mengubah pengaturan memori", err, { invitationId: invitation.id });
+      }
+    }
 
     return NextResponse.json({
       success: true,

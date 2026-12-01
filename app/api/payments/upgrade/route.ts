@@ -29,6 +29,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized. Silakan login terlebih dahulu." }, { status: 401 });
     }
 
+    const sessionUser = session.user as { id: string; role?: string; isAdmin?: boolean; isRemote?: boolean };
+    if (
+      sessionUser.isAdmin === true ||
+      sessionUser.isRemote === true ||
+      sessionUser.role === "ADMIN" ||
+      sessionUser.role === "SUPER_ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "Akun Administrator atau Mode Remote Admin tidak dapat membuat pesanan klien." },
+        { status: 403 },
+      );
+    }
+
     const userId = session.user.id;
     const { invitationId, targetPlan, requestedDomain } = (await readJsonBody(req)) ?? {};
 

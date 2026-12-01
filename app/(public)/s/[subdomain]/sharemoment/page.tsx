@@ -3,8 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { getPlanMemoriesQuota, hasPlanCapability } from "@/lib/settings";
-import { getMemoriesActiveSchedule } from "@/lib/domainUtils";
+import { getMemoriesActiveSchedule, isSubdomainExpired } from "@/lib/domainUtils";
 import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
+import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
@@ -22,7 +23,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const subdomain = rawSubdomain.trim().toLowerCase();
   const invitation = await prisma.invitation.findUnique({ where: { subdomain } });
 
-  if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "DRAFT") return {};
+  if (
+    !invitation ||
+    invitation.status === "TAKEN_DOWN" ||
+    invitation.status === "ARCHIVED" ||
+    invitation.status === "DRAFT"
+  ) {
+    return {};
+  }
 
   const displayName = resolveInvitationDisplayName(invitation);
   const isWedding = !invitation.eventType || invitation.eventType === "WEDDING";
@@ -53,6 +61,15 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
   });
 
   if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") {
+    notFound();
+  }
+
+  const lifecycleSettings = await getLifecycleSettings();
+  if (
+    invitation.status !== "DRAFT" &&
+    lifecycleSettings.autoRecycleSubdomain &&
+    isSubdomainExpired(invitation.eventData, lifecycleSettings.subdomainGraceDays)
+  ) {
     notFound();
   }
 

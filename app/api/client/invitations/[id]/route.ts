@@ -141,7 +141,8 @@ export async function GET(
       }
     }
 
-    const lockStatus = getInvitationLockStatus(invitation);
+    const rawLockStatus = getInvitationLockStatus(invitation);
+    const lockStatus = isAdmin ? { ...rawLockStatus, isLocked: false } : rawLockStatus;
 
     // Dekripsi staffPin untuk ditampilkan ke pemilik undangan
     let displayPin: string | null = null;
@@ -313,9 +314,9 @@ export async function PUT(
       });
     }
 
-    // ACTION: CHANGE_INVITATION_MODE (mengganti mode acara & sub-acara selama undangan masih berstatus DRAFT)
+    // ACTION: CHANGE_INVITATION_MODE (mengganti mode acara & sub-acara HANYA selama undangan masih berstatus DRAFT)
     if (body.action === "CHANGE_INVITATION_MODE") {
-      if (currentInv.status !== "DRAFT" && !lockStatus.isEmergencyUnlocked && !isAdmin) {
+      if (currentInv.status !== "DRAFT" && !isAdmin) {
         return NextResponse.json(
           {
             error: "Mode / kategori acara tidak dapat diubah setelah undangan diterbitkan.",
@@ -541,7 +542,13 @@ export async function PUT(
       newSubdomain = undefined;
     }
 
-    // Batas yang sama dengan /api/client/subdomain/check.
+    // Subdomain terkunci permanen pasca publikasi (termasuk saat Emergency Unlock) demi menjaga keutuhan cetakan QR fisik.
+    if (newSubdomain !== undefined && newSubdomain !== currentInv.subdomain && currentInv.status !== "DRAFT" && !isAdmin) {
+      return NextResponse.json(
+        { error: "Alamat subdomain telah terkunci pasca publikasi demi melindungi QR Code cetakan fisik Anda." },
+        { status: 403 },
+      );
+    }
     if (newSubdomain && newSubdomain.length < 3) {
       return NextResponse.json({ error: "Subdomain minimal terdiri dari 3 karakter." }, { status: 400 });
     }
@@ -594,7 +601,7 @@ export async function PUT(
     // --- THEME VALIDATION & PUBLISH LOCK: Server-side validation ---
     if (body.themeId !== undefined && body.themeId !== currentInv.themeId && !isAdmin) {
       // 1. Publish Lock Check
-      if (currentInv.status === "PUBLISHED") {
+      if (currentInv.status !== "DRAFT") {
         return NextResponse.json(
           { error: "Tema tidak dapat diubah setelah undangan diterbitkan (Published). Hubungi Admin jika ingin mengganti tema." },
           { status: 403 }
@@ -640,6 +647,13 @@ export async function PUT(
           return NextResponse.json(
             { error: "Status undangan dikunci oleh sistem. Hubungi Administrator untuk membukanya." },
             { status: 403 }
+          );
+        }
+        // Cegah klien menurunkan sendiri status PUBLISHED -> DRAFT saat Emergency Unlock (yang akan membatalkan seluruh kunci pasca-terbit).
+        if (currentInv.status === "PUBLISHED" && body.status === "DRAFT") {
+          return NextResponse.json(
+            { error: "Undangan yang sudah terbit tidak dapat dikembalikan ke status Draf oleh klien." },
+            { status: 403 },
           );
         }
       }
@@ -735,7 +749,7 @@ export async function PUT(
         }
 
         // Kunci Tanggal Sesi Utama Pasca Publikasi (Hanya Admin yang dapat mengubah):
-        if (currentInv.status === "PUBLISHED" && !isAdmin) {
+        if (currentInv.status !== "DRAFT" && !isAdmin) {
           const savedPrimaryDate = getPrimaryEventDateString(currentInv.eventData);
           const newPrimary = validatedEvents.find((e: any) => e.isPrimary);
 
@@ -909,6 +923,36 @@ export async function PUT(
       },
     });
 
+    // Bersihkan berkas non-slot DB (musik, QRIS amplop, sampul kamera, logo vendor) milik undangan ini yang dihapus/diganti.
+    const collectNonSlotOwnedUrls = (musicVal: unknown, fsVal: unknown): Set<string> => {
+      const out = new Set<string>();
+      const addIfOwned = (u: unknown) => {
+        if (typeof u === "string" && u.trim() && isInvitationOwnedUpload(u.trim(), id)) {
+          out.add(u.trim());
+        }
+      };
+      addIfOwned(musicVal);
+      const fsObj = parseFeatureSettings(fsVal);
+      addIfOwned(fsObj.qrisImageUrl);
+      addIfOwned(fsObj.memoriesCoverPhoto);
+      addIfOwned(fsObj.openingCoverPhoto);
+      if (Array.isArray(fsObj.vendors)) {
+        for (const v of fsObj.vendors) {
+          if (v && typeof v === "object") {
+            addIfOwned((v as Record<string, unknown>).logoUrl ?? (v as Record<string, unknown>).logo);
+          }
+        }
+      }
+      return out;
+    };
+    const prevOwnedNonSlot = collectNonSlotOwnedUrls(currentInv.musicUrl, currentInv.featureSettings);
+    const nextOwnedNonSlot = collectNonSlotOwnedUrls(updated.musicUrl, updated.featureSettings);
+    for (const oldUrl of prevOwnedNonSlot) {
+      if (!nextOwnedNonSlot.has(oldUrl)) {
+        await deleteFile(oldUrl).catch(() => {});
+      }
+    }
+
     // --- ARSITEKTUR PIRING: Hapus piring draft lama jika tema berubah lalu bentuk piring baru secara eager ---
     if (body.themeId !== undefined && body.themeId !== currentInv.themeId) {
       await deleteInvitationDraft(id);
@@ -952,10 +996,12 @@ export async function PUT(
       }
     }
 
-    // Hanya picu auto-rebake background jika ini adalah publikasi perdana (DRAFT -> PUBLISHED).
-    // Untuk editan bertahap saat Kunci Darurat, kompilasi bake ditunda hingga klien menekan "Perbarui Undangan Online" (DEPLOY_AND_LOCK)
+    // Hanya picu auto-rebake background jika ini adalah publikasi perdana (DRAFT -> PUBLISHED)
+    // atau suntingan langsung oleh Admin pada undangan aktif.
+    // Untuk editan bertahap klien saat Kunci Darurat, kompilasi bake ditunda hingga klien menekan "Perbarui Undangan Online" (DEPLOY_AND_LOCK)
     const isInitialPublish = currentInv.status !== "PUBLISHED" && updated.status === "PUBLISHED";
-    if (isInitialPublish) {
+    const isAdminLiveEdit = isAdmin && (updated.status === "PUBLISHED" || updated.status === "EVENT_FINISHED");
+    if (isInitialPublish || isAdminLiveEdit) {
       import("@/lib/storage").then(async ({ syncDraftToR2 }) => {
         try {
           const provider = process.env.STORAGE_PROVIDER || "local";
@@ -974,13 +1020,19 @@ export async function PUT(
       });
     }
 
+    invalidateInvitationLookup(updated.invitationSlug, updated.subdomain, updated.id, updated.customDomain);
+    if (currentInv.subdomain && currentInv.subdomain !== updated.subdomain) {
+      invalidateInvitationLookup(currentInv.invitationSlug, currentInv.subdomain, currentInv.id, currentInv.customDomain);
+    }
+
     // Dekripsi staffPin agar frontend selalu menerima PIN plain-text asli
     const displayPin = updated.staffPin ? decryptPin(updated.staffPin) : null;
 
+    const putLockStatus = getInvitationLockStatus(updated);
     return NextResponse.json({
       ...updated,
       staffPin: displayPin,
-      ...getInvitationLockStatus(updated),
+      ...(isAdmin ? { ...putLockStatus, isLocked: false } : putLockStatus),
     });
   } catch (err) {
     return routeError("ClientInvitation", err, "Gagal memperbarui undangan.");
@@ -1026,6 +1078,34 @@ export async function PATCH(
     const updateData: Prisma.InvitationUpdateInput = {};
 
     if (body.featureSettings !== undefined) {
+      if (!isAdmin && getInvitationLockStatus(currentInv).isLocked) {
+        const rawFs = body.featureSettings && typeof body.featureSettings === "object" && !Array.isArray(body.featureSettings)
+          ? (body.featureSettings as Record<string, unknown>)
+          : null;
+        const POST_PUBLISH_PATCH_KEYS = new Set([
+          "showGuestMemories",
+          "memoriesFilter",
+          "memoriesDateStamp",
+          "memoriesDateFormat",
+          "memoriesShotsQuota",
+          "memoriesMaxContributors",
+          "memoriesDelayedReveal",
+          "memoriesCoverPhoto",
+          "memoriesOpeningLayout",
+          "memoriesSessions",
+          "memoriesQrCardStyle",
+          "memoriesQrCardAccent",
+          "memoriesQrCardBg",
+          "memoriesQrCardTitle",
+          "memoriesQrCardSubtitle",
+        ]);
+        if (!rawFs || Object.keys(rawFs).some((k) => !POST_PUBLISH_PATCH_KEYS.has(k))) {
+          return NextResponse.json(
+            { error: "Pengaturan konten studio terkunci pasca publikasi. Ajukan Buka Kunci Darurat jika perlu mengubah isi undangan." },
+            { status: 403 },
+          );
+        }
+      }
       const merged = await mergeFeatureSettingsInput(currentInv.featureSettings, body.featureSettings, currentInv.order?.planType, isAdmin);
       if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 });
       if (
@@ -1065,8 +1145,14 @@ export async function PATCH(
       },
     });
 
-    // Invalidate L1 memory lookup cache
-    invalidateInvitationLookup(updated.invitationSlug, updated.subdomain, updated.id);
+    // Invalidate L1 memory lookup cache & perbarui HTML terbit bila status aktif
+    invalidateInvitationLookup(updated.invitationSlug, updated.subdomain, updated.id, updated.customDomain);
+    if (updated.status === "PUBLISHED" || updated.status === "EVENT_FINISHED") {
+      import("@/lib/staticPublisher")
+        .then(({ buildAndSavePublishedHtml }) => buildAndSavePublishedHtml(updated.id))
+        .then(() => purgeInvitationEdgeCache(updated))
+        .catch((err) => logger.warn("ClientInvitation", "Rebake HTML pasca-PATCH gagal", { invitationId: id, error: String(err) }));
+    }
 
     return NextResponse.json({
       success: true,

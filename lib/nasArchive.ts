@@ -98,11 +98,22 @@ export async function syncInvitationToNasArchive(invitationId: string): Promise<
       invitationId: inv.id,
     });
 
-    // 2. Kumpulkan seluruh URL media (foto & musik)
-    const mediaUrlsToProcess = [
-      inv.musicUrl,
-      ...inv.media.map((m) => m.localPath),
-    ].filter(Boolean) as string[];
+    // 2. Kumpulkan seluruh URL media (foto, musik, QRIS, sampul momen, & logo vendor di featureSettings)
+    const fsObj = (inv.featureSettings && typeof inv.featureSettings === "object" ? inv.featureSettings : {}) as Record<string, any>;
+    const vendorLogos = Array.isArray(fsObj.vendors)
+      ? fsObj.vendors.map((v: any) => (v && typeof v.logoUrl === "string" ? v.logoUrl : null))
+      : [];
+    const mediaUrlsToProcess = Array.from(
+      new Set(
+        [
+          inv.musicUrl,
+          typeof fsObj.qrisImageUrl === "string" ? fsObj.qrisImageUrl : null,
+          typeof fsObj.memoriesCoverPhoto === "string" ? fsObj.memoriesCoverPhoto : null,
+          ...vendorLogos,
+          ...inv.media.map((m) => m.localPath),
+        ].filter(Boolean) as string[],
+      ),
+    );
 
     // 3. Salin aset milik platform (unggahan lokal dan R2) ke NAS lalu ubah URL pada HTML.
     // Aset sistem (mis. /music/...) dan tautan eksternal tetap dirujuk apa adanya.

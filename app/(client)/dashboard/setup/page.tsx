@@ -446,6 +446,7 @@ function SetupWizardContent() {
           eventTime: resepsiStart ? `${resepsiStart}${resepsiEnd ? ` – ${resepsiEnd}` : ""} ${timeZone}`.trim() : "",
           themeId,
           planType: currentPlan,
+          ...(queryOrder ? { orderId: queryOrder } : {}),
         }),
       });
 
@@ -456,6 +457,9 @@ function SetupWizardContent() {
 
       // Success Redirect directly to the invitation editor
       localStorage.removeItem(draftKey);
+      if (data.invitationId) {
+        localStorage.setItem("lux_active_inv_id", data.invitationId);
+      }
       router.push(`/dashboard/invitation/${data.invitationId}`);
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan. Silakan coba lagi.");

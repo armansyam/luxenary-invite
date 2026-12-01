@@ -241,4 +241,29 @@ describe("proxy: crawler, /payment, reserved partner, CSP, dan isolasi custom do
       else process.env.NEXT_PUBLIC_ROOT_DOMAIN = prevRoot;
     }
   });
+
+  it("custom domain menormalisasi /s/<sub>/<subroute> dan /<slug>/<subroute> ke path pendek 307 tanpa 404", async () => {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          found: true,
+          subdomain: "budi-sari",
+          slug: "budi-sari-201226",
+          status: "PUBLISHED",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as unknown as typeof fetch;
+    try {
+      const r1 = await run("nikah-budi-sari.example", "/s/budi-sari/sharemoment?to=Andi");
+      expect(r1.status).toBe(307);
+      expect(r1.headers.get("location")).toContain("/sharemoment?to=Andi");
+
+      const r2 = await run("nikah-budi-sari.example", "/budi-sari-201226/memories");
+      expect(r2.status).toBe(307);
+      expect(r2.headers.get("location")).toContain("/memories");
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

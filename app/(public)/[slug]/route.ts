@@ -146,6 +146,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
   }
 
+  const viaCustomDomain = isCustomDomainHost(req.headers.get("x-lux-host") || req.headers.get("host"), invitation.customDomain);
+
   // Jika undangan berstatus EVENT_FINISHED (Mode Galeri Kenangan Pasca-Acara Aktif)
   if (invitation.status === "EVENT_FINISHED" && !isPreview) {
     const viewInvitation = req.nextUrl.searchParams.get("view") === "invitation";
@@ -153,8 +155,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       const canAccessMemories = await hasPlanCapability(invitation.order?.planType, "guest_memories");
       if (canAccessMemories) {
         const search = req.nextUrl.search;
-        // Location relatif agar tidak mewarisi origin internal reverse proxy (localhost:3001) dan tetap aman pada custom domain.
-        return new NextResponse(null, { status: 307, headers: { Location: `/${slug}/memories${search}` } });
+        // Location relatif: pada custom domain berandanya di root (/memories), sedangkan di apex berada di /<slug>/memories.
+        const location = viaCustomDomain ? `/memories${search}` : `/${slug}/memories${search}`;
+        return new NextResponse(null, { status: 307, headers: { Location: location } });
       }
     }
   }
@@ -162,10 +165,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // Jika undangan sudah berstatus ARCHIVED (masa galeri telah berakhir)
   if (invitation.status === "ARCHIVED") {
     const rootUrl = resolvePublicAppOrigin();
-
-    // Pengunjung custom domain klien tetap berada di domainnya selama masa aktif custom domain: arsip disajikan
-    // langsung di sana, bukan dialihkan ke URL kanonik domain utama.
-    const viaCustomDomain = isCustomDomainHost(req.headers.get("x-lux-host") || req.headers.get("host"), invitation.customDomain);
 
     // 1. Portofolio pilihan admin (bila ada) menjadi tujuan utama untuk URL slug dan subdomain
     if (!viaCustomDomain && (await hasPortfolio(slug))) {

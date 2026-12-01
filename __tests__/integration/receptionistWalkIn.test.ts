@@ -264,6 +264,42 @@ describe.skipIf(!IS_TEST_DB)("undangan pernikahan membuat QR check-in berformat 
     expect(html).toContain(`src="${prefix.replace(/&/g, "&amp;")}Tamu%20Undangan"`);
     expect(html).not.toContain("data=Tamu%20Undangan");
   });
+
+  it("mode PERSONAL dan EVENT juga menghasilkan qrCheckinBaseUrl dinamis berformat LUX", async () => {
+    const personalInv = await prisma.invitation.create({
+      data: {
+        userId: ownerId2,
+        invitationSlug: `${TAG}-personal`,
+        eventType: "PERSONAL",
+        subEvent: "WISUDA",
+        participantsJson: { person: { name: "Nadia Kartika", nickname: "Nadia" } },
+        status: "PUBLISHED",
+        themeId: "akademia",
+      },
+    });
+    const eventInv = await prisma.invitation.create({
+      data: {
+        userId: ownerId2,
+        invitationSlug: `${TAG}-event`,
+        eventType: "EVENT",
+        subEvent: "SEMINAR",
+        participantsJson: { event: { title: "Forum Inovasi Nusantara", organizer: "Panitia Pusat" } },
+        status: "PUBLISHED",
+        themeId: "forum",
+      },
+    });
+    try {
+      const pData = (await composeTemplateData(personalInv.id))!;
+      const pPrefix = `/api/public/qr?size=160&mark=N&data=${encodeURIComponent(`LUX|${personalInv.id}|`)}`;
+      expect(pData.qrCheckinBaseUrl).toBe(pPrefix);
+
+      const eData = (await composeTemplateData(eventInv.id))!;
+      const ePrefix = `/api/public/qr?size=160&mark=F&data=${encodeURIComponent(`LUX|${eventInv.id}|`)}`;
+      expect(eData.qrCheckinBaseUrl).toBe(ePrefix);
+    } finally {
+      await prisma.invitation.deleteMany({ where: { id: { in: [personalInv.id, eventInv.id] } } });
+    }
+  });
 });
 
 afterAll(async () => {

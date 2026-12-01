@@ -23,9 +23,11 @@ function DashboardHomeContent() {
     activeInvitation,
     activeInvitationId,
     loading: ctxLoading,
+    refreshInvitations,
   } = useClientInvitation();
   const [invitation, setInvitation] = useState<any>(null);
   const [platformSettings, setPlatformSettings] = useState<any>(null);
+  const [pendingSetupOrderId, setPendingSetupOrderId] = useState<string | null>(null);
   const [stats, setStats] = useState<{
     guestCount: number;
     waSentCount: number;
@@ -86,14 +88,22 @@ function DashboardHomeContent() {
         fetchGuestMemories(activeInvitation.id);
 
         try {
-          const [guestRes, rsvpRes] = await Promise.all([
+          const [guestRes, rsvpRes, onboardRes] = await Promise.all([
             fetch(`/api/client/guests/${activeInvitation.id}?summary=1`).catch(() => null),
             fetch(`/api/client/rsvps?invitationId=${activeInvitation.id}`).catch(() => null),
+            fetch("/api/client/onboarding-state", { cache: "no-store" }).catch(() => null),
           ]);
 
           if (cancelled) return;
           const guestSummary = guestRes?.ok ? await guestRes.json().catch(() => null) : null;
           const rsvpData = rsvpRes?.ok ? await rsvpRes.json().catch(() => null) : null;
+          const onboardData = onboardRes?.ok ? await onboardRes.json().catch(() => null) : null;
+
+          if (onboardData?.step === "PAID_NEED_SETUP" && onboardData?.orderId) {
+            setPendingSetupOrderId(String(onboardData.orderId));
+          } else {
+            setPendingSetupOrderId(null);
+          }
 
           setStats({
             guestCount: guestSummary?.guestCount ?? 0,
@@ -141,6 +151,7 @@ function DashboardHomeContent() {
     invitationSlug: invitation?.invitationSlug,
   });
   const invUrl = resolvedDomain.url;
+  const cleanInvUrl = invUrl.replace(/\/+$/, "");
 
   const isFreeDraft = Boolean(invitation?.isFreeDraft || !invitation?.order?.planType);
   const rawPlanType = isFreeDraft ? null : invitation?.order?.planType || null;
@@ -190,6 +201,7 @@ function DashboardHomeContent() {
       const data = await res.json();
       if (res.ok && data.success) {
         setInvitation((prev: any) => ({ ...prev, status: data.status }));
+        void refreshInvitations();
       }
     } catch (e) {
       console.error("Failed to toggle gallery mode:", e);
@@ -212,6 +224,30 @@ function DashboardHomeContent() {
   const lifecycleSettings = lifecycleSettingsFromPublic(platformSettings);
   const baseRetentionDays = lifecycleSettings.galleryRetentionDays;
 
+  const pendingSetupBanner = pendingSetupOrderId ? (
+    <div className="p-4 rounded-2xl bg-amber-950 text-amber-50 border border-amber-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+      <div className="flex items-start sm:items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+          <svg className="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+        </div>
+        <div>
+          <h4 className="font-bold text-xs sm:text-sm text-amber-200">Paket Undangan Baru Sudah Lunas</h4>
+          <p className="text-[11px] sm:text-xs text-amber-100/85 mt-0.5 leading-relaxed">
+            Anda memiliki 1 paket aktif yang belum disiapkan menjadi undangan. Lanjutkan proses persiapan sekarang.
+          </p>
+        </div>
+      </div>
+      <Link
+        href={`/dashboard/setup?order=${encodeURIComponent(pendingSetupOrderId)}`}
+        className="shrink-0 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl text-xs transition text-center shadow-xs"
+      >
+        Mulai Setup Undangan Baru
+      </Link>
+    </div>
+  ) : null;
+
   // === 1-PAGE EVENT CLOSING STATEMENT & FINAL SUMMARY (ARCHIVED STATUS) ===
   if (invitation?.status === "ARCHIVED") {
     const formattedEventDate =
@@ -220,6 +256,7 @@ function DashboardHomeContent() {
 
     return (
       <div className="max-w-4xl mx-auto space-y-6 font-sans animate-in fade-in duration-300 pb-12">
+        {pendingSetupBanner}
         {/* Luxury Memorial Card */}
         <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xs border border-stone-200/80 relative overflow-hidden bg-gradient-to-br from-white via-[#fcfbf9] to-amber-50/20">
           <div className="absolute -top-16 -right-16 w-80 h-80 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
@@ -490,6 +527,7 @@ function DashboardHomeContent() {
 
   return (
     <div className="space-y-3 sm:space-y-4 font-sans">
+      {pendingSetupBanner}
       
       {/* Success Notification Banner for Gallery Extension */}
       {msgParam === "gallery_extended" && (
@@ -713,7 +751,7 @@ function DashboardHomeContent() {
             <div className="pt-1 flex flex-col sm:flex-row gap-2.5 sm:items-center flex-wrap">
               {hasCap("guest_memories") && (
                 <a
-                  href={`${invUrl}/memories`}
+                  href={`${cleanInvUrl}/memories`}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full sm:w-auto px-4 py-2.5 bg-amber-800 hover:bg-amber-900 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
@@ -790,7 +828,7 @@ function DashboardHomeContent() {
             {hasCap("guest_memories") && (
               <div className="bg-stone-50 border border-stone-200/70 p-2.5 rounded-xl flex items-center justify-between gap-2">
                 {invitation?.status === 'PUBLISHED' || invitation?.status === 'EVENT_FINISHED' ? (
-                  <span className="truncate text-amber-800 font-medium">{`${invUrl}/memories`}</span>
+                  <span className="truncate text-amber-800 font-medium">{`${cleanInvUrl}/memories`}</span>
                 ) : (
                   <span className="truncate text-stone-400 italic">Tersedia setelah Publish</span>
                 )}

@@ -242,7 +242,7 @@ export async function runLifecycleCleanup(options: LifecycleCleanupOptions = {})
   const recycledSubdomains = await releaseExpiredSubdomains(now, settings, dryRun, scope);
 
   const finished = await prisma.invitation.findMany({
-    where: { ...scope, status: { in: ["EVENT_FINISHED", "TAKEN_DOWN"] } },
+    where: { ...scope, status: "EVENT_FINISHED" },
     select: {
       id: true,
       eventData: true,
@@ -256,6 +256,41 @@ export async function runLifecycleCleanup(options: LifecycleCleanupOptions = {})
       user: { select: { email: true, name: true } },
     },
   });
+
+  // Undangan yang diturunkan moderasi (TAKEN_DOWN) tidak boleh dikirim email retensi maupun disalin ke arsip NAS publik
+  // (yang menayangkannya kembali sebagai ARCHIVED 200 OK). Media & foto tamunya dibersihkan setelah masa retensi lewat
+  // dengan status tetap TAKEN_DOWN.
+  const takenDown = await prisma.invitation.findMany({
+    where: { ...scope, status: "TAKEN_DOWN", memoriesUploadLocked: false },
+    select: {
+      id: true,
+      eventData: true,
+      galleryExpiresAt: true,
+      invitationSlug: true,
+      subdomain: true,
+      customDomain: true,
+    },
+  });
+  if (!dryRun) {
+    for (const inv of takenDown) {
+      const dates = computeLifecycleDates({ eventData: inv.eventData, galleryExpiresAt: inv.galleryExpiresAt }, settings);
+      if (!dates || now <= dates.galleryExpiresAt) continue;
+      try {
+        await purgeGuestMemories(inv.id);
+        await deletePublishedHtml(inv.id);
+        await deleteInvitationDraft(inv.id);
+        await fs.promises.rm(path.join(process.cwd(), "data", "drafts", `${inv.id}.html`), { force: true }).catch(() => {});
+        const media = await prisma.invitationMedia.findMany({ where: { invitationId: inv.id }, select: { localPath: true } });
+        await Promise.all(media.map((item) => (isInvitationOwnedUpload(item.localPath, inv.id) ? deleteFile(item.localPath) : Promise.resolve(false))));
+        await deleteInvitationBucketObjects(inv.id);
+        await fs.promises.rm(path.join(process.cwd(), "public", "uploads", "invitations", inv.id), { recursive: true, force: true }).catch(() => {});
+        await prisma.invitation.updateMany({ where: { id: inv.id, status: "TAKEN_DOWN" }, data: { memoriesUploadLocked: true } });
+        invalidateInvitationLookup(inv.invitationSlug, inv.subdomain, inv.id, inv.customDomain);
+      } catch (err) {
+        logger.error(CONTEXT, "Pembersihan media undangan TAKEN_DOWN gagal", err, { invitationId: inv.id });
+      }
+    }
+  }
 
   const nasEnabled = await isNasArchiveEnabled();
   const archiveFailures: ArchiveFailure[] = [];
@@ -330,7 +365,7 @@ export async function purgeExpiredFreeDrafts(
       orderId: null,
       createdAt: { lt: cutoff },
     },
-    select: { id: true, invitationSlug: true, subdomain: true, customDomain: true },
+    select: { id: true, userId: true, invitationSlug: true, subdomain: true, customDomain: true },
   });
 
   if (dryRun || expired.length === 0) return expired.length;
@@ -338,6 +373,17 @@ export async function purgeExpiredFreeDrafts(
   let purged = 0;
   for (const inv of expired) {
     try {
+      // Hapus baris DB terlebih dahulu di bawah kunci transaksi yang sama dengan activateFreeDraftForOrder
+      // agar draf yang baru saja diaktifkan pembayaran tidak pernah terhapus berkas maupun barisnya.
+      const deletedCount = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`free_draft_user:${inv.userId}`}))`;
+        const res = await tx.invitation.deleteMany({
+          where: { id: inv.id, isFreeDraft: true, status: "DRAFT", orderId: null },
+        });
+        return res.count;
+      });
+      if (deletedCount === 0) continue;
+
       await deletePublishedHtml(inv.id).catch(() => {});
       await deleteInvitationDraft(inv.id).catch(() => {});
       await fs.promises
@@ -352,7 +398,6 @@ export async function purgeExpiredFreeDrafts(
       if (STORAGE_PROVIDER === "r2" || STORAGE_PROVIDER === "s3") {
         await deleteInvitationBucketObjects(inv.id).catch(() => {});
       }
-      await prisma.invitation.delete({ where: { id: inv.id } });
       invalidateInvitationLookup(inv.invitationSlug, inv.subdomain, inv.id, inv.customDomain);
       purged++;
     } catch (err) {
@@ -435,9 +480,13 @@ export async function runStaleDataCleanup(options: LifecycleCleanupOptions = {})
 
   const parsedDays = Number.parseInt(await getAdminSetting("retention_order_days", ""), 10);
   const retentionOrderDays = Number.isFinite(parsedDays) && parsedDays >= 1 ? parsedDays : 90;
+  const staleCutoff = new Date(now.getTime() - retentionOrderDays * DAY_MS);
   const staleWhere = {
-    status: { in: ["EXPIRED", "PENDING"] as Array<"EXPIRED" | "PENDING"> },
-    createdAt: { lt: new Date(now.getTime() - retentionOrderDays * DAY_MS) },
+    OR: [
+      { status: "EXPIRED" as const },
+      { status: "PENDING" as const, proofImageUrl: null },
+    ],
+    createdAt: { lt: staleCutoff },
   };
 
   const refulfilledOrders = await refulfillStuckOrders(now, dryRun);
@@ -448,18 +497,36 @@ export async function runStaleDataCleanup(options: LifecycleCleanupOptions = {})
   // Muatan webhook lengkap adalah bukti sengketa pembayaran, jadi disimpan jauh lebih lama daripada order usang.
   const staleWebhookWhere = { createdAt: { lt: new Date(now.getTime() - WEBHOOK_LOG_RETENTION_DAYS * DAY_MS) } };
 
-  const staleOrders = await prisma.order.findMany({ where: staleWhere, select: { proofImageUrl: true } });
+  const staleOrders = await prisma.order.findMany({ where: staleWhere, select: { id: true, proofImageUrl: true } });
   if (dryRun) {
     const purgedWebhookLogs = await prisma.webhookLog.count({ where: staleWebhookWhere });
     const purgedLeadUsers = await purgeStaleLeadUsers(now, true);
     return { deletedOrders: staleOrders.length, refulfilledOrders, purgedRateLimitRows, purgedWebhookLogs, purgedSimMedia, purgedFreeDrafts, purgedLeadUsers };
   }
 
-  await Promise.all(staleOrders.map((order) => deleteFile(order.proofImageUrl)));
-  const deleted = await prisma.order.deleteMany({ where: staleWhere });
+  let deletedOrdersCount = 0;
+  for (const order of staleOrders) {
+    const removed = await prisma.order.deleteMany({
+      where: {
+        id: order.id,
+        OR: [
+          { status: "EXPIRED" },
+          { status: "PENDING", proofImageUrl: null },
+        ],
+      },
+    });
+    if (removed.count > 0) {
+      deletedOrdersCount += removed.count;
+      if (order.proofImageUrl) await deleteFile(order.proofImageUrl);
+    }
+  }
+  const tokenCutoff = new Date(now.getTime() - 7 * DAY_MS);
+  await prisma.emailOtpToken.deleteMany({ where: { expiresAt: { lt: tokenCutoff } } }).catch(() => {});
+  await prisma.clientActivationToken.deleteMany({ where: { expiresAt: { lt: tokenCutoff } } }).catch(() => {});
+
   const purgedWebhookLogs = (await prisma.webhookLog.deleteMany({ where: staleWebhookWhere })).count;
   const purgedLeadUsers = await purgeStaleLeadUsers(now, false);
-  return { deletedOrders: deleted.count, refulfilledOrders, purgedRateLimitRows, purgedWebhookLogs, purgedSimMedia, purgedFreeDrafts, purgedLeadUsers };
+  return { deletedOrders: deletedOrdersCount, refulfilledOrders, purgedRateLimitRows, purgedWebhookLogs, purgedSimMedia, purgedFreeDrafts, purgedLeadUsers };
 }
 
 /** Foto simulasi pratinjau builder (public/uploads/builder-sim) yang lebih tua dari SIM_MEDIA_MAX_AGE_DAYS. */

@@ -12,13 +12,21 @@ import { getApexRootDomain, isCustomDomainHost, resolvePublicAppOrigin } from "@
 export async function getDynamicServerAppUrl(defaultFallback = "http://localhost:3000"): Promise<string> {
   try {
     const headerList = await headers();
-    const host = headerList.get("x-forwarded-host") || headerList.get("host");
+    const rawHost = headerList.get("x-lux-host") || headerList.get("x-forwarded-host") || headerList.get("host") || "";
+    const host = rawHost.split(",")[0]?.trim() || "";
     if (host) {
-      const proto = headerList.get("x-forwarded-proto") || (host.includes("localhost") || host.startsWith("127.") || host.startsWith("192.168.") || host.startsWith("10.") ? "http" : "https");
-      return `${proto}://${host}`.replace(/\/$/, "");
+      const forwardedProto = (headerList.get("x-forwarded-proto") || "").split(",")[0]?.trim().toLowerCase();
+      const proto =
+        forwardedProto === "https" || forwardedProto === "http"
+          ? forwardedProto
+          : host.includes("localhost") || host.startsWith("127.") || host.startsWith("192.168.") || host.startsWith("10.")
+          ? "http"
+          : "https";
+      const candidate = `${proto}://${host}`.replace(/\/$/, "");
+      return new URL(candidate).origin;
     }
   } catch {
-    // Fallback jika dipanggil di luar konteks request (misal background script / build time)
+    // Fallback jika dipanggil di luar konteks request atau header tidak membentuk URL sah
   }
 
   const envUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_ROOT_DOMAIN ? resolvePublicAppOrigin() : "";
@@ -58,30 +66,43 @@ export async function getDynamicServerApexUrl(clientSubdomain: string): Promise<
  * Mendeteksi apex / root domain secara dinamis dari incoming request headers.
  */
 export async function getDynamicServerRootDomain(defaultFallback = "localhost:3000"): Promise<string> {
+  const configuredApex = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "")
+    .replace(/^https?:\/\//, "")
+    .replace(/\/$/, "")
+    .trim();
+  const configuredApexHost = configuredApex.split(":")[0]?.toLowerCase() || "";
+
   try {
     const headerList = await headers();
-    const host = headerList.get("x-forwarded-host") || headerList.get("host");
+    const rawHost = headerList.get("x-lux-host") || headerList.get("x-forwarded-host") || headerList.get("host") || "";
+    const host = rawHost.split(",")[0]?.trim() || "";
     if (host) {
       const parts = host.split(":");
-      const hostname = parts[0];
+      const hostname = parts[0].toLowerCase();
       const port = parts[1] ? `:${parts[1]}` : "";
 
-      if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname.startsWith("127.") || hostname.startsWith("192.168.")) {
+      if (hostname === "localhost" || hostname.startsWith("127.") || hostname.startsWith("192.168.")) {
         return `${hostname}${port}`;
+      }
+      if (hostname.endsWith(".localhost")) {
+        return `localhost${port}`;
+      }
+
+      if (configuredApexHost && (hostname === configuredApexHost || hostname.endsWith(`.${configuredApexHost}`))) {
+        return `${configuredApexHost}${port}`;
       }
 
       const domainParts = hostname.split(".");
       if (domainParts.length > 2 && ["app", "admin", "studio", "www"].includes(domainParts[0])) {
         return domainParts.slice(1).join(".") + port;
       }
-      return host;
+      return `${hostname}${port}`;
     }
   } catch {
     // Di luar konteks request (skrip latar atau build) headers() melempar; domain diambil dari lingkungan di bawah.
   }
 
-  const envRoot = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
-  return envRoot.replace(/^https?:\/\//, "").replace(/\/$/, "") || defaultFallback;
+  return configuredApex || defaultFallback;
 }
 
 /**

@@ -1,10 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { sendInvoiceEmail } from "@/lib/mailer";
-import { getPlanMemoriesQuota } from "./settings";
+import { getPlanMemoriesQuota, hasPlanCapability } from "./settings";
 import { extendGalleryExpiry } from "@/lib/lifecycleDates";
 import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { activateFreeDraftForOrder } from "@/lib/freeDraftActivation";
 import { isPartnerWholesaleInvoice, PARTNER_WHOLESALE_INVOICE_PREFIX } from "@/lib/clientActivation";
+import { parseFeatureSettings } from "@/lib/featureSettings";
+import { invalidateInvitationLookup } from "@/lib/cache";
+import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
+import { buildAndSavePublishedHtml } from "@/lib/staticPublisher";
 import type { PlanType, Prisma } from "@prisma/client";
 import { logger } from "@/lib/logger";
 
@@ -50,6 +54,7 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
   // Cari undangan terkait
   const invitation = await prisma.invitation.findFirst({
     where: order.linkedInvitationId ? { id: order.linkedInvitationId } : { userId: order.userId },
+    orderBy: { createdAt: "desc" },
     include: {
       order: { select: { id: true, planType: true } },
     },
@@ -60,9 +65,11 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
     return false;
   }
 
+  let didUpgradePlan = false;
   await prisma.$transaction(async (tx) => {
     // 1. Eksekusi UPGRADE jika ada
     let effectivePlan: PlanType | null | undefined = invitation.order?.planType;
+    let previousPlan: PlanType | null | undefined = invitation.order?.planType;
     const upgradeItem = items.find(i => i.type === "UPGRADE");
     const targetPlan = upgradeItem?.targetPlan || order.targetPlanType;
     if (targetPlan) {
@@ -70,6 +77,7 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
         throw new Error(`Undangan ${invitation.id} tidak memiliki order paket dasar; upgrade dari order ${paidOrderId} tidak dapat diterapkan`);
       }
       const base = await tx.order.findUnique({ where: { id: invitation.orderId }, select: { planType: true } });
+      previousPlan = base?.planType ?? previousPlan;
       effectivePlan = base?.planType ?? effectivePlan;
       if (isHigherPlan(targetPlan, base?.planType)) {
         await tx.order.update({
@@ -77,10 +85,21 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
           data: { planType: targetPlan },
         });
         effectivePlan = targetPlan;
+        didUpgradePlan = true;
       } else {
         logger.warn("BundleFulfillment", "Upgrade lunas tetapi paket undangan sudah sama atau lebih tinggi; paket tidak diturunkan", {
           orderId: paidOrderId, current: base?.planType, target: targetPlan,
         });
+      }
+    }
+
+    let updatedFeatureSettings: Record<string, unknown> | undefined = undefined;
+    if (didUpgradePlan && effectivePlan) {
+      const hadMemories = await hasPlanCapability(previousPlan, "guest_memories");
+      const nowHasMemories = await hasPlanCapability(effectivePlan, "guest_memories");
+      const parsedFs = parseFeatureSettings(invitation.featureSettings);
+      if (!hadMemories && nowHasMemories && parsedFs.showGuestMemories === false) {
+        updatedFeatureSettings = { ...parsedFs, showGuestMemories: true };
       }
     }
 
@@ -100,6 +119,7 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
         extraMemoriesQuota: { increment: addedPhotos },
         extraGalleryDays: { increment: extraDays },
         ...(newExpiry ? { galleryExpiresAt: newExpiry, memoriesUploadLocked: false, retentionWarningSentAt: null } : {}),
+        ...(updatedFeatureSettings ? { featureSettings: updatedFeatureSettings as Prisma.InputJsonValue } : {}),
       },
       select: { extraMemoriesQuota: true, memoriesNotifiedMilestones: true },
     });
@@ -107,6 +127,16 @@ export async function applyBundleFulfillment(paidOrderId: string): Promise<boole
       await rearmQuotaMilestones(tx, invitation.id, effectivePlan, updated.extraMemoriesQuota, updated.memoriesNotifiedMilestones);
     }
   });
+
+  invalidateInvitationLookup(invitation.invitationSlug, invitation.subdomain, invitation.id, invitation.customDomain);
+  if (didUpgradePlan && (invitation.status === "PUBLISHED" || invitation.status === "EVENT_FINISHED")) {
+    try {
+      await buildAndSavePublishedHtml(invitation.id);
+      await purgeInvitationEdgeCache(invitation);
+    } catch (err) {
+      logger.error("BundleFulfillment", "Gagal membangun ulang HTML terbit pasca-upgrade", err, { invitationId: invitation.id });
+    }
+  }
 
   return true;
 }
@@ -153,6 +183,17 @@ export async function purgeObsoleteUserOrders(userId: string, currentOrderId: st
     // Hanya draf yang tidak pernah sampai ke gateway dan tanpa bukti transfer yang dihapus. Order yang pernah punya sesi
     // gateway atau bukti tetap disimpan (ditandai EXPIRED): QR lamanya bisa saja tetap dibayar, dan webhook
     // pelunasan (settlementSourceStatuses) membutuhkan barisnya. Baris lama dibersihkan runStaleDataCleanup.
+    const pendingOthers = await prisma.order.findMany({
+      where: { ...others, status: "PENDING" },
+      select: { id: true },
+    });
+    const pendingOtherIds = pendingOthers.map((o) => o.id);
+    if (pendingOtherIds.length > 0) {
+      await prisma.promoHold.updateMany({
+        where: { orderId: { in: pendingOtherIds }, status: "HELD" },
+        data: { status: "RELEASED" },
+      });
+    }
     const deleted = await prisma.order.deleteMany({
       where: { ...others, status: "PENDING", gatewayTxId: null, proofImageUrl: null },
     });
@@ -230,15 +271,43 @@ async function runPaidOrderFulfillment(paidOrderId: string): Promise<void> {
   } else if (order.orderType === "UPGRADE" && order.linkedInvitationId && order.targetPlanType) {
     const invitation = await prisma.invitation.findUnique({
       where: { id: order.linkedInvitationId },
-      select: { orderId: true, order: { select: { planType: true } } },
+      select: {
+        id: true,
+        status: true,
+        invitationSlug: true,
+        subdomain: true,
+        customDomain: true,
+        featureSettings: true,
+        orderId: true,
+        order: { select: { planType: true } },
+      },
     });
     if (!invitation?.orderId) {
       logger.error("PaymentFulfillment", "Undangan atau order paket dasar untuk upgrade tidak ditemukan", undefined, { orderId: paidOrderId });
     } else if (isHigherPlan(order.targetPlanType, invitation.order?.planType)) {
+      const previousPlan = invitation.order?.planType;
       await prisma.order.update({
         where: { id: invitation.orderId },
         data: { planType: order.targetPlanType },
       });
+      const hadMemories = await hasPlanCapability(previousPlan, "guest_memories");
+      const nowHasMemories = await hasPlanCapability(order.targetPlanType, "guest_memories");
+      const parsedFs = parseFeatureSettings(invitation.featureSettings);
+      if (!hadMemories && nowHasMemories && parsedFs.showGuestMemories === false) {
+        await prisma.invitation.update({
+          where: { id: invitation.id },
+          data: { featureSettings: { ...parsedFs, showGuestMemories: true } as Prisma.InputJsonValue },
+        });
+      }
+      invalidateInvitationLookup(invitation.invitationSlug, invitation.subdomain, invitation.id, invitation.customDomain);
+      if (invitation.status === "PUBLISHED" || invitation.status === "EVENT_FINISHED") {
+        try {
+          await buildAndSavePublishedHtml(invitation.id);
+          await purgeInvitationEdgeCache(invitation);
+        } catch (err) {
+          logger.error("PaymentFulfillment", "Gagal membangun ulang HTML terbit pasca-upgrade", err, { invitationId: invitation.id });
+        }
+      }
     } else {
       logger.warn("PaymentFulfillment", "Upgrade lunas tetapi paket undangan sudah sama atau lebih tinggi; paket tidak diturunkan", {
         orderId: paidOrderId, current: invitation.order?.planType, target: order.targetPlanType,

@@ -216,8 +216,16 @@ export async function POST(req: NextRequest) {
             isPaid: true,
           }, { status: 409 });
         }
+        if (!cancelRes.success) {
+          return NextResponse.json({
+            error: "Sesi pembayaran aktif belum dapat dibatalkan saat ini. Silakan tunggu sebentar lalu coba lagi.",
+          }, { status: 502 });
+        }
       } catch (err) {
         logger.error("CheckoutConfirm", "Gagal membatalkan sesi gateway lama", err, { orderId: order.id });
+        return NextResponse.json({
+          error: "Gagal menghubungi payment gateway untuk membatalkan sesi sebelumnya. Silakan coba lagi sebentar.",
+        }, { status: 502 });
       }
     }
 

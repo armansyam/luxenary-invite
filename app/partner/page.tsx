@@ -75,6 +75,9 @@ export default function PartnerPortalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   const switchAuthView = (next: PartnerAuthView) => {
     setAuthView(next);
@@ -85,6 +88,8 @@ export default function PartnerPortalPage() {
     setOtpCode("");
     setPassword("");
     setConfirmPassword("");
+    setTurnstileToken("");
+    setTurnstileResetSignal((n) => n + 1);
   };
 
   const loadClients = useCallback(async () => {
@@ -139,6 +144,14 @@ export default function PartnerPortalPage() {
 
   useEffect(() => {
     loadDashboard();
+    fetch("/api/public/settings", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (typeof d?.turnstileSiteKey === "string") {
+          setTurnstileSiteKey(d.turnstileSiteKey);
+        }
+      })
+      .catch(() => {});
   }, [loadDashboard]);
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
@@ -174,17 +187,27 @@ export default function PartnerPortalPage() {
     e.preventDefault();
     setAuthError("");
     setAuthMessage("");
+    if (turnstileSiteKey && !turnstileToken) {
+      setAuthError("Selesaikan verifikasi keamanan anti-bot terlebih dahulu.");
+      return;
+    }
     setSubmitting(true);
     const purpose = authView === "reset" ? "PARTNER_RESET_PASSWORD" : "PARTNER_ACTIVATE";
     try {
       const res = await fetch("/api/partner/auth/request-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), purpose }),
+        body: JSON.stringify({
+          email: email.trim(),
+          purpose,
+          ...(turnstileSiteKey ? { turnstileToken } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setAuthError(data.error || "Gagal mengirim kode OTP.");
+        setTurnstileToken("");
+        setTurnstileResetSignal((n) => n + 1);
         return;
       }
       setAuthMessage(
@@ -711,7 +734,7 @@ export default function PartnerPortalPage() {
   }
 
   if (!partner) {
-    const authCtx = { authError, authMessage, authView, confirmPassword, email, handlePasswordLogin, handleRequestOtp, handleSetPassword, needsActivation, otpCode, otpStep, partner, password, setAuthError, setConfirmPassword, setEmail, setOtpCode, setOtpStep, setPassword, setShowPassword, showPassword, submitting, switchAuthView };
+    const authCtx = { authError, authMessage, authView, confirmPassword, email, handlePasswordLogin, handleRequestOtp, handleSetPassword, needsActivation, otpCode, otpStep, partner, password, setAuthError, setConfirmPassword, setEmail, setOtpCode, setOtpStep, setPassword, setShowPassword, setTurnstileToken, showPassword, submitting, switchAuthView, turnstileResetSignal, turnstileSiteKey, turnstileToken };
     return <PartnerAuthScreen ctx={authCtx} />;
   }
 

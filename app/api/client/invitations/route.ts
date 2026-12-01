@@ -38,6 +38,10 @@ export async function GET() {
         extraGalleryDays: true,
         memoriesUploadLocked: true,
         createdAt: true,
+        media: {
+          where: { mediaSlot: "LANDING_COVER" },
+          select: { mediaSlot: true, localPath: true },
+        },
         order: {
           select: { planType: true },
         },

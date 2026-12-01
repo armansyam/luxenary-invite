@@ -115,4 +115,19 @@ describe.skipIf(!IS_TEST_DB)("webhook Midtrans: konfirmasi status ke API sebelum
     expect((await midtransWebhook(settlementWebhook(order.id))).status).toBe(200);
     expect(await statusOf(order.id)).toBe("PAID");
   });
+
+  it("regenerasi QRIS dengan order_id berakhiran -r<attempt>: signature & verify memakai rawOrderId dan melunasi Order asli", async () => {
+    verify.mockResolvedValue({ status: "PAID" });
+    const order = await makePendingOrder("retryqris");
+    const retryGatewayOrderId = `${order.id}-rlz8x9a1b`;
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { gatewayTxId: retryGatewayOrderId },
+    });
+
+    const res = await midtransWebhook(settlementWebhook(retryGatewayOrderId));
+    expect(res.status).toBe(200);
+    expect(verify).toHaveBeenCalledWith(retryGatewayOrderId);
+    expect(await statusOf(order.id)).toBe("PAID");
+  });
 });

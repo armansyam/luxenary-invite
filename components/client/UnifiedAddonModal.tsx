@@ -257,7 +257,17 @@ export default function UnifiedAddonModal({
                   </p>
                 </div>
               </div>
-            ) : daysRemaining !== null && daysRemaining > 7 ? (
+            ) : daysRemaining === null ? (
+              <div className="p-3.5 bg-stone-100 border border-stone-200 rounded-2xl text-stone-700 text-xs flex items-start gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-amber-600 mt-1.5 shrink-0" />
+                <div>
+                  <strong className="block font-semibold text-stone-800">Jadwal Acara Utama Belum Diisi</strong>
+                  <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">
+                    Lengkapi tanggal acara utama di Studio Editor terlebih dahulu. Opsi perpanjangan +30 hari akan terbuka otomatis pada H-7 sebelum masa aktif berakhir.
+                  </p>
+                </div>
+              </div>
+            ) : daysRemaining > 7 ? (
               <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl text-emerald-900 text-xs flex items-start gap-2.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
                 <div>

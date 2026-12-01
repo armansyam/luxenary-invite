@@ -70,6 +70,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden. Anda tidak memiliki akses ke undangan ini." }, { status: 403 });
     }
     const slotKey = rawSlot.toUpperCase();
+    if (!isAdmin && (inv.status === "ARCHIVED" || inv.status === "TAKEN_DOWN")) {
+      return NextResponse.json(
+        { error: "Undangan ini telah diarsipkan atau dinonaktifkan sehingga media tidak dapat diunggah." },
+        { status: 403 },
+      );
+    }
     // Kunci Studio yang sama dengan PUT undangan: nama berkas per slot tetap, jadi unggahan saat terkunci menimpa media
     // yang sedang tampil walau penyimpanannya ditolak. Sampul Momen disimpan lewat PATCH yang memang boleh setelah terbit.
     if (slotKey !== "MEMORIES_COVER" && !isAdmin && getInvitationLockStatus(inv).isLocked) {
@@ -87,6 +93,13 @@ export async function POST(req: NextRequest) {
     const relativePathBase = `invitations/${safeInvitationId}`;
     const isAudio = file.type.startsWith("audio/") || file.name.endsWith(".mp3") || file.name.endsWith(".wav") || file.name.endsWith(".m4a") || slotKey === "MUSIC";
     const isVideo = !isAudio && (file.type.startsWith("video/") || file.name.endsWith(".mp4") || file.name.endsWith(".webm") || file.name.endsWith(".mov"));
+    const VIDEO_CAPABLE_SLOTS = new Set(["LANDING_COVER", "LANDING_COVER_DESKTOP", "GLOBAL_FIXED_BG", "CLOSING_COVER"]);
+    if (isAudio && slotKey !== "MUSIC") {
+      return NextResponse.json({ error: "Berkas audio hanya dapat diunggah pada slot Musik Latar." }, { status: 400 });
+    }
+    if (isVideo && !VIDEO_CAPABLE_SLOTS.has(slotKey)) {
+      return NextResponse.json({ error: "Slot ini hanya menerima berkas foto/gambar (JPG, PNG, atau WebP)." }, { status: 400 });
+    }
 
     if (inv.isFreeDraft && !isAdmin && (isAudio || isVideo)) {
       return NextResponse.json(

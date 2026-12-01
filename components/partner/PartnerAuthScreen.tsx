@@ -3,6 +3,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { EyeToggleIcon, type PartnerAuthView } from "@/components/partner/types";
 
 export interface PartnerAuthScreenContext {
@@ -26,9 +27,13 @@ export interface PartnerAuthScreenContext {
   setOtpStep: Dispatch<SetStateAction<"EMAIL" | "VERIFY">>;
   setPassword: Dispatch<SetStateAction<string>>;
   setShowPassword: Dispatch<SetStateAction<boolean>>;
+  setTurnstileToken: Dispatch<SetStateAction<string>>;
   showPassword: boolean;
   submitting: boolean;
   switchAuthView: (view: PartnerAuthView) => void;
+  turnstileResetSignal: number;
+  turnstileSiteKey: string;
+  turnstileToken: string;
 }
 
 export function PartnerAuthScreen({ ctx }: { ctx: PartnerAuthScreenContext }) {
@@ -53,9 +58,13 @@ export function PartnerAuthScreen({ ctx }: { ctx: PartnerAuthScreenContext }) {
     setOtpStep,
     setPassword,
     setShowPassword,
+    setTurnstileToken,
     showPassword,
     submitting,
     switchAuthView,
+    turnstileResetSignal,
+    turnstileSiteKey,
+    turnstileToken,
   } = ctx;
 
     const authHeading =
@@ -210,9 +219,19 @@ export function PartnerAuthScreen({ ctx }: { ctx: PartnerAuthScreenContext }) {
                 />
               </div>
 
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  key={authView}
+                  siteKey={turnstileSiteKey}
+                  action={authView === "activate" ? "partner_activate_otp" : "partner_reset_otp"}
+                  onTokenChange={setTurnstileToken}
+                  resetSignal={turnstileResetSignal}
+                />
+              )}
+
               <button
                 type="submit"
-                disabled={submitting || !email.trim()}
+                disabled={submitting || !email.trim() || Boolean(turnstileSiteKey && !turnstileToken)}
                 className="w-full py-3 rounded-full bg-amber-800 hover:bg-amber-900 text-white text-sm font-bold transition cursor-pointer disabled:opacity-60"
               >
                 {submitting

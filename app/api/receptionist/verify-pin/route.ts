@@ -36,15 +36,17 @@ export async function POST(req: NextRequest) {
       where: { id: invitationId },
       select: {
         staffPin: true,
+        status: true,
+        isFreeDraft: true,
         order: { select: { planType: true } },
       },
     });
 
-    if (!invitation) {
-      return NextResponse.json({ error: "Undangan tidak ditemukan" }, { status: 404 });
+    if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") {
+      return NextResponse.json({ error: "Undangan tidak ditemukan atau sudah ditutup." }, { status: 404 });
     }
 
-    if (!(await hasPlanCapability(invitation.order?.planType, "qr_checkin"))) {
+    if (invitation.isFreeDraft || !(await hasPlanCapability(invitation.order?.planType, "qr_checkin"))) {
       return NextResponse.json(
         { error: "Fitur Sistem Resepsionis & QR Check-in tidak tersedia pada paket dasar Anda. Silakan upgrade paket untuk mengaktifkan fitur ini." },
         { status: 403 }

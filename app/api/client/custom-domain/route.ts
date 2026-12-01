@@ -48,28 +48,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Anda tidak memiliki akses ke undangan ini." }, { status: 403 });
     }
 
-    // 2. Verifikasi status fitur master Custom Domain oleh Administrator
-    const enabledSetting = await prisma.adminSetting.findUnique({
-      where: { key: "custom_domain_enabled" },
-    });
-    const isCustomDomainEnabled = enabledSetting ? enabledSetting.value !== "false" : true;
-    if (!isCustomDomainEnabled && !isAdmin) {
-      return NextResponse.json(
-        { error: "Layanan integrasi custom domain saat ini sedang dinonaktifkan oleh administrator." },
-        { status: 403 }
-      );
-    }
-
-    // 3. Verifikasi kapabilitas paket
-    const canUseCustomDomain = await hasPlanCapability(invitation.order?.planType, "custom_domain");
-    if (!canUseCustomDomain && !isAdmin) {
-      return NextResponse.json(
-        { error: "Fitur Custom Domain tidak termasuk dalam paket Anda. Silakan upgrade paket undangan Anda untuk menggunakan domain sendiri." },
-        { status: 403 }
-      );
-    }
-
-    // 4. Penanganan pelepasan domain (unlink) jika customDomain dikirim kosong/null
+    // 2. Penanganan pelepasan domain (unlink) selalu diizinkan bagi pemilik/admin
+    // meskipun fitur global sedang dimatikan atau undangan sudah selesai/diarsipkan.
     if (!customDomain || typeof customDomain !== "string" || !customDomain.trim()) {
       const previousDomain = invitation.customDomain;
       await prisma.invitation.update({
@@ -87,9 +67,35 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (!isAdmin && (invitation.status === "ARCHIVED" || invitation.status === "TAKEN_DOWN")) {
+    // 3. Verifikasi status fitur master Custom Domain oleh Administrator
+    const enabledSetting = await prisma.adminSetting.findUnique({
+      where: { key: "custom_domain_enabled" },
+    });
+    const isCustomDomainEnabled = enabledSetting ? enabledSetting.value !== "false" : true;
+    if (!isCustomDomainEnabled && !isAdmin) {
       return NextResponse.json(
-        { error: "Undangan ini telah diarsipkan atau dinonaktifkan sehingga tidak dapat menautkan domain kustom baru." },
+        { error: "Layanan integrasi custom domain saat ini sedang dinonaktifkan oleh administrator." },
+        { status: 403 }
+      );
+    }
+
+    // 4. Verifikasi kapabilitas paket
+    const canUseCustomDomain = await hasPlanCapability(invitation.order?.planType, "custom_domain");
+    if (!canUseCustomDomain && !isAdmin) {
+      return NextResponse.json(
+        { error: "Fitur Custom Domain tidak termasuk dalam paket Anda. Silakan upgrade paket undangan Anda untuk menggunakan domain sendiri." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      !isAdmin &&
+      (invitation.status === "EVENT_FINISHED" ||
+        invitation.status === "ARCHIVED" ||
+        invitation.status === "TAKEN_DOWN")
+    ) {
+      return NextResponse.json(
+        { error: "Acara telah selesai atau undangan diarsipkan sehingga tidak dapat menautkan atau mengganti domain kustom baru." },
         { status: 403 }
       );
     }

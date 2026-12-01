@@ -15,18 +15,14 @@ export default async function SlugReceptionistPage({ params }: PageProps) {
   const { slug } = await params;
   if (!slug) notFound();
 
-  const [invitation, platformName] = await Promise.all([
-    prisma.invitation.findFirst({
-      where: {
-        OR: [
-          { invitationSlug: slug },
-          { subdomain: slug.toLowerCase() },
-        ],
-      },
+  const [bySlug, platformName] = await Promise.all([
+    prisma.invitation.findUnique({
+      where: { invitationSlug: slug },
       select: {
         id: true,
         staffPin: true,
         status: true,
+        isFreeDraft: true,
         eventType: true,
         participantsJson: true,
         order: { select: { planType: true } },
@@ -34,9 +30,23 @@ export default async function SlugReceptionistPage({ params }: PageProps) {
     }),
     getAdminSetting("platform_name", "Platform Undangan"),
   ]);
+  const invitation =
+    bySlug ??
+    (await prisma.invitation.findUnique({
+      where: { subdomain: slug.toLowerCase() },
+      select: {
+        id: true,
+        staffPin: true,
+        status: true,
+        isFreeDraft: true,
+        eventType: true,
+        participantsJson: true,
+        order: { select: { planType: true } },
+      },
+    }));
 
-  // Undangan yang diturunkan atau sudah diarsipkan tidak lagi punya meja resepsionis.
-  if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") notFound();
+  // Undangan yang diturunkan, sudah diarsipkan, atau Draf Gratis tidak punya meja resepsionis.
+  if (!invitation || invitation.isFreeDraft || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") notFound();
 
   // Fitur Meja Resepsionis dinamis sesuai kapabilitas paket di Admin Settings
   const hasQrCheckin = await hasPlanCapability(invitation.order?.planType, "qr_checkin");

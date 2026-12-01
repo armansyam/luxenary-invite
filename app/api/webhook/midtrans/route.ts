@@ -18,22 +18,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const orderId = body.order_id;
+    const rawOrderId = typeof body.order_id === "string" ? body.order_id.trim() : "";
     const statusCode = body.status_code;
     const grossAmount = body.gross_amount;
     const signatureKey = body.signature_key;
     const trxStatus = body.transaction_status;
     const fraudStatus = body.fraud_status;
 
-    if (!orderId) {
+    if (!rawOrderId) {
       return NextResponse.json({ error: "Missing order_id" }, { status: 400 });
     }
 
-    // Validasi format orderId (harus UUID v4 — mencegah query DB sia-sia dari input sembarang)
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID_REGEX.test(orderId)) {
+    // Validasi format order_id: UUID v4 murni atau UUID dengan akhiran percobaan ulang (-r<alnum>)
+    const ORDER_ID_MATCH = rawOrderId.match(
+      /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-r[a-z0-9]{1,14})?$/i,
+    );
+    if (!ORDER_ID_MATCH) {
       return NextResponse.json({ status: "ignored", reason: "invalid_order_id_format" }, { status: 200 });
     }
+    const orderId = ORDER_ID_MATCH[1];
 
     // Kunci penanda tangan notifikasi per lingkungan. Midtrans memisahkan Signature Secret Key dari Server Key (fitur
     // multi Server Key): notifikasi ditandatangani Signature Secret Key, Server Key hanya untuk panggilan API. Bila
@@ -95,7 +98,7 @@ export async function POST(req: NextRequest) {
 
       const isValid = validSigningKeys.some((signatureSecretKey) =>
         MidtransGateway.verifyWebhookSignature({
-          order_id: orderId,
+          order_id: rawOrderId,
           status_code: statusCode,
           gross_amount: grossAmount,
           signature_key: signatureKey,
@@ -104,7 +107,7 @@ export async function POST(req: NextRequest) {
       );
 
       if (!isValid) {
-        logger.warn("MidtransWebhook", "Signature tidak valid; payload diabaikan", { orderId });
+        logger.warn("MidtransWebhook", "Signature tidak valid; payload diabaikan", { orderId, rawOrderId });
         return NextResponse.json({ status: "ignored", reason: "invalid_signature" }, { status: 200 });
       }
     }
@@ -186,13 +189,13 @@ export async function POST(req: NextRequest) {
       // dikonfirmasi ke API Midtrans pada lingkungan aktif; non-2xx membuat Midtrans mengirim ulang notifikasi.
       let confirmedStatus: "PAID" | "FAILED" | "PENDING";
       try {
-        confirmedStatus = (await new MidtransGateway().verify(orderId)).status;
+        confirmedStatus = (await new MidtransGateway().verify(rawOrderId)).status;
       } catch (err) {
-        logger.error("MidtransWebhook", `Status order ${orderId} gagal dikonfirmasi ke API Midtrans; order tidak dilunasi.`, err, { orderId });
+        logger.error("MidtransWebhook", `Status order ${orderId} gagal dikonfirmasi ke API Midtrans; order tidak dilunasi.`, err, { orderId, rawOrderId });
         return NextResponse.json({ status: "retry", reason: "gateway_status_unavailable" }, { status: 503 });
       }
       if (confirmedStatus !== "PAID") {
-        logger.warn("MidtransWebhook", `API Midtrans tidak mengonfirmasi pelunasan order ${orderId} (${confirmedStatus}); order tidak dilunasi.`, { orderId, confirmedStatus });
+        logger.warn("MidtransWebhook", `API Midtrans tidak mengonfirmasi pelunasan order ${orderId} (${confirmedStatus}); order tidak dilunasi.`, { orderId, rawOrderId, confirmedStatus });
         return NextResponse.json({ status: "retry", reason: "status_unconfirmed" }, { status: 503 });
       }
 
@@ -205,8 +208,16 @@ export async function POST(req: NextRequest) {
       const settled = await settleOrderAsPaid(orderId, { paymentMethod: "GATEWAY" }, { from: sources });
 
       if (!settled) {
-        // Order sudah diproses webhook sebelumnya — return idempotent
+        // Order sudah diproses proses lain (mis. polling /status bersamaan) — pastikan fulfillment & webhookLog tuntas
         if (await isOrderPaid(orderId)) {
+          const refreshed = await prisma.order.findUnique({ where: { id: orderId }, select: { fulfilledAt: true } });
+          if (refreshed && !refreshed.fulfilledAt) await applyUpgradePlan(orderId);
+          if (webhookLogId) {
+            await prisma.webhookLog.update({
+              where: { id: webhookLogId },
+              data: { status: "processed", processedAt: new Date() },
+            }).catch((err) => logger.warn("MidtransWebhook", "Gagal memperbarui status webhookLog", { orderId, error: String(err) }));
+          }
           return NextResponse.json({ status: "ok", note: "already_processed" });
         }
         // Uang diterima tetapi pengguna sudah punya paket lunas lain (pembayaran ganda): perlu pengembalian dana manual.
@@ -251,7 +262,7 @@ export async function POST(req: NextRequest) {
       });
 
     } else if (trxStatus === "expire" || trxStatus === "cancel" || trxStatus === "deny") {
-      if (isStaleGatewaySession(order, body.transaction_id)) {
+      if (isStaleGatewaySession(order, body.transaction_id) && isStaleGatewaySession(order, rawOrderId)) {
         if (webhookLogId) {
           await prisma.webhookLog.update({
             where: { id: webhookLogId },

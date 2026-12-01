@@ -26,7 +26,7 @@ import { TechnicalSettingsSection } from "@/components/client/settings/Technical
 export default function SettingsPage() {
   const feedback = useFeedback();
   const router = useRouter();
-  const { activeInvitation, activeInvitationId, loading: ctxLoading } = useClientInvitation();
+  const { activeInvitation, activeInvitationId, loading: ctxLoading, refreshInvitations } = useClientInvitation();
   const [invitation, setInvitation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [savingSec, setSavingSec] = useState<string | null>(null);
@@ -499,6 +499,7 @@ export default function SettingsPage() {
         setInvitation((prev: any) => ({ ...prev, ...savedData, status: "PUBLISHED" }));
         setFormData((prev) => ({ ...prev, status: "PUBLISHED" }));
         setLaunchStage("SUCCESS");
+        void refreshInvitations();
       } else {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error || "Gagal mempublikasikan undangan.");
@@ -548,6 +549,7 @@ export default function SettingsPage() {
         }
         setEditMode((prev) => ({ ...prev, [secKey]: false }));
         setSaveSuccess((prev) => ({ ...prev, [secKey]: true }));
+        void refreshInvitations();
         setTimeout(() => {
           setSaveSuccess((prev) => ({ ...prev, [secKey]: false }));
         }, 3000);
@@ -595,6 +597,7 @@ export default function SettingsPage() {
   const resolvedUrlInfo = resolveEffectiveInvitationUrl({
     customDomain: invitation?.customDomain,
     subdomain: formData.subdomain || invitation?.subdomain,
+    invitationSlug: invitation?.invitationSlug,
   });
   const officialUrl = resolvedUrlInfo.url || getInvitationPublicUrl(formData.subdomain || invitation?.subdomain || "");
 
@@ -748,7 +751,7 @@ export default function SettingsPage() {
   }
 
   const settingsCtx = {
-    AUDIT_RULES, activeScanIndex, allUrlsReviewed, cancelAudit, copiedOfficialUrl, copiedReviewKey, emptyOptionals, evaluateRule, eventNounLabel, executePublish, finalReviewChecks, formData, formatLifecycleDate, getEventDateFormatted, haltReasons, handleCopyOfficialUrl, handleCopyReviewUrl, handleShareWa, invitation, isInitiatingScan, isReturningToIdle, isWeddingEvent, launchStage, lifecycleDates, normalizedStatus, officialUrl, previewQuery, reviewItems, savingSec, setFinalReviewChecks, setLaunchStage, startSequentialAudit, canUseCustomDomain, cnameTarget, copiedKey, customDomain, customDomainError, customDomainSuccess, editMode, feedback, handleCopyDns, handleSaveSection, hasQrCheckin, isCustomDomainEnabled, isDomainOwned, isStaffPinValid, platformName, router, saveSuccess, savingCustomDomain, serverPublicIp, setCustomDomain, setCustomDomainError, setCustomDomainSuccess, setFormData, setInvitation, setIsDomainOwned, setSavingCustomDomain, setShowDnsGuide, showDnsGuide, subdomainStatus, tier3Name, toggleEdit,
+    AUDIT_RULES, activeScanIndex, allUrlsReviewed, cancelAudit, copiedOfficialUrl, copiedReviewKey, emptyOptionals, evaluateRule, eventNounLabel, executePublish, finalReviewChecks, formData, formatLifecycleDate, getEventDateFormatted, haltReasons, handleCopyOfficialUrl, handleCopyReviewUrl, handleShareWa, invitation, isInitiatingScan, isReturningToIdle, isWeddingEvent, launchStage, lifecycleDates, normalizedStatus, officialUrl, previewQuery, refreshInvitations, reviewItems, savingSec, setFinalReviewChecks, setLaunchStage, startSequentialAudit, canUseCustomDomain, cnameTarget, copiedKey, customDomain, customDomainError, customDomainSuccess, editMode, feedback, handleCopyDns, handleSaveSection, hasQrCheckin, isCustomDomainEnabled, isDomainOwned, isStaffPinValid, platformName, router, saveSuccess, savingCustomDomain, serverPublicIp, setCustomDomain, setCustomDomainError, setCustomDomainSuccess, setFormData, setInvitation, setIsDomainOwned, setSavingCustomDomain, setShowDnsGuide, showDnsGuide, subdomainStatus, tier3Name, toggleEdit,
   };
 
   return (

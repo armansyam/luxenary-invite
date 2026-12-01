@@ -131,6 +131,7 @@ export async function GET(req: NextRequest) {
         eventType: master.theme.eventType,
         subEvent: master.theme.subEvent,
         isActive: master.theme.isActive,
+        series: master.theme.series ?? null,
         overrides: master.edits ?? { colors: {}, fonts: {} },
         defaultMedia: parseThemeDefaultMedia(master.theme.defaultMedia),
         mediaSlots: parseThemeMediaSlots(master.theme.mediaSlots),

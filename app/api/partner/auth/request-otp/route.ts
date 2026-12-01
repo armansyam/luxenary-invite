@@ -5,6 +5,7 @@ import { getClientIp, rateLimitDb } from "@/lib/rateLimit";
 import { routeError } from "@/lib/routeError";
 import { createAndStoreOtp, normalizeOtpEmail } from "@/lib/emailOtp";
 import { sendLoginOtpEmail } from "@/lib/mailer";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJsonBody<{ email?: string; purpose?: string }>(req);
+    const body = await readJsonBody<{
+      email?: string;
+      purpose?: string;
+      turnstileToken?: string;
+      "cf-turnstile-response"?: string;
+    }>(req);
     const cleanEmail = normalizeOtpEmail(body?.email || "");
     const rawPurpose = typeof body?.purpose === "string" ? body.purpose.trim().toUpperCase() : "PARTNER_ACTIVATE";
     const purpose =
@@ -35,6 +41,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Terlalu banyak permintaan kode OTP dari perangkat Anda. Coba lagi nanti." },
         { status: 429 },
+      );
+    }
+
+    const expectedAction = purpose === "PARTNER_ACTIVATE" ? "partner_activate_otp" : "partner_reset_otp";
+    const turnstile = await verifyTurnstileToken({
+      token: body?.turnstileToken ?? body?.["cf-turnstile-response"],
+      remoteIp: ip,
+      expectedAction,
+    });
+    if (!turnstile.ok) {
+      return NextResponse.json(
+        {
+          error: "Verifikasi keamanan anti-bot gagal atau kedaluwarsa. Selesaikan verifikasi lalu coba lagi.",
+          code: "TURNSTILE_FAILED",
+        },
+        { status: 403 },
       );
     }
     if (!(await rateLimitDb(`partner_otp_email:${purpose}:${cleanEmail}`, 5, 15 * 60_000))) {

@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { S3Client, PutObjectCommand, ListObjectsV2Command, GetObjectCommand, DeleteObjectCommand, PutBucketLifecycleConfigurationCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, ListObjectsV2Command, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { logger } from "./logger";
@@ -468,36 +468,13 @@ export async function syncDraftToR2(invitationId: string): Promise<void> {
  * Sync Database Retention Settings to Cloudflare R2 Lifecycle Rules
  * @param days - Number of days to retain objects
  */
-export async function syncR2LifecycleRule(days: number): Promise<boolean> {
-  if (STORAGE_PROVIDER !== "r2" && STORAGE_PROVIDER !== "s3") return false;
-  if (!s3Client || !process.env.S3_BUCKET_NAME) return false;
-
-  try {
-    const command = new PutBucketLifecycleConfigurationCommand({
-      Bucket: process.env.S3_BUCKET_NAME,
-      LifecycleConfiguration: {
-        Rules: [
-          {
-            ID: "Auto-Cleanup-Rule",
-            Status: "Enabled",
-            Filter: {
-              Prefix: "guest-memories/", // Terisolasi aman: hanya menghapus foto kenangan tamu sementara, tidak menyentuh cover/portofolio
-            },
-            Expiration: {
-              Days: days,
-            },
-          },
-        ],
-      },
-    });
-
-    await s3Client.send(command);
-    logger.info("R2Lifecycle", "Aturan lifecycle R2 diperbarui", { days });
-    return true;
-  } catch (err) {
-    logger.error("R2Lifecycle", "Gagal memperbarui aturan lifecycle R2", err, { days });
-    return false;
-  }
+/**
+ * Nonaktif: penghapusan foto kenangan tamu di R2 wajib mengikuti `Invitation.galleryExpiresAt` per undangan melalui
+ * `purgeGuestMemories` pada cron harian (`lib/lifecycleCleanup.ts`), bukan umur objek statis level bucket (yang akan
+ * menghapus paksa foto klien yang membeli perpanjangan `GALLERY_EXTENSION` +30 hari).
+ */
+export async function syncR2LifecycleRule(_days: number): Promise<boolean> {
+  return false;
 }
 
 /**

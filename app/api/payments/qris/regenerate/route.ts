@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { getTrustedAppUrl } from "@/lib/serverDomainUtils";
+import { isPartnerWholesaleInvoice } from "@/lib/clientActivation";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Akses ditolak. Bukan order Anda." }, { status: 403 });
     }
 
+    if (isPartnerWholesaleInvoice(order.invoiceNumber) && !isAdmin) {
+      return NextResponse.json(
+        { error: "Tagihan ini dikelola langsung oleh Mitra resmi Anda." },
+        { status: 403 },
+      );
+    }
+
     if (order.status !== "PENDING") {
       return NextResponse.json({
         error: `Order tidak dapat diperbarui. Status saat ini: ${order.status}`,
@@ -63,8 +71,8 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    // Order berbukti transfer menunggu verifikasi admin: tidak dibuatkan QRIS dan tidak boleh dikedaluwarsakan di bawah.
-    if (order.proofImageUrl) {
+    const platformMode = (await prisma.adminSetting.findUnique({ where: { key: "payment_mode" } }))?.value;
+    if (platformMode === "MANUAL" || order.paymentMethod === "MANUAL_TRANSFER" || order.proofImageUrl) {
       return NextResponse.json(
         { error: "Order ini memakai transfer manual. Unggah bukti transfer, bukan pembayaran gateway." },
         { status: 409 }

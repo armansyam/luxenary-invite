@@ -97,6 +97,7 @@ export class MidtransGateway implements PaymentGateway {
     let upgradedFromPlan = "";
     let targetPlanType = "";
     let shippingAddress = "";
+    let hasPriorGatewayAttempt = false;
 
     try {
       const order = await prisma.order.findUnique({
@@ -116,6 +117,7 @@ export class MidtransGateway implements PaymentGateway {
         },
       });
 
+      if (order?.gatewayTxId) hasPriorGatewayAttempt = true;
       if (order?.user?.name) {
         customerFullName = order.user.name.trim();
         const parts = customerFullName.split(/\s+/);
@@ -277,13 +279,12 @@ export class MidtransGateway implements PaymentGateway {
     ).slice(0, 255);
 
     const basicAuth = Buffer.from(`${serverKey}:`).toString("base64");
+    // Midtrans menolak pemakaian ulang order_id secara permanen (406) walau transaksi sebelumnya sudah expire/cancel.
+    // Percobaan perdana memakai UUID murni; penerbitan ulang memakai akhiran unik <= 50 karakter yang tetap dikenali webhook.
+    const makeRetryOrderId = () => `${orderId}-r${Date.now().toString(36)}${crypto.randomBytes(1).toString("hex")}`;
+    let midtransOrderId = hasPriorGatewayAttempt ? makeRetryOrderId() : orderId;
 
-    // ────────────────────────────────────────────────────────────────────────
-    // 1. PRIORITAS UTAMA: Midtrans Core API QRIS (In-App Luxury Checkout)
-    // Langsung menghasilkan string QRIS sehingga pembeli tidak di-redirect keluar web,
-    // timer countdown 100% sinkron dengan Admin Setting, dan aman dari page refresh.
-    // ────────────────────────────────────────────────────────────────────────
-    try {
+    const sendCoreQrisCharge = async (txOrderId: string) => {
       const chargeRes = await fetch(`${apiUrl}/charge`, {
         method: "POST",
         headers: {
@@ -294,7 +295,7 @@ export class MidtransGateway implements PaymentGateway {
         body: JSON.stringify({
           payment_type: "qris",
           transaction_details: {
-            order_id: orderId,
+            order_id: txOrderId,
             gross_amount: amount,
           },
           item_details: itemDetails,
@@ -314,22 +315,34 @@ export class MidtransGateway implements PaymentGateway {
             : {}),
         }),
       });
-
       const chargeData = await chargeRes.json();
+      return { chargeRes, chargeData };
+    };
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 1. PRIORITAS UTAMA: Midtrans Core API QRIS (In-App Luxury Checkout)
+    // ────────────────────────────────────────────────────────────────────────
+    try {
+      let { chargeRes, chargeData } = await sendCoreQrisCharge(midtransOrderId);
+      if (
+        !chargeRes.ok &&
+        midtransOrderId === orderId &&
+        (chargeData?.status_code === "406" || chargeData?.status_message?.includes("already been taken"))
+      ) {
+        midtransOrderId = makeRetryOrderId();
+        ({ chargeRes, chargeData } = await sendCoreQrisCharge(midtransOrderId));
+      }
 
       if (chargeRes.ok && chargeData?.qr_string) {
-        // Gunakan timestamp absolut server (Date.now() + durasi) agar tidak terdistorsi perbedaan timezone (WIB vs WITA vs WIT)
         const expiryTimestamp = Date.now() + expiryMinutes * 60 * 1000;
-
         return {
           qrString: chargeData.qr_string,
           sessionId: chargeData.transaction_id,
           expiryTimestamp,
-          gatewayTxId: chargeData.transaction_id || orderId,
+          gatewayTxId: chargeData.transaction_id || midtransOrderId,
         };
       }
 
-      // Jika error order_id duplicate, lempar pesan ramah
       if (chargeData?.status_code === "406" || chargeData?.status_message?.includes("already been taken")) {
         throw new Error(`Midtrans: ${chargeData.status_message}`);
       }
@@ -345,41 +358,54 @@ export class MidtransGateway implements PaymentGateway {
     // ────────────────────────────────────────────────────────────────────────
     // 2. FALLBACK: Snap UI (jika Core API belum diaktifkan di akun Live tertentu)
     // ────────────────────────────────────────────────────────────────────────
-    const response = await fetch(snapUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Basic ${basicAuth}`,
-      },
-      body: JSON.stringify({
-        transaction_details: {
-          order_id: orderId,
-          gross_amount: amount,
+    const sendSnapCharge = async (txOrderId: string) => {
+      const res = await fetch(snapUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Basic ${basicAuth}`,
         },
-        item_details: itemDetails,
-        customer_details: customerDetails,
-        custom_field1: invoiceNumber.slice(0, 255),
-        custom_field2: `${orderType} | ${customerFullName}`.slice(0, 255),
-        custom_field3: customField3,
-        custom_expiry: {
-          expiry_duration: expiryMinutes,
-          unit: "minute",
-        },
-        callbacks: {
-          finish: appUrl ? `${appUrl}/checkout/success?order=${orderId}` : undefined,
-        },
-        ...(appUrl && !appUrl.includes("localhost")
-          ? { override_notification_urls: [`${appUrl.replace(/\/$/, "")}/api/webhook/midtrans`] }
-          : {}),
-      }),
-    });
+        body: JSON.stringify({
+          transaction_details: {
+            order_id: txOrderId,
+            gross_amount: amount,
+          },
+          item_details: itemDetails,
+          customer_details: customerDetails,
+          custom_field1: invoiceNumber.slice(0, 255),
+          custom_field2: `${orderType} | ${customerFullName}`.slice(0, 255),
+          custom_field3: customField3,
+          custom_expiry: {
+            expiry_duration: expiryMinutes,
+            unit: "minute",
+          },
+          callbacks: {
+            finish: appUrl ? `${appUrl}/checkout/success?order=${orderId}` : undefined,
+          },
+          ...(appUrl && !appUrl.includes("localhost")
+            ? { override_notification_urls: [`${appUrl.replace(/\/$/, "")}/api/webhook/midtrans`] }
+            : {}),
+        }),
+      });
+      const payload = await res.json();
+      return { res, payload };
+    };
 
-    const data = await response.json();
+    let { res: response, payload: data } = await sendSnapCharge(midtransOrderId);
+    if (
+      !response.ok &&
+      midtransOrderId === orderId &&
+      JSON.stringify(data || {}).includes("already been taken")
+    ) {
+      midtransOrderId = makeRetryOrderId();
+      ({ res: response, payload: data } = await sendSnapCharge(midtransOrderId));
+    }
+
     if (!response.ok || !data?.redirect_url) {
       throw new Error(`Midtrans: ${data?.error_messages?.join(", ") || JSON.stringify(data)}`);
     }
 
-    return { checkoutUrl: data.redirect_url, gatewayTxId: orderId };
+    return { checkoutUrl: data.redirect_url, gatewayTxId: midtransOrderId };
   }
 
   /**

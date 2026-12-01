@@ -3,9 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { readJsonBody } from "@/lib/requestBody";
 import { getClientIp, rateLimitDb } from "@/lib/rateLimit";
 import { routeError } from "@/lib/routeError";
+import { parseFeatureSettings } from "@/lib/featureSettings";
 import { parseGiftRegistryFromSettings } from "@/lib/giftRegistry";
 
 export const dynamic = "force-dynamic";
+
+function maskPublicClaimerName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "***";
+  return parts
+    .map((part) => {
+      const first = Array.from(part)[0] || "*";
+      return `${first}***`;
+    })
+    .join(" ");
+}
 
 async function summarizeClaims(invitationId: string) {
   const rows = await prisma.giftClaim.findMany({
@@ -14,16 +26,22 @@ async function summarizeClaims(invitationId: string) {
     select: { itemId: true, guestName: true, quantity: true, claimedAt: true },
   });
 
-  const grouped = new Map<string, { itemId: string; claimedQty: number; claimers: string[] }>();
+  const grouped = new Map<string, { itemId: string; claimedQty: number; claimers: string[]; seenRaw: Set<string> }>();
   for (const row of rows) {
-    const cur = grouped.get(row.itemId) || { itemId: row.itemId, claimedQty: 0, claimers: [] };
+    const cur = grouped.get(row.itemId) || { itemId: row.itemId, claimedQty: 0, claimers: [], seenRaw: new Set<string>() };
     cur.claimedQty += Math.max(1, row.quantity);
-    if (row.guestName && !cur.claimers.includes(row.guestName)) {
-      cur.claimers.push(row.guestName);
+    const cleanRaw = (row.guestName || "").trim();
+    if (cleanRaw && !cur.seenRaw.has(cleanRaw.toLowerCase())) {
+      cur.seenRaw.add(cleanRaw.toLowerCase());
+      cur.claimers.push(maskPublicClaimerName(cleanRaw));
     }
     grouped.set(row.itemId, cur);
   }
-  return Array.from(grouped.values());
+  return Array.from(grouped.values()).map(({ itemId, claimedQty, claimers }) => ({
+    itemId,
+    claimedQty,
+    claimers,
+  }));
 }
 
 export async function GET(req: NextRequest) {
@@ -35,9 +53,15 @@ export async function GET(req: NextRequest) {
 
     const inv = await prisma.invitation.findUnique({
       where: { id: invitationId },
-      select: { status: true },
+      select: { status: true, featureSettings: true },
     });
-    if (!inv || inv.status === "TAKEN_DOWN" || inv.status === "ARCHIVED" || inv.status === "DRAFT") {
+    if (
+      !inv ||
+      inv.status === "TAKEN_DOWN" ||
+      inv.status === "ARCHIVED" ||
+      inv.status === "DRAFT" ||
+      parseFeatureSettings(inv.featureSettings).showGift === false
+    ) {
       return NextResponse.json({ success: true, claims: [] });
     }
 
@@ -93,6 +117,9 @@ export async function POST(req: NextRequest) {
     }
     if (invitation.status !== "PUBLISHED") {
       return NextResponse.json({ error: "Daftar kado untuk acara ini tidak aktif." }, { status: 410 });
+    }
+    if (parseFeatureSettings(invitation.featureSettings).showGift === false) {
+      return NextResponse.json({ error: "Fitur daftar kado dinonaktifkan oleh penyelenggara." }, { status: 403 });
     }
 
     const items = parseGiftRegistryFromSettings(invitation.featureSettings);

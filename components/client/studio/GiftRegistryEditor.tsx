@@ -20,11 +20,21 @@ export function GiftRegistryEditor({ invitationId, items, onChange }: GiftRegist
 
   useEffect(() => {
     if (!invitationId) return;
-    fetch(`/api/public/gift-claim?invitationId=${encodeURIComponent(invitationId)}`, { cache: "no-store" })
+    fetch(`/api/client/gift-claims?invitationId=${encodeURIComponent(invitationId)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (d?.success && Array.isArray(d.claims)) {
-          setClaims(d.claims);
+          const grouped = new Map<string, GiftClaimSummary>();
+          for (const row of d.claims as Array<{ itemId?: string; quantity?: number; guestName?: string }>) {
+            if (!row?.itemId) continue;
+            const cur = grouped.get(row.itemId) || { itemId: row.itemId, claimedQty: 0, claimers: [] };
+            cur.claimedQty += Math.max(1, Number(row.quantity) || 1);
+            if (row.guestName && !cur.claimers.includes(row.guestName)) {
+              cur.claimers.push(row.guestName);
+            }
+            grouped.set(row.itemId, cur);
+          }
+          setClaims(Array.from(grouped.values()));
         }
       })
       .catch(() => {});

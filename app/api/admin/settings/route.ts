@@ -41,13 +41,26 @@ export async function GET() {
     const settings = await prisma.adminSetting.findMany({
       orderBy: [{ group: "asc" }, { key: "asc" }],
     });
+    const SECRET_MASK = "••••••••••••";
+    const SECRET_SETTING_KEYS = new Set([
+      "smtp_password",
+      "midtrans_sandbox_server_key",
+      "midtrans_sandbox_signature_key",
+      "midtrans_production_server_key",
+      "midtrans_production_signature_key",
+    ]);
+    const maskedSettings = settings.map((s) =>
+      SECRET_SETTING_KEYS.has(s.key) && s.value
+        ? { ...s, value: SECRET_MASK }
+        : s,
+    );
     const grouped: Record<string, Record<string, string>> = {};
-    for (const s of settings) {
+    for (const s of maskedSettings) {
       if (!grouped[s.group]) grouped[s.group] = {};
       grouped[s.group][s.key] = s.value;
     }
     return NextResponse.json(
-      { success: true, settings, grouped },
+      { success: true, settings: maskedSettings, grouped },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -147,31 +160,40 @@ export async function POST(req: NextRequest) {
     };
 
     const envUpdates: Record<string, string> = {};
+    const SECRET_MASK = "••••••••••••";
+    const SECRET_SETTING_KEYS = new Set([
+      "smtp_password",
+      "midtrans_sandbox_server_key",
+      "midtrans_sandbox_signature_key",
+      "midtrans_production_server_key",
+      "midtrans_production_signature_key",
+    ]);
 
     for (const { key, value, group } of updates) {
       if (!key) continue;
       const strVal = String(value ?? "");
+      if (SECRET_SETTING_KEYS.has(key) && strVal === SECRET_MASK) {
+        const existing = await prisma.adminSetting.findUnique({ where: { key } });
+        if (existing) {
+          results.push({ ...existing, value: existing.value ? SECRET_MASK : "" });
+        }
+        continue;
+      }
       const updated = await prisma.adminSetting.upsert({
         where: { key },
         create: { key, value: strVal, group: group || "general" },
         update: { value: strVal, ...(group ? { group } : {}) },
       });
-      results.push(updated);
+      results.push(
+        SECRET_SETTING_KEYS.has(key) && updated.value
+          ? { ...updated, value: SECRET_MASK }
+          : updated,
+      );
 
       if (envKeyMap[key]) {
         const envVar = envKeyMap[key];
         process.env[envVar] = strVal;
         envUpdates[envVar] = strVal;
-      }
-
-      // Sync Cloudflare R2 Object Lifecycle dynamically if retention setting is updated
-      if (key === "retention_cleanup_days") {
-        const retentionDays = Number(strVal);
-        if (!isNaN(retentionDays) && retentionDays > 0) {
-          import("@/lib/storage").then(({ syncR2LifecycleRule }) => {
-            syncR2LifecycleRule(retentionDays).catch(console.error);
-          });
-        }
       }
     }
 

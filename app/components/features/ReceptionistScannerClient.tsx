@@ -320,8 +320,11 @@ export default function ReceptionistScannerClient({
           headers: { "x-receptionist-token": localStorage.getItem(`staff_auth_token_${invitationId}`) || "" },
         });
         if (res.status === 401) {
-          // Sesi kedaluwarsa atau PIN sudah diganti: kembali ke layar PIN
-          localStorage.removeItem(`guests_${invitationId}`);
+          // Sesi kedaluwarsa atau PIN sudah diganti: kembali ke layar PIN.
+          // Jangan hapus cache tamu lokal selama masih ada antrean check-in/walk-in offline yang belum tersinkron.
+          if (cachedPending.length === 0) {
+            localStorage.removeItem(`guests_${invitationId}`);
+          }
           onLockRef.current?.();
           return;
         }
@@ -368,8 +371,13 @@ export default function ReceptionistScannerClient({
           // 400/404: tamu sudah dihapus dari daftar atau QR bukan milik acara ini; dikirim ulang pun tidak akan
           // pernah berhasil, jadi dikeluarkan dari antrean alih-alih tersangkut selamanya.
           if (data.success || res.status === 400 || res.status === 404) synced.add(guestId);
-          // Batas laju server (30 scan/menit) atau sesi PIN berakhir: sisa antrean dicoba pada putaran berikutnya.
-          if (res.status === 429 || res.status === 401) break;
+          // Sesi PIN berakhir/diganti: kunci kembali agar petugas memasukkan PIN baru dan antrean offline tersinkron.
+          if (res.status === 401) {
+            onLockRef.current?.();
+            break;
+          }
+          // Batas laju server: sisa antrean dicoba pada putaran berikutnya.
+          if (res.status === 429) break;
         } catch {
           console.error("Sync failed for", guest?.name);
         }

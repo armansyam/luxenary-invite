@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { isSubdomainExpired } from "@/lib/domainUtils";
+import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { getAdminSetting, hasPlanCapability } from "@/lib/settings";
 import { participantNames } from "@/lib/participantUtils";
 
@@ -23,29 +25,41 @@ export async function loadReceptionistInvitation(query: {
   const cleanSubdomain = query.subdomain?.trim().toLowerCase();
   if (!cleanSlug && !cleanSubdomain) return { kind: "not_found" };
 
-  const [invitation, platformName] = await Promise.all([
-    prisma.invitation.findFirst({
-      where: cleanSlug
-        ? {
-            OR: [
-              { invitationSlug: cleanSlug },
-              { subdomain: cleanSlug.toLowerCase() },
-            ],
-          }
-        : { subdomain: cleanSubdomain },
-      select: {
-        id: true,
-        staffPin: true,
-        status: true,
-        eventType: true,
-        participantsJson: true,
-        order: { select: { planType: true } },
-      },
-    }),
-    getAdminSetting("platform_name", "Platform Undangan"),
-  ]);
+  const selectFields = {
+    id: true,
+    staffPin: true,
+    status: true,
+    isFreeDraft: true,
+    eventType: true,
+    eventData: true,
+    participantsJson: true,
+    order: { select: { planType: true } },
+  } as const;
 
-  if (!invitation || invitation.status === "TAKEN_DOWN" || invitation.status === "ARCHIVED") {
+  const [primary, platformName, lifecycleSettings] = await Promise.all([
+    cleanSlug
+      ? prisma.invitation.findUnique({ where: { invitationSlug: cleanSlug }, select: selectFields })
+      : prisma.invitation.findUnique({ where: { subdomain: cleanSubdomain }, select: selectFields }),
+    getAdminSetting("platform_name", "Platform Undangan"),
+    getLifecycleSettings(),
+  ]);
+  const resolvedBySubdomain = !primary && Boolean(cleanSlug);
+  const invitation =
+    primary ??
+    (cleanSlug
+      ? await prisma.invitation.findUnique({ where: { subdomain: cleanSlug.toLowerCase() }, select: selectFields })
+      : null);
+
+  if (
+    !invitation ||
+    invitation.isFreeDraft ||
+    invitation.status === "TAKEN_DOWN" ||
+    invitation.status === "ARCHIVED" ||
+    ((!cleanSlug || resolvedBySubdomain) &&
+      invitation.status !== "DRAFT" &&
+      lifecycleSettings.autoRecycleSubdomain &&
+      isSubdomainExpired(invitation.eventData, lifecycleSettings.subdomainGraceDays))
+  ) {
     return { kind: "not_found" };
   }
 

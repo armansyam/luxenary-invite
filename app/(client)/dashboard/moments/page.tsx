@@ -22,6 +22,7 @@ export default function MomentsSetupPage() {
     activeInvitation,
     activeInvitationId,
     loading: ctxLoading,
+    refreshInvitations,
   } = useClientInvitation();
 
   const [invitation, setInvitation] = useState<any>(null);
@@ -128,6 +129,7 @@ export default function MomentsSetupPage() {
         ...prev,
         featureSettings: data.featureSettings,
       }));
+      void refreshInvitations();
       setStatusToast("Pengaturan berhasil disimpan.");
       setTimeout(() => setStatusToast(null), 2500);
     } catch (err: any) {
@@ -191,6 +193,7 @@ export default function MomentsSetupPage() {
         ...prev,
         status: data.status,
       }));
+      void refreshInvitations();
       setStatusToast(data.message || "Mode berhasil dialihkan.");
       setTimeout(() => setStatusToast(null), 3500);
     } catch (err: any) {
@@ -279,14 +282,16 @@ export default function MomentsSetupPage() {
 
   const hasValidSubdomain = !!invitation?.subdomain?.trim();
   const hasCustomDomain = !!invitation?.customDomain?.trim();
-  const isPublished = invitation?.status === "PUBLISHED";
+  const hasValidSlug = !!invitation?.invitationSlug?.trim();
+  const isPublished = invitation?.status === "PUBLISHED" || invitation?.status === "EVENT_FINISHED";
 
-  // STRICT ZERO-FALLBACK: Jangan gunakan fallback URL dummy jika belum publish atau subdomain kosong!
+  // STRICT ZERO-FALLBACK: Jangan gunakan fallback URL dummy jika belum publish
   let sharemomentUrl = "";
-  if (isPublished && (hasCustomDomain || hasValidSubdomain)) {
+  if (isPublished && (hasCustomDomain || hasValidSubdomain || hasValidSlug)) {
     const resolvedDomain = resolveEffectiveInvitationUrl({
       customDomain: invitation?.customDomain,
       subdomain: invitation?.subdomain,
+      invitationSlug: invitation?.invitationSlug,
     });
     const rawBase = (resolvedDomain?.url || "").replace(/\/+$/, "");
     if (rawBase) {
@@ -559,11 +564,14 @@ export default function MomentsSetupPage() {
       a.click();
       URL.revokeObjectURL(a.href);
 
-      try {
-        await fetch(`/api/client/memories/lock?invitationId=${invitation.id}`, { method: "POST" });
-        setInvitation((prev: any) => ({ ...prev, memoriesUploadLocked: true }));
-      } catch (lockErr) {
-        console.warn("[Lock Upload Warning]", lockErr);
+      if (isScheduleConcluded || isEventMarkedFinished) {
+        try {
+          await fetch(`/api/client/memories/lock?invitationId=${invitation.id}`, { method: "POST" });
+          setInvitation((prev: any) => ({ ...prev, memoriesUploadLocked: true }));
+          void refreshInvitations();
+        } catch (lockErr) {
+          console.warn("[Lock Upload Warning]", lockErr);
+        }
       }
 
       setDownloadProgress(100);
@@ -854,7 +862,11 @@ export default function MomentsSetupPage() {
             <span className="text-[11px] font-bold text-stone-700 bg-stone-100 border border-stone-300/80 px-2.5 py-1 rounded-full shrink-0">
               Masa Aktif Maksimal (+30 Hari Digunakan)
             </span>
-          ) : daysRemaining !== null && daysRemaining > 7 ? (
+          ) : daysRemaining === null ? (
+            <span className="text-[11px] font-semibold text-stone-600 bg-stone-100 border border-stone-200 px-2.5 py-1 rounded-full shrink-0">
+              Menunggu Tanggal Acara
+            </span>
+          ) : daysRemaining > 7 ? (
             <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
               {daysRemaining} hari lagi
             </span>

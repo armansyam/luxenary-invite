@@ -86,8 +86,9 @@ export function ClientInvitationProvider({
   }, [enabled]);
 
   // Sinkronkan bila pengguna menavigasi langsung ke /dashboard/invitation/<id> atau ?inv=<id>
+  // Bila ID target baru dibuat (mis. undangan ke-2 dari /dashboard/setup) dan belum ada di daftar lokal, muat ulang daftar otomatis.
   useEffect(() => {
-    if (!enabled || invitations.length === 0) return;
+    if (!enabled) return;
     const urlMatch = pathname?.match(/^\/dashboard\/invitation\/([^/]+)/);
     const pathInvId = urlMatch?.[1] || "";
     const queryInvId =
@@ -95,13 +96,21 @@ export function ClientInvitationProvider({
         ? new URLSearchParams(window.location.search).get("inv") || ""
         : "";
     const target = pathInvId || queryInvId;
-    if (target && invitations.some((inv) => inv.id === target) && target !== selectedId) {
-      setSelectedId(target);
+    if (!target) return;
+    if (invitations.some((inv) => inv.id === target)) {
+      if (target !== selectedId) {
+        setSelectedId(target);
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(STORAGE_KEY, target);
+        }
+      }
+    } else if (!loading) {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(STORAGE_KEY, target);
       }
+      void refreshInvitations();
     }
-  }, [enabled, pathname, invitations, selectedId]);
+  }, [enabled, pathname, invitations, selectedId, loading, refreshInvitations]);
 
   const setActiveInvitationId = useCallback(
     (id: string) => {

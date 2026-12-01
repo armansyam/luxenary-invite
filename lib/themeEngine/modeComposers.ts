@@ -13,6 +13,7 @@ import { getLocaleDict, normalizeInvitationLocale } from "@/lib/themeEngine/loca
 import { buildGiftRegistryHtml } from "@/lib/themeEngine/giftRegistry";
 import { parseGiftRegistryFromSettings } from "@/lib/giftRegistry";
 import { resolvePublicAppOrigin } from "@/lib/domainUtils";
+import { buildCheckinQrBaseUrl, firstLetter } from "@/lib/checkinQr";
 import {
   nl2br,
   formatDateId,
@@ -474,6 +475,7 @@ async function buildModeOutputPayload(
 
   return {
     ...data,
+    qrCheckinBaseUrl: buildCheckinQrBaseUrl(String(inv.id || ""), firstLetter(identity.name || "")),
     subEvent,
     showStory: showModeStory,
     storyEyebrow,

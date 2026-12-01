@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { routeError } from "@/lib/routeError";
-import { rateLimitDb } from "@/lib/rateLimit";
+import { getClientIp, rateLimitDb } from "@/lib/rateLimit";
 import {
   consumeClientActivationTokenAndSetPassword,
   inspectClientActivationToken,
@@ -8,14 +8,15 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function getClientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for") || "";
-  const first = fwd.split(",")[0]?.trim();
-  return first || req.headers.get("x-real-ip") || "unknown";
-}
-
 export async function GET(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDb(`auth_set_password_inspect:${ip}`, 30, 15 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan. Silakan tunggu beberapa menit lalu coba lagi." },
+        { status: 429 },
+      );
+    }
     const token = req.nextUrl.searchParams.get("token") || "";
     const result = await inspectClientActivationToken(token);
     return NextResponse.json(result, {

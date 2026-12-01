@@ -25,6 +25,7 @@ import { THEME_MAP } from "@/lib/renderTemplate";
 import { wibMonthStart, wibParts } from "@/lib/financePeriods";
 import { ADDON_KINDS, splitOrderRevenue } from "@/lib/orderRevenueSplit";
 import { DAY_MS } from "@/lib/lifecycleDates";
+import { resolvePublicAppOrigin } from "@/lib/domainUtils";
 import { invalidateInvitationLookup, masterTemplateCache } from "@/lib/cache";
 import { MCP_SERVER_VERSION, type McpScope } from "./constants";
 
@@ -1219,6 +1220,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       }
 
       const relDiskPath = `themes/${eventFolderOf(eventType)}/${style}/${slug}.html`;
+      const appOrigin = resolvePublicAppOrigin();
       return {
         success: true,
         id: slug,
@@ -1228,9 +1230,9 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         status: "DRAFT_REVIEW",
         isActive: false,
         diskPath: relDiskPath,
-        previewUrl: `https://luxvite.id/demo/${slug}`,
-        adminReviewUrl: "https://luxvite.id/admin?tab=themes",
-        masterEditorUrl: `https://luxvite.id/admin/master-editor?id=${slug}`,
+        previewUrl: `${appOrigin}/demo/${slug}`,
+        adminReviewUrl: `${appOrigin}/admin?tab=themes`,
+        masterEditorUrl: `${appOrigin}/admin/master-editor?id=${slug}`,
       };
     },
   },
@@ -1362,29 +1364,47 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       if (!Number.isFinite(pct) || pct <= 0 || pct > limits.maxPercent) violations.push(`potongan ${args.discountPercent}% melewati batas ${limits.maxPercent}%`);
       if (!Number.isInteger(quota) || quota < 1 || quota > limits.maxQuota) violations.push(`kuota ${args.quotaLimit} di luar 1–${limits.maxQuota}`);
       if (!Number.isInteger(days) || days < 1 || days > limits.maxValidDays) violations.push(`masa berlaku ${args.validDays} hari di luar 1–${limits.maxValidDays}`);
-      const active = await countActiveMcpCoupons();
-      if (active >= limits.maxActive) violations.push(`sudah ada ${active} kupon tim AI aktif (batas ${limits.maxActive}); nonaktifkan yang selesai dulu`);
       const margins = Number.isFinite(pct) && pct > 0 ? await computeCouponMargins(pct, plans, limits.gatewayFeePercent) : [];
       const thin = margins.filter((m) => m.marginPercent < limits.minMarginPercent);
       if (thin.length) violations.push(`margin ${thin.map((m) => `${m.name} ${m.marginPercent}%`).join(", ")} di bawah minimum ${limits.minMarginPercent}%`);
-      if (await prisma.promoCoupon.findUnique({ where: { code }, select: { id: true } })) violations.push(`kode ${code} sudah dipakai`);
       if (violations.length) throw new Error(`Kupon ditolak: ${violations.join("; ")}.`);
 
       const now = new Date();
-      const created = await prisma.promoCoupon.create({
-        data: {
-          code,
-          description: `${MCP_COUPON_DESCRIPTION_PREFIX} ${purpose.slice(0, 280)}`,
-          discountType: "PERCENT",
-          discountValue: new Prisma.Decimal(pct),
-          quotaLimit: quota,
-          perUserLimit: 1,
-          applicablePlans: plans,
-          validFrom: now,
-          validUntil: new Date(now.getTime() + days * DAY_MS),
-          isActive: true,
-        },
-        select: { id: true, code: true, discountValue: true, quotaLimit: true, applicablePlans: true, validFrom: true, validUntil: true },
+      const created = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mcp_coupon_create'))`;
+        const active = await tx.promoCoupon.count({
+          where: {
+            isActive: true,
+            description: { startsWith: MCP_COUPON_DESCRIPTION_PREFIX },
+            OR: [{ validUntil: null }, { validUntil: { gt: now } }],
+          },
+        });
+        const txViolations: string[] = [];
+        if (active >= limits.maxActive) {
+          txViolations.push(`sudah ada ${active} kupon tim AI aktif (batas ${limits.maxActive}); nonaktifkan yang selesai dulu`);
+        }
+        if (await tx.promoCoupon.findUnique({ where: { code }, select: { id: true } })) {
+          txViolations.push(`kode ${code} sudah dipakai`);
+        }
+        if (txViolations.length) {
+          throw new Error(`Kupon ditolak: ${txViolations.join("; ")}.`);
+        }
+
+        return tx.promoCoupon.create({
+          data: {
+            code,
+            description: `${MCP_COUPON_DESCRIPTION_PREFIX} ${purpose.slice(0, 280)}`,
+            discountType: "PERCENT",
+            discountValue: new Prisma.Decimal(pct),
+            quotaLimit: quota,
+            perUserLimit: 1,
+            applicablePlans: plans,
+            validFrom: now,
+            validUntil: new Date(now.getTime() + days * DAY_MS),
+            isActive: true,
+          },
+          select: { id: true, code: true, discountValue: true, quotaLimit: true, applicablePlans: true, validFrom: true, validUntil: true },
+        });
       });
       const promoEnabled = (await getAdminSetting("promo_enabled", "false")) === "true";
       return {

@@ -57,6 +57,27 @@ export function hasMcpScope(key: AuthenticatedMcpKey, required: McpScope | McpSc
   return requiredList.some((scope) => key.scopes.includes(scope));
 }
 
+export async function consumeAdditionalMcpBatchSlots(
+  keyId: string,
+  additionalCount: number,
+): Promise<{ ok: true } | { ok: false; rateLimitPerMin: number }> {
+  if (additionalCount <= 0) return { ok: true };
+  const { rateLimitPerMin } = await getMcpRuntimeConfig();
+  for (let i = 0; i < additionalCount; i++) {
+    const allowed = await rateLimitDb(`mcp:${keyId}`, rateLimitPerMin, 60_000);
+    if (!allowed) {
+      return { ok: false, rateLimitPerMin };
+    }
+  }
+  void prisma.mcpApiKey
+    .update({
+      where: { id: keyId },
+      data: { usageCount: { increment: additionalCount } },
+    })
+    .catch(() => {});
+  return { ok: true };
+}
+
 export async function authenticateMcpBearer(req: NextRequest): Promise<McpAuthResult> {
   const ipAddress = getClientIp(req);
   const { enabled, rateLimitPerMin } = await getMcpRuntimeConfig();
