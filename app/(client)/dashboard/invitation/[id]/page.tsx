@@ -1351,7 +1351,7 @@ export default function EditInvitation() {
                   </Link>
                 )}
               </div>
-              <p className="text-[11px] text-stone-500">Daftar tamu dapat diubah sampai sehari sebelum acara; pada hari acara tamu baru dicatat Resepsionis.</p>
+              <p className="text-[11px] text-stone-500">Daftar tamu dapat diubah sampai acara selesai, kecuali tamu yang sudah check-in.</p>
             </div>
           )}
 

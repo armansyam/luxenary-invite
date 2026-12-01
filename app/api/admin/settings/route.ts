@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { AdminSetting } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { routeError } from "@/lib/routeError";
 import { readJsonBody } from "@/lib/requestBody";
-import { requireAdminModule } from "@/lib/adminAuth";
+import { adminActorId, requireAdminModule } from "@/lib/adminAuth";
+import { getClientIp } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { EVENT_TYPES } from "@/lib/invitationUtils";
@@ -12,10 +14,15 @@ import { validateMcpCouponLimitSetting } from "@/lib/mcpCouponLimits";
 
 export const dynamic = "force-dynamic";
 
-async function denyUnlessSettingsAdmin() {
-  const guard = await requireAdminModule("settings");
-  return guard.ok ? null : guard.response;
-}
+const SECRET_MASK = "••••••••••••";
+const SECRET_SETTING_KEYS = new Set([
+  "smtp_password",
+  "midtrans_sandbox_server_key",
+  "midtrans_sandbox_signature_key",
+  "midtrans_production_server_key",
+  "midtrans_production_signature_key",
+]);
+const AUDIT_VALUE_LENGTH = 120;
 
 // Nilai bawaan diambil dari data seed yang sama dengan `prisma db seed`; salinan terpisah di sini sempat berbeda
 // (mis. nas_archive_enabled dan custom_domain_enabled terbalik).
@@ -31,8 +38,8 @@ async function seedDefaultSettings() {
 
 export async function GET() {
   try {
-    const denied = await denyUnlessSettingsAdmin();
-    if (denied) return denied;
+    const guard = await requireAdminModule("settings");
+    if (!guard.ok) return guard.response;
 
     const settingCount = await prisma.adminSetting.count();
     if (settingCount === 0) {
@@ -41,14 +48,6 @@ export async function GET() {
     const settings = await prisma.adminSetting.findMany({
       orderBy: [{ group: "asc" }, { key: "asc" }],
     });
-    const SECRET_MASK = "••••••••••••";
-    const SECRET_SETTING_KEYS = new Set([
-      "smtp_password",
-      "midtrans_sandbox_server_key",
-      "midtrans_sandbox_signature_key",
-      "midtrans_production_server_key",
-      "midtrans_production_signature_key",
-    ]);
     const maskedSettings = settings.map((s) =>
       SECRET_SETTING_KEYS.has(s.key) && s.value
         ? { ...s, value: SECRET_MASK }
@@ -76,12 +75,12 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const denied = await denyUnlessSettingsAdmin();
-    if (denied) return denied;
+    const guard = await requireAdminModule("settings");
+    if (!guard.ok) return guard.response;
 
     const body = await readJsonBody(req);
     const updates = Array.isArray(body) ? body : [body];
-    const results = [];
+    const results: AdminSetting[] = [];
 
     // Nilai tanpa jenis acara yang dikenal akan dibaca sebagai "semua jenis acara"; tolak alih-alih membuka semuanya diam-diam.
     for (const u of updates) {
@@ -159,42 +158,52 @@ export async function POST(req: NextRequest) {
       nas_archive_retention_days: "NAS_ARCHIVE_RETENTION_DAYS",
     };
 
-    const envUpdates: Record<string, string> = {};
-    const SECRET_MASK = "••••••••••••";
-    const SECRET_SETTING_KEYS = new Set([
-      "smtp_password",
-      "midtrans_sandbox_server_key",
-      "midtrans_sandbox_signature_key",
-      "midtrans_production_server_key",
-      "midtrans_production_signature_key",
-    ]);
+    const actorId = adminActorId(guard.session);
+    const actor = await prisma.admin.findUnique({ where: { id: actorId }, select: { id: true, email: true } });
 
-    for (const { key, value, group } of updates) {
-      if (!key) continue;
-      const strVal = String(value ?? "");
-      if (SECRET_SETTING_KEYS.has(key) && strVal === SECRET_MASK) {
-        const existing = await prisma.adminSetting.findUnique({ where: { key } });
-        if (existing) {
-          results.push({ ...existing, value: existing.value ? SECRET_MASK : "" });
+    // Nilai dan jejak auditnya satu transaksi: perubahan pengaturan (mis. midtrans_environment) tanpa pelaku yang tercatat
+    // tidak boleh tersimpan.
+    await prisma.$transaction(async (tx) => {
+      const changes: string[] = [];
+      for (const { key, value, group } of updates) {
+        if (!key) continue;
+        const strVal = String(value ?? "");
+        const isSecret = SECRET_SETTING_KEYS.has(key);
+        const existing = await tx.adminSetting.findUnique({ where: { key } });
+        if (isSecret && strVal === SECRET_MASK) {
+          if (existing) results.push({ ...existing, value: existing.value ? SECRET_MASK : "" });
+          continue;
         }
-        continue;
-      }
-      const updated = await prisma.adminSetting.upsert({
-        where: { key },
-        create: { key, value: strVal, group: group || "general" },
-        update: { value: strVal, ...(group ? { group } : {}) },
-      });
-      results.push(
-        SECRET_SETTING_KEYS.has(key) && updated.value
-          ? { ...updated, value: SECRET_MASK }
-          : updated,
-      );
+        const updated = await tx.adminSetting.upsert({
+          where: { key },
+          create: { key, value: strVal, group: group || "general" },
+          update: { value: strVal, ...(group ? { group } : {}) },
+        });
+        results.push(isSecret && updated.value ? { ...updated, value: SECRET_MASK } : updated);
 
-      if (envKeyMap[key]) {
-        const envVar = envKeyMap[key];
-        process.env[envVar] = strVal;
-        envUpdates[envVar] = strVal;
+        if (existing?.value !== strVal) {
+          changes.push(
+            isSecret
+              ? `${key}: ${strVal ? "diganti" : "dikosongkan"}`
+              : `${key}: "${(existing?.value ?? "").slice(0, AUDIT_VALUE_LENGTH)}" -> "${strVal.slice(0, AUDIT_VALUE_LENGTH)}"`
+          );
+        }
       }
+      if (changes.length > 0) {
+        await tx.adminAuditLog.create({
+          data: {
+            adminId: actor?.id ?? null,
+            adminLabel: actor?.email ?? actorId,
+            action: "UPDATE_SETTINGS",
+            details: changes.join("; "),
+            ipAddress: getClientIp(req),
+          },
+        });
+      }
+    });
+
+    for (const { key, value } of updates) {
+      if (key && envKeyMap[key]) process.env[envKeyMap[key]] = String(value ?? "");
     }
 
     // On-demand revalidation: perbarui cache landing page jika setting harga/platform berubah
