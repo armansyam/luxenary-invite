@@ -5,7 +5,7 @@ import { computeGatewayCharge } from "@/lib/paymentFees";
 import type { PaymentGateway } from "@/lib/gateways/types";
 import type { Prisma } from "@prisma/client";
 
-const GATEWAY_CLAIM_PREFIX = "claim:";
+export const GATEWAY_CLAIM_PREFIX = "claim:";
 /** Klaim yang lebih tua dari ini dianggap ditinggalkan proses yang mati dan boleh diambil alih. */
 const GATEWAY_CLAIM_TTL_MS = 30_000;
 

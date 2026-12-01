@@ -310,21 +310,29 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ status: "ignored", reason: "stale_session" }, { status: 200 });
       }
 
-      await prisma.order.updateMany({
-        where: { id: orderId, status: "PENDING" },
-        data: { status: "EXPIRED" },
-      });
+      // QR yang habis bukan tagihan yang habis: selama batas hidup order belum lewat, QR baru masih boleh diterbitkan.
+      if (trxStatus === "expire" && order.expiredAt && order.expiredAt.getTime() > Date.now()) {
+        await prisma.order.updateMany({
+          where: { id: orderId, status: "PENDING", gatewayTxId: order.gatewayTxId, gatewaySessionExpiresAt: { gt: new Date() } },
+          data: { gatewaySessionExpiresAt: new Date() },
+        });
+      } else {
+        await prisma.order.updateMany({
+          where: { id: orderId, status: "PENDING" },
+          data: { status: "EXPIRED" },
+        });
 
-      // Lepaskan hold promo jika order kedaluwarsa
-      await releaseOrderPromoHold(orderId);
+        // Lepaskan hold promo jika order kedaluwarsa
+        await releaseOrderPromoHold(orderId);
 
-      // Push notifikasi real-time ke browser klien via SSE
-      paymentEmitter.emit(orderId, { status: "EXPIRED", planType: order.planType });
+        // Push notifikasi real-time ke browser klien via SSE
+        paymentEmitter.emit(orderId, { status: "EXPIRED", planType: order.planType });
 
-      logger.warn("MidtransWebhook", `Order ${orderId} marked as EXPIRED/CANCELLED (${trxStatus}).`, {
-        orderId,
-        trxStatus,
-      });
+        logger.warn("MidtransWebhook", `Order ${orderId} marked as EXPIRED/CANCELLED (${trxStatus}).`, {
+          orderId,
+          trxStatus,
+        });
+      }
     }
 
     // Pelunasan sudah menandai log-nya sendiri. Notifikasi lain (pending, cancel, expire, deny) juga selesai ditangani di

@@ -98,7 +98,8 @@ describe.skipIf(!IS_TEST_DB)("webhook Midtrans: status webhook_logs", () => {
 
   it("settlement ulang untuk order yang sudah PAID: log processed", async () => {
     const order = await makeOrder("dup", "PAID");
-    const res = await midtransWebhook(notification(order.id, "settlement", "200"));
+    // Transaksi yang sama dengan yang tercatat: transaksi lain akan dikonfirmasi ke API Midtrans sungguhan.
+    const res = await midtransWebhook(notification(order.id, "settlement", "200", order.gatewayTxId));
     expect(res.status).toBe(200);
     expect((await res.json()).note).toBe("already_paid");
     expect((await logOf(order.id)).status).toBe("processed");
