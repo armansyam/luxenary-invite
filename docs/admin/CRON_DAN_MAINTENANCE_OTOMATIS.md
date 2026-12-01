@@ -63,6 +63,8 @@ Endpoint ini bertugas menjaga performa database dan kapasitas storage agar tetap
    - Pesanan berstatus `EXPIRED`, `FAILED`, atau `PENDING` yang berusia lebih dari `retention_order_days` (bawaan 90 hari) dihapus permanen beserta foto bukti transfernya (`lib/lifecycleCleanup.ts`). Enum `OrderStatus` hanya berisi `PENDING`, `PAID`, `EXPIRED`, `FAILED`; tidak ada status `CANCELLED`.
 5. **Email Peringatan Kegagalan Otomatis (`sendCronFailureAlertEmail`):**
    - Bila terjadi kegagalan total maupun parsial (`archiveFailures` tidak kosong atau error saat backup/cleanup), sistem mengirim email peringatan non-blocking ke seluruh akun `SUPER_ADMIN` yang memiliki email melalui `lib/mailer.ts`.
+6. **Rekonsiliasi Pembayaran (`/api/cron/reconcile-payments`, tiap 10 menit lewat `scripts/cron-reconcile.sh`):**
+   - Melunasi order yang sudah dibayar di Midtrans tetapi webhook-nya tidak pernah sampai. Pembayaran yang nominalnya beda atau tidak aman dilunasi otomatis dicatat sekali di `webhook_logs` (`source = "reconcile"`) dan dikirim ke email `SUPER_ADMIN`. Hasil yang berarti tercatat di `logs/cron-reconcile.log`.
 
 ---
 

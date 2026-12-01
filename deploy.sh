@@ -28,18 +28,15 @@ if [ -z "$DEPLOY_REEXEC" ] && [ "$(git rev-parse HEAD)" != "$PREVIOUS_COMMIT" ];
   exec bash "$0" "$@"
 fi
 
-if [ "${REQUIRE_CI_PASS:-0}" = "1" ]; then
-  if ! command -v gh > /dev/null 2>&1; then
-    echo "❌ REQUIRE_CI_PASS=1 tetapi GitHub CLI (gh) tidak terpasang. Deployment dihentikan."
-    exit 1
+# Kode yang CI-nya merah atau belum selesai tidak dipasang. Pohon kerja dikembalikan ke rilis yang berjalan karena PM2
+# membaca sebagian berkas (master tema, node_modules) langsung dari sini.
+. scripts/lib-ci-gate.sh
+if ! require_ci_success "$(git rev-parse HEAD)"; then
+  if [ "$(git rev-parse HEAD)" != "$PREVIOUS_COMMIT" ]; then
+    git reset --keep "$PREVIOUS_COMMIT" && echo "↩️ Kode dikembalikan ke $PREVIOUS_COMMIT; aplikasi yang berjalan tidak terpengaruh."
   fi
-  HEAD_SHA=$(git rev-parse HEAD)
-  CI_STATUS=$(gh run list --commit "$HEAD_SHA" --workflow ci.yml --limit 1 --json status,conclusion --jq '.[0] | "\(.status):\(.conclusion)"' 2>/dev/null || echo "")
-  if [ "$CI_STATUS" != "completed:success" ]; then
-    echo "❌ CI belum lulus untuk commit $HEAD_SHA ($CI_STATUS). Deployment dibatalkan."
-    exit 1
-  fi
-  echo "✅ Verifikasi CI lulus untuk commit $HEAD_SHA."
+  echo "   Deployment dibatalkan. Tunggu CI hijau lalu ulangi, atau SKIP_CI_CHECK=1 ./deploy.sh untuk keadaan darurat."
+  exit 1
 fi
 
 # Server 2 inti: npm ci, build, dan kompilasi demo menghabiskan CPU sehingga aplikasi yang sedang melayani tidak menjawab
@@ -438,7 +435,7 @@ if command -v crontab &> /dev/null; then
   ACTUAL_CRON_SECRET=$(grep -E "^CRON_SECRET=" .env | cut -d '=' -f2- | tr -d '"' | tr -d "'")
   if [ -n "$ACTUAL_CRON_SECRET" ] && [ "$ACTUAL_CRON_SECRET" != '""' ]; then
     CURRENT_CRON=$(crontab -l 2>/dev/null || true)
-    FILTERED_CRON=$(echo "$CURRENT_CRON" | grep -v "api/cron/cleanup" | grep -v "scripts/cron-cleanup.sh" | grep -v "api/cron/backup" | grep -v "scripts/cron-backup.sh" | grep -v "scripts/health-watch.sh" | grep -v "scripts/sync-shared-files.ts" || true)
+    FILTERED_CRON=$(echo "$CURRENT_CRON" | grep -v "api/cron/cleanup" | grep -v "scripts/cron-cleanup.sh" | grep -v "api/cron/backup" | grep -v "scripts/cron-backup.sh" | grep -v "scripts/cron-reconcile.sh" | grep -v "scripts/health-watch.sh" | grep -v "scripts/sync-shared-files.ts" || true)
     
     # Secret disimpan di berkas ber-izin 600 dan dibaca curl lewat -H @berkas, agar tidak tampil di 'crontab -l' maupun daftar proses.
     CRON_AUTH_FILE="$(pwd)/data/.cron-auth"
@@ -448,6 +445,7 @@ if command -v crontab &> /dev/null; then
     CLEANUP_LINE="0 2 * * * PATH=/usr/local/bin:/usr/bin:/bin bash $(pwd)/scripts/cron-cleanup.sh > /dev/null 2>&1"
     BACKUP_LINE="0 3 * * * PATH=/usr/local/bin:/usr/bin:/bin bash $(pwd)/scripts/cron-backup.sh > /dev/null 2>&1"
     
+    RECONCILE_LINE="*/10 * * * * PATH=/usr/local/bin:/usr/bin:/bin bash $(pwd)/scripts/cron-reconcile.sh > /dev/null 2>&1"
     WATCH_LINE="* * * * * PATH=/usr/local/bin:/usr/bin:/bin bash $(pwd)/scripts/health-watch.sh"
 
     if [ "$IS_REPLICA" = true ]; then
@@ -457,9 +455,9 @@ if command -v crontab &> /dev/null; then
       echo "$NEW_CRON" | crontab - 2>/dev/null || true
       echo "✅ Crontab replika disinkronkan: pemantau health dan tarik berkas bersama (tiap menit)."
     else
-      NEW_CRON=$(printf "%s\n%s\n%s\n%s\n" "$FILTERED_CRON" "$CLEANUP_LINE" "$BACKUP_LINE" "$WATCH_LINE" | sed '/^[[:space:]]*$/d')
+      NEW_CRON=$(printf "%s\n%s\n%s\n%s\n%s\n" "$FILTERED_CRON" "$CLEANUP_LINE" "$BACKUP_LINE" "$RECONCILE_LINE" "$WATCH_LINE" | sed '/^[[:space:]]*$/d')
       echo "$NEW_CRON" | crontab - 2>/dev/null || true
-      echo "✅ Crontab OS disinkronkan: Cleanup (02:00), Backup (03:00), dan pemantau health (tiap menit) dengan token aktif."
+      echo "✅ Crontab OS disinkronkan: Cleanup (02:00), Backup (03:00), rekonsiliasi pembayaran (tiap 10 menit), dan pemantau health (tiap menit) dengan token aktif."
     fi
   else
     echo "⚠️ CRON_SECRET tidak ditemukan di .env — sinkronisasi crontab dilewati."

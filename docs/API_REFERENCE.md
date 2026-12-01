@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: PANDUAN REFERENSI API (API REFERENCE)
 **Luxenary Invite Platform — Katalog Lengkap REST Endpoints, SSE Stream, & Webhooks**
 
-Dokumen ini memuat katalog **140 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 126 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
+Dokumen ini memuat katalog **141 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 127 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
 
 ---
 
@@ -228,6 +228,7 @@ Memerlukan autentikasi admin (`role: ADMIN` atau `SUPER_ADMIN`):
 Endpoint otomatis yang dipanggil oleh Crontab Linux dengan proteksi `CRON_SECRET` (kegagalan total/parsial otomatis mengirim email peringatan ke seluruh `SUPER_ADMIN` via `sendCronFailureAlertEmail`):
 - `POST /api/cron/cleanup`: Pembersihan data kadaluarsa, verifikasi arsip NAS sebelum `purgeGuestMemories` + `$transaction`, daur ulang subdomain, dan penghapusan Free Draft melewati `retention_free_draft_days` (bawaan 14 hari).
 - `POST /api/cron/backup`: Pencadangan database PostgreSQL harian otomatis (`pg_dump` format custom `.dump`, rotasi `backup_retention_count`, hanya menerima `POST`).
+- `POST /api/cron/reconcile-payments`: Tiap 10 menit (`scripts/cron-reconcile.sh`), mencocokkan order `PENDING`/`EXPIRED` yang sesi gateway-nya berakhir dalam 24 jam terakhir dengan status Midtrans. Hanya `CRON_SECRET`, tanpa jalur sesi admin.
 
 ---
 
