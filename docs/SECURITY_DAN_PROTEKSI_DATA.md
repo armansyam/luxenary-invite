@@ -3,6 +3,8 @@
 
 Dokumen ini membedah arsitektur keamanan (*Security Blueprint*) yang melindungi platform Luxenary Invite dari potensi eksploitasi, kebocoran data, serangan brute-force, dan manipulasi transaksi.
 
+> **Wajib Baca bagi AI Agent:** Untuk hasil pengujian keamanan empiris terakhir (`374/374` tes keamanan lulus, audit socket/UFW/header HTTPS VPS live, invarian keamanan yang telah dikunci pada commit `cab304fa`, serta panduan aman vs larangan `--force` pada `npm audit`), baca [`docs/LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`](./LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md).
+
 ---
 
 ## 1. Arsitektur Pertahanan Berlapis (Defense-in-Depth)

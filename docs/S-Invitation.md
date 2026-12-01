@@ -729,7 +729,7 @@ Seluruh spesifikasi teknis dan alur data terperinci dipartisi ke dalam 3 domain 
    - Katalog lengkap 40+ REST API, SSE & Webhooks (`API_REFERENCE.md`)
    - Theme developer guide, kamus token & standar HTML (`PANDUAN_PEMBUATAN_TEMA_BARU.md`)
    - Panduan Cloudflare R2, domain CDN & auto-CORS (`CLOUDFLARE_R2_DAN_CDN_SETUP.md`)
-   - Arsitektur keamanan multi-layer, AES-256-GCM & rate limit (`SECURITY_DAN_PROTEKSI_DATA.md`)
+   - Arsitektur keamanan multi-layer, AES-256-GCM & rate limit (`SECURITY_DAN_PROTEKSI_DATA.md`) serta laporan pengujian keamanan empiris & invarian agen (`LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`)
 
 ---
 

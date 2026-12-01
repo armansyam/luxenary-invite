@@ -3,7 +3,7 @@
 > **Instruksi Wajib bagi AI Agent & Developer:** Selalu baca dokumen ini saat mengecek hasil analisis teknis terakhir, daftar *bug* terbuka, dan cakupan pengujian produksi sebelum merencanakan sprint perbaikan berikutnya. Setelah suatu butir diperbaiki dan diverifikasi secara empiris, perbarui statusnya dari `[ ]` menjadi `[x]` beserta hash commit pembuktiannya.
 
 - **Tanggal Audit:** 28 November 2026 (Diselesaikan & Diverifikasi Penuh: **1 Desember 2026**)
-- **Status Eksekusi Perbaikan:** **27 / 27 TUNTAS (`[x]` Gelombang 1, 2, & 3 — Commit `cab304fa`; rincian agen pelaksana & jadwal waktu lengkap tercatat di [`docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md`](./LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md))**
+- **Status Eksekusi Perbaikan:** **27 / 27 TUNTAS (`[x]` Gelombang 1, 2, & 3 — Commit `cab304fa`; rincian agen pelaksana & jadwal waktu lengkap tercatat di [`docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md`](./LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md); hasil uji keamanan empiris & invarian tercatat di [`docs/LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`](./LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md))**
 - **Commit Produksi Baseline Saat Audit:** `0ec263e7` (`https://luxvite.id` — Next.js 16.4.6, PostgreSQL 17.11, Cloudflare R2, Caddy, PM2 Cluster)
 - **Metode Audit:** Inspeksi baris kode sumber lintas repositori secara penuh (*UI → Route Handler → Helper → Prisma Schema → DB/R2 Produksi*), tanpa tebakan/asumsi, dikombinasikan dengan hasil uji live produksi.
 - **Hasil Linter Hygiene Statis (`npm run test:hygiene`):** `0 Error, 0 Warning`

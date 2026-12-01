@@ -2,7 +2,7 @@
 
 > **Dokumen Resmi Jejak Eksekusi Engineering & Audit**  
 > Dokumen ini mencatat secara faktual daftar agen AI yang terlibat, jadwal waktu eksekusi spesifik (dalam **WITA / UTC+8** dan **WIB / UTC+7**), rincian perubahan bedah kode pada **73 berkas** untuk seluruh **27 temuan bug terverifikasi**, serta hasil verifikasi empiris lokal dan produksi live (`https://luxvite.id`).  
-> Dokumen pasangan: [`docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md`](./LAPORAN_AUDIT_MENDALAM_TERAKHIR.md).
+> Dokumen pasangan: [`docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md`](./LAPORAN_AUDIT_MENDALAM_TERAKHIR.md) & [`docs/LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md`](./LAPORAN_PENGUJIAN_KEAMANAN_2026_12_01.md).
 
 - **Waktu Pembuatan Laporan Ini:** **Selasa, 1 Desember 2026 — Pukul 19:28:00 WITA (`18:28:00 WIB` / `11:28:00 UTC`)**
 - **Disusun Oleh:** `Antigravity` (*Main Coordinator & Surgical Executor Agent*, ID Sesi `80747fb4-e104-4b75-a61a-8830c6fc405f`)
