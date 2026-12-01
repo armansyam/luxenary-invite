@@ -1,8 +1,8 @@
 # PUSAT DOKUMENTASI RESMI (DOCS INDEX)
 **Luxenary Invite Platform — Multi-Event Invitation SaaS & Online Receptionist**
 
-> **Panduan Cepat AI Agent & Tim Karyawan AI:** Baca dokumen ini terlebih dahulu sebelum menelusuri berkas lain. Seluruh poin di bawah mencerminkan **fakta kode produksi aktual v1.1.0 per 28 November 2026**.  
-> **Laporan Analisis & Audit Mendalam Terakhir (Wajib Cek Sebelum Perbaikan/Rilis):** Baca [`docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md) untuk daftar lengkap temuan bug terverifikasi (P0/P1/P2), matriks kejujuran cakupan pengujian live produksi, dan urutan gelombang eksekusi.  
+> **Panduan Cepat AI Agent & Tim Karyawan AI:** Baca dokumen ini terlebih dahulu sebelum menelusuri berkas lain. Seluruh poin di bawah mencerminkan **fakta kode produksi aktual v1.1.0 per 1 Desember 2026**.  
+> **Laporan Analisis & Eksekusi Perbaikan Audit Terakhir (Wajib Cek Sebelum Perbaikan/Rilis):** Baca [`docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md) (daftar 27 temuan P0–P2 & matriks QA) dan [`docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md) (daftar agen pelaksana, jadwal waktu spesifik WITA/WIB, rincian perubahan 73 berkas, & bukti verifikasi).  
 > **Peringatan Arsip:** Folder `docs/archive/` berisi laporan audit dan changelog historis lama. **JANGAN** jadikan isi `docs/archive/` sebagai rujukan arsitektur saat ini.
 
 ---
@@ -105,6 +105,7 @@
 | **Engine Test** | [PENGUJIAN_THEME_ENGINE.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/PENGUJIAN_THEME_ENGINE.md) | **Matriks Pengujian Mesin Tema**: Cakupan pengujian 81 master tema, 3 mode, live edit, dan kontrak audit engine. |
 | **Go-Live** | [GO_LIVE_TEST_MATRIX.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/GO_LIVE_TEST_MATRIX.md) | **Matriks Uji Produksi**: Status verifikasi alur E2E produksi (termasuk SMTP, Midtrans Sandbox, WebRTC, R2, subdomain, & auth tanpa OAuth). |
 | **Audit** | [LAPORAN_AUDIT_MENDALAM_TERAKHIR.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/LAPORAN_AUDIT_MENDALAM_TERAKHIR.md) | **Laporan Analisis & Audit Forensik Terakhir**: Daftar 27 temuan bug/celah teknis terverifikasi (P0–P2), matriks cakupan uji live produksi, dan rencana eksekusi bertahap. |
+| **Fix Log** | [LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/LAPORAN_PERBAIKAN_AUDIT_2026_12_01.md) | **Laporan Eksekusi Perbaikan Audit (1 Des 2026)**: Daftar agen AI yang mengerjakan, jadwal waktu spesifik (WITA/WIB), rincian perbaikan 27 item (`cab304fa`), & bukti empiris. |
 | **R2 & CDN** | [CLOUDFLARE_R2_DAN_CDN_SETUP.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/CLOUDFLARE_R2_DAN_CDN_SETUP.md) | **Object Storage, CDN & Purge**: Bucket publik & privat R2, domain CDN, auto-CORS, dan Purge Edge Cache API. |
 | **Sec** | [SECURITY_DAN_PROTEKSI_DATA.md](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/docs/SECURITY_DAN_PROTEKSI_DATA.md) | **Arsitektur Keamanan**: CSP nonce, AES-256-GCM PIN panitia, validasi magic bytes, rate limiting, dan audit log. |
 
