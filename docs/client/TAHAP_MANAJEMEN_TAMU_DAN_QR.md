@@ -32,7 +32,7 @@ flowchart TD
 
 ## 2. Struktur Data & Model Tamu (`Guest`)
 
-**Batas:** maksimal 5.000 tamu per undangan untuk semua paket (`MAX_GUESTS_PER_INVITATION` di `app/api/client/guests/route.ts` dan `guests/bulk/route.ts`). Nama tamu tidak boleh kembar dalam satu undangan (tanpa membedakan huruf besar/kecil). Draf Gratis tidak bisa menambah tamu (HTTP 403 `FREE_DRAFT_GUESTS_BLOCKED`).
+**Batas:** jumlah tamu per undangan **tidak dibatasi** untuk semua paket (batas tetap 5.000 dihapus 2 Des 2026 atas keputusan pemilik; satu tamu memakan ±500 byte database). Impor massal tetap maksimal 500 baris per kiriman dan 15 kiriman per 10 menit per undangan. Nama tamu tidak boleh kembar dalam satu undangan (tanpa membedakan huruf besar/kecil). Draf Gratis tidak bisa menambah tamu (HTTP 403 `FREE_DRAFT_GUESTS_BLOCKED`).
 
 Setiap tamu yang tersimpan di dalam basis data memiliki atribut lengkap:
 
