@@ -95,6 +95,7 @@ Pengantin dapat mengunduh kartu panduan barcode siap cetak (`PrintableQRCardModa
 
 Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
 - **Palet mengikuti Layar Pembuka (sejak 2 Des 2026):** warna galeri sama dengan halaman kamera dan ditentukan oleh `featureSettings.memoriesOpeningLayout`: `editorial_showcase` (bawaan) ivory terang, `polaroid_nostalgia` krem, `cinematic_hero` gelap. Nilainya hanya ditulis di `lib/memoriesPalette.ts` sebagai token `--mg-*`; galeri dan kamera (`GuestMomentClient`) memakai token itu. Area foto di lightbox tetap hitam di semua palet.
+- **Tab per sesi kamera:** bila ada lebih dari satu sesi kamera, galeri menampilkan tab "Semua" dan satu tab per nama sesi. Foto masuk ke sesi menurut jam unggahnya (kamera hanya menerima unggahan selama sesi berjalan + 15 menit), jadi tidak ada kolom sesi di database. Satu sesi: tidak ada tab.
 - **Top Story Circles (Gaya Instagram Story):**
   Menampilkan 10 foto acak paling menarik dalam lingkaran interaktif di bagian atas halaman.
 - **Fluid Masonry Grid (`max-w-[1920px]`):**

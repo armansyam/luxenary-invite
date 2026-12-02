@@ -10,6 +10,7 @@ import { parseFeatureSettings } from "@/lib/featureSettings";
 import { formatDateInEventTimezone, formatTimeInEventTimezone, getPrimaryEventEnd, getPrimaryEventTimezone } from "@/lib/lifecycleDates";
 import { createHash } from "crypto";
 import { memoriesPaletteStyle } from "@/lib/memoriesPalette";
+import { getMemoriesActiveSchedule, memoriesSessionIndexAt } from "@/lib/domainUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -96,45 +97,60 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
     latestCreatedAt: string;
   }
 
-  const rollStacksMap = new Map<string, GuestRollStack>();
+  // Kunci stack diberi awalan tab ("all", "s0", "s1", ...) karena tamu yang sama punya stack berbeda di setiap tab.
+  const buildRollStacks = (list: any[], keyPrefix: string): GuestRollStack[] => {
+    const rollStacksMap = new Map<string, GuestRollStack>();
 
-  for (const m of memories) {
-    // Kunci grup memakai hash: alamat email tamu tidak boleh muncul di HTML publik.
-    const identity = (m.senderEmail && m.senderEmail !== "guest@system" && m.senderEmail !== "guest@moment.com")
-      ? m.senderEmail
-      : m.senderName.trim().toLowerCase();
-    const rawKey = createHash("sha256").update(identity).digest("hex").slice(0, 16);
+    for (const m of list) {
+      // Kunci grup memakai hash: alamat email tamu tidak boleh muncul di HTML publik.
+      const identity = (m.senderEmail && m.senderEmail !== "guest@system" && m.senderEmail !== "guest@moment.com")
+        ? m.senderEmail
+        : m.senderName.trim().toLowerCase();
+      const rawKey = `${keyPrefix}-${createHash("sha256").update(identity).digest("hex").slice(0, 16)}`;
 
-    if (!rollStacksMap.has(rawKey)) {
-      rollStacksMap.set(rawKey, {
-        key: rawKey,
-        senderName: m.senderName || "Tamu Undangan",
+      if (!rollStacksMap.has(rawKey)) {
+        rollStacksMap.set(rawKey, {
+          key: rawKey,
+          senderName: m.senderName || "Tamu Undangan",
+          message: m.message || "",
+          photos: [],
+          coverPhoto: m.mediaUrl,
+          photoCount: 0,
+          latestCreatedAt: m.createdAt,
+        });
+      }
+
+      const stack = rollStacksMap.get(rawKey)!;
+      stack.photos.push({
+        id: m.id,
+        mediaUrl: m.mediaUrl,
+        thumbnailUrl: m.thumbnailUrl || m.mediaUrl,
+        createdAt: m.createdAt,
         message: m.message || "",
-        photos: [],
-        coverPhoto: m.mediaUrl,
-        photoCount: 0,
-        latestCreatedAt: m.createdAt,
       });
+      stack.photoCount = stack.photos.length;
+      if (!stack.message && m.message) {
+        stack.message = m.message;
+      }
     }
 
-    const stack = rollStacksMap.get(rawKey)!;
-    stack.photos.push({
-      id: m.id,
-      mediaUrl: m.mediaUrl,
-      thumbnailUrl: m.thumbnailUrl || m.mediaUrl,
-      createdAt: m.createdAt,
-      message: m.message || "",
-    });
-    stack.photoCount = stack.photos.length;
-    if (!stack.message && m.message) {
-      stack.message = m.message;
-    }
-  }
+    return Array.from(rollStacksMap.values());
+  };
 
-  const rollStacks = Array.from(rollStacksMap.values());
+  const rollStacks = buildRollStacks(memories, "all");
   const shuffledStoryStacks = [...rollStacks].sort(() => 0.5 - Math.random()).slice(0, 10);
 
-  const rollStacksJson = jsonForInlineScript(rollStacks);
+  // ── 3. TAB PER SESI KAMERA (hanya bila jadwal kamera punya lebih dari satu sesi) ──
+  // Foto yang jam unggahnya di luar semua sesi (jam sesi diubah setelah foto masuk) tetap tampil di tab "Semua".
+  const cameraSessions = getMemoriesActiveSchedule(invitation.featureSettings, invitation.eventData).sessions;
+  const sessionTabs = cameraSessions.length > 1
+    ? cameraSessions.map((session, index) => {
+        const sessionMemories = memories.filter((m) => memoriesSessionIndexAt(new Date(m.createdAt), cameraSessions) === index);
+        return { id: `s${index}`, name: session.name, photoCount: sessionMemories.length, stacks: buildRollStacks(sessionMemories, `s${index}`) };
+      })
+    : [];
+
+  const rollStacksJson = jsonForInlineScript([...rollStacks, ...sessionTabs.flatMap((tab) => tab.stacks)]);
 
   // ── JIKA KAMAR GELAP DIGITAL MASIH AKTIF (DELAYED REVEAL) ──
   if (isDarkroomActive) {
@@ -320,8 +336,31 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
             </Link>
           </div>
         ) : (
-          <div id="memoriesMasonry" className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 xl:columns-6 2xl:columns-7 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
-            {rollStacks.map((stack) => (
+          <>
+            {sessionTabs.length > 0 && (
+              <div role="tablist" aria-label="Sesi kamera" className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-3 mb-2 scrollbar-none">
+                {[{ id: "all", name: "Semua", photoCount: memories.length }, ...sessionTabs].map((tab, index) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === 0}
+                    aria-controls={`memories-panel-${tab.id}`}
+                    data-memories-tab={tab.id}
+                    className="shrink-0 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer border-[var(--mg-border)] bg-[var(--mg-surface)] text-[var(--mg-text-muted)] hover:text-[var(--mg-text)] aria-selected:bg-[var(--mg-text)] aria-selected:text-[var(--mg-bg)] aria-selected:border-[var(--mg-text)]"
+                  >
+                    {tab.name} <span className="font-mono opacity-70">({tab.photoCount})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {[{ id: "all", stacks: rollStacks }, ...sessionTabs].map((panel, panelIndex) => (
+              <div key={panel.id} id={`memories-panel-${panel.id}`} role={sessionTabs.length > 0 ? "tabpanel" : undefined} hidden={panelIndex > 0}>
+                {panel.stacks.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-[var(--mg-text-muted)]">Belum ada foto di sesi ini.</p>
+                ) : (
+          <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 xl:columns-6 2xl:columns-7 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
+            {panel.stacks.map((stack) => (
               <div
                 key={stack.key}
                 data-stack-key={stack.key}
@@ -389,6 +428,10 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
               </div>
             ))}
           </div>
+                )}
+              </div>
+            ))}
+          </>
         )}
       </section>
 
@@ -636,6 +679,20 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
               if (e.target === modalEl) modalEl.style.display = 'none';
             });
           }
+
+          // Tab sesi kamera: hanya satu panel yang terlihat.
+          const sessionTabButtons = document.querySelectorAll('[data-memories-tab]');
+          sessionTabButtons.forEach(function(tab) {
+            tab.addEventListener('click', function() {
+              const target = tab.getAttribute('data-memories-tab');
+              sessionTabButtons.forEach(function(other) {
+                other.setAttribute('aria-selected', other === tab ? 'true' : 'false');
+              });
+              document.querySelectorAll('[id^="memories-panel-"]').forEach(function(panel) {
+                panel.hidden = panel.id !== 'memories-panel-' + target;
+              });
+            });
+          });
 
           // Bind all clickable roll stack items
           document.querySelectorAll('.memory-clickable').forEach(function(el) {

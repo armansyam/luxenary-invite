@@ -323,6 +323,29 @@ export interface MemoriesScheduleResult {
   activeSessionIndex: number;
 }
 
+/** Kamera masih menerima unggahan sampai 15 menit setelah sesi berakhir. */
+const MEMORIES_SESSION_GRACE_MS = 15 * 60 * 1000;
+
+function memoriesSessionWindow(s: MemoriesSession): { startDate: Date; endDate: Date; graceEndDate: Date } {
+  const cleanDate = s.date.includes("T") ? s.date.split("T")[0] : s.date;
+  const offset = getEventTimezoneOffset(resolveEventTimezone(s));
+  const startDate = new Date(`${cleanDate}T${(s.startTime || "00:00").slice(0, 5)}:00${offset}`);
+  const endDate = new Date(`${cleanDate}T${(s.endTime || "23:59").slice(0, 5)}:00${offset}`);
+  return { startDate, endDate, graceEndDate: new Date(endDate.getTime() + MEMORIES_SESSION_GRACE_MS) };
+}
+
+/**
+ * Indeks sesi tempat sebuah foto diunggah. Rute unggah hanya menerima foto di dalam jendela sesi (termasuk 15 menit
+ * toleransi), jadi jam unggah menentukan sesinya tanpa kolom tambahan. -1 bila di luar semua sesi, misalnya jam sesi
+ * diubah klien setelah foto masuk.
+ */
+export function memoriesSessionIndexAt(at: Date, sessions: MemoriesSession[]): number {
+  return sessions.findIndex((s) => {
+    const { startDate, graceEndDate } = memoriesSessionWindow(s);
+    return at >= startDate && at <= graceEndDate;
+  });
+}
+
 /**
  * Menghitung jadwal aktif kamera momen tamu (kapan mulai dibuka dan kapan ditutup).
  * Mendukung Multi-Session Camera Windows (misal: Sesi Akad & Sesi Resepsi) serta Auto-Sync dari eventData.
@@ -396,18 +419,9 @@ export function getMemoriesActiveSchedule(featureSettingsInput: any, eventDataIn
 
   const now = new Date();
   const parsed = rawSessions.map((s) => {
-    const cleanDate = s.date.includes("T") ? s.date.split("T")[0] : s.date;
-    const offset = getEventTimezoneOffset(resolveEventTimezone(s));
-    const sTime = (s.startTime || "00:00").slice(0, 5);
-    const eTime = (s.endTime || "23:59").slice(0, 5);
-    const startDate = new Date(`${cleanDate}T${sTime}:00${offset}`);
-    const endDate = new Date(`${cleanDate}T${eTime}:00${offset}`);
-    const graceEndDate = new Date(endDate.getTime() + 15 * 60 * 1000); // 15 menit toleransi pasca-sesi
     return {
       ...s,
-      startDate,
-      endDate,
-      graceEndDate,
+      ...memoriesSessionWindow(s),
     };
   }).filter(s => !isNaN(s.startDate.getTime()) && !isNaN(s.endDate.getTime()));
 
