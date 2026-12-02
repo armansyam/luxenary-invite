@@ -56,9 +56,9 @@ Formulir dirancang sederhana dan cepat diisi dari smartphone:
 
 Untuk melindungi platform dari serangan bot dan spamming komentar:
 1. **Rate Limiting Berbasis PostgreSQL (berlaku lintas worker PM2 dan restart):**
-   - Kirim RSVP (`POST /api/public/rsvp`): maksimal 10 per menit per IP, dan maksimal 200 per menit per undangan (tetap menahan banjir bila IP klien tidak dapat dipercaya).
-   - Baca feed ucapan (`GET /api/public/rsvp`): maksimal 30 per menit per IP.
-   - Kelebihan batas dijawab HTTP 429 (diuji: permintaan ke-11 dan ke-31 dari IP yang sama).
+   - Kirim RSVP (`POST /api/public/rsvp`): maksimal 300 per menit dan 3.000 per jam per undangan (menampung ±1.500 tamu yang mengisi dalam 5 menit pertama), serta 3 per menit per nama tamu (menahan klik ganda). Tidak ada batas per IP, karena tamu di lokasi acara sering berbagi Wi-Fi atau IP operator.
+   - Baca feed ucapan (`GET /api/public/rsvp`): tidak dibatasi.
+   - Kelebihan batas dijawab HTTP 429. Sumber: `app/api/public/rsvp/route.ts`.
 2. **Tidak ada honeypot maupun CAPTCHA.** Perlindungan spam hanya rate limit di atas; tidak ada field tersembunyi di rute server maupun di tema.
 3. **Penanganan XSS:**
    Nama dan pesan disimpan apa adanya. Feed ucapan untuk tamu lain di-escape (`&`, `<`, `>`) saat dirender oleh skrip yang disuntikkan mesin tema, sehingga payload `<script>` atau `<img onerror>` tampil sebagai teks (diuji dengan payload nyata). Delapan tema (artisan, aurelia, kalandra, ameera, papercut, wave, dillalucky, prameswari) dulu menampilkan ucapan yang baru saja dikirim pengirimnya lewat `innerHTML` tanpa escape (self-XSS, terbatas pada browser pengirim); kini nama, jumlah, dan pesan di-escape dan `__tests__/unit/themeWishEscape.test.ts` menjaga agar pola itu tidak kembali di tema mana pun.

@@ -1,5 +1,5 @@
 # PLATFORM UNDANGAN (WHITE-LABEL) — DOKUMENTASI ARSITEKTUR SISTEM
-## Versi: 7.1.0 | Diperbarui: 22 November 2026
+## Versi: 7.1.0 | Diperbarui: 2 Desember 2026
 
 > **SUMBER KEBENARAN ARSITEKTUR** untuk semua developer dan AI Agent yang bekerja di repositori ini.  
 > **Peta Cepat 1-Menit:** Mulai dari [`docs/README.md`](./README.md) (ringkasan ground truth & peta seluruh dokumen aktif).  
@@ -10,32 +10,33 @@
 
 ## DAFTAR ISI
 1. [Fondasi Infrastruktur](#1-fondasi-infrastruktur)
-2. [Struktur Folder Aktual](#2-struktur-folder-aktual)
+2. [Struktur Folder Aktual](#2-struktur-folder-aktual-v110--modular)
 3. [Arsitektur URL & Routing](#3-arsitektur-url--routing)
 4. [Mesin Publikasi Statis](#4-mesin-publikasi-statis)
 5. [Sistem Penyimpanan Media](#5-sistem-penyimpanan-media)
-6. [Siklus Hidup Undangan](#6-siklus-hidup-undangan)
-7. [Sistem Subdomain](#7-sistem-subdomain)
+6. [Siklus Hidup Undangan Terpadu](#6-siklus-hidup-undangan-terpadu-unified-lifecycle)
+7. [Sistem Subdomain & Manajemen Onboarding](#7-sistem-subdomain--manajemen-onboarding)
 8. [Tema & Template Engine](#8-tema--template-engine)
 9. [Autentikasi & Otorisasi](#9-autentikasi--otorisasi)
 10. [API Route Map](#10-api-route-map)
-11. [Skema Database](#11-skema-database)
+11. [Skema Database](#11-skema-database-30-model--18-enum--47-migrasi)
 12. [File yang Tidak Terpakai / Warisan Google Drive](#12-file-yang-tidak-terpakai--warisan-google-drive)
-13. [Panduan Kerja Agent AI (Mandatory Reading)](#13-panduan-kerja-agent-ai-mandatory-reading)
+13. [Panduan Kerja Agent AI](#13-panduan-kerja-agent-ai-mandatory-reading)
 14. [Sistem Portofolio Mandiri](#14-sistem-portofolio-mandiri)
 15. [Orkestrasi Multi-Payment Gateway & Dynamic Fee](#15-orkestrasi-multi-payment-gateway--dynamic-fee)
-16: [Sistem Notifikasi Email & Faktur Transaksi](#16-sistem-notifikasi-email--faktur-transaksi)
+16. [Sistem Notifikasi Email & Faktur Transaksi](#16-sistem-notifikasi-email--faktur-transaksi)
 17. [Arsitektur Infrastruktur & Deployment (VPS)](#17-arsitektur-infrastruktur--deployment-vps)
-18. [Sistem Finance & Rekapitulasi Kas Terpusat](#18-sistem-finance--rekapitulasi-kas-terpusat)
-19. [Arsitektur Pemantauan Server & Kesehatan Sistem (Monitoring Hub)](#19-arsitektur-pemantauan-server--kesehatan-sistem-monitoring-hub)
-20. [Arsitektur Antarmuka Dasbor Klien Modern (Borderless Glowing Beam & Sliding Magnetic Pill)](#20-arsitektur-antarmuka-dasbor-klien-modern-borderless-glowing-beam--sliding-magnetic-pill)
-21. [Arsitektur Status Layanan & Pembatasan Registrasi](#220--arsitektur-status-layanan--pembatasan-registrasi--order-service-availability)
-22. [Sistem Pemasaran & Mitra Reseller (Kupon Publik Mandiri, Direct WO Provisioning & Potongan Langsung)](#230--arsitektur-sistem-pemasaran--mitra-reseller-kupon-publik-direct-wo-provisioning--potongan-langsung)
-23. [Arsitektur 3 Mode Struktural Abadi, Sub-Acara Dinamis & Isolasi Lintas Mode](#23-arsitektur-3-mode-struktural-abadi-sub-acara-dinamis--isolasi-lintas-mode-v700)
-24. [Invarian Bisnis Mutlak, Payment Barrier & VPS Infrastruktur](#24-invarian-bisnis-mutlak-payment-barrier--vps-infrastruktur-v633)
+18. [Sistem Kas & Hasil Bisnis Terpadu](#18-sistem-kas--hasil-bisnis-terpadu-cashflow-hub)
+19. [Pemantauan Server & Kesehatan Sistem](#19-arsitektur-pemantauan-server--kesehatan-sistem-monitoring-hub)
+20. [Antarmuka Dasbor Klien](#20-arsitektur-antarmuka-dasbor-klien-modern-borderless-glowing-beam--sliding-magnetic-pill) — memuat subbagian berikut, yang nomornya historis:
+    - 21.0 [Homepage Hero & Standar Aset WebP](#210--homepage-hero-device-mockup-architecture--webp-asset-standardization--200-kb)
+    - 22.0 [Status Layanan & Pembatasan Registrasi](#220--arsitektur-status-layanan--pembatasan-registrasi--order-service-availability)
+    - 23.0 [Sistem Pemasaran & Mitra Reseller](#230--arsitektur-sistem-pemasaran--mitra-reseller-kupon-publik-direct-wo-provisioning--potongan-langsung)
+23. [3 Mode Struktural, Sub-Acara Dinamis & Isolasi Lintas Mode](#23-arsitektur-3-mode-struktural-abadi-sub-acara-dinamis--isolasi-lintas-mode-v700)
+24. [Invarian Bisnis, Payment Barrier & VPS](#24-invarian-bisnis-mutlak-payment-barrier--vps-infrastruktur-v633)
 25. [Hardening Produksi & Modul Keamanan](#25-hardening-produksi--modul-keamanan-v637-1-oktober-2026)
-26. [Matriks Fitur Tema](#26-matriks-fitur-tema-hasil-render-mesin-nyata-1-oktober-2026)
-27. [Log Arsitektur & Rilis Mutakhir (Butir 86–92)](#27-perbaikan-audit-pra-rilis-14-oktober-2026)
+26. [Matriks Fitur Tema (historis, 39 tema per 1 Okt 2026)](#26-matriks-fitur-tema-hasil-render-mesin-nyata-1-oktober-2026)
+27. [Riwayat Perubahan Terbaru (butir 86 ke atas; butir 1–85 di arsip)](#27-riwayat-perubahan-terbaru-butir-86-ke-atas)
 
 ---
 
@@ -278,7 +279,7 @@ Request masuk
         └─ /{slug}/memories|sharemoment → NextResponse.next() (ke Next.js page)
 ```
 
-### 3.5 — Pre-Flight Final Review Checklist & Smart Audit Protocol (Zero Data Bolong)
+### 3.6 — Pre-Flight Final Review Checklist & Smart Audit Protocol (Zero Data Bolong)
 
 Sebelum undangan dapat dirilis (`PUBLISHED`), sistem menerapkan evaluasi sekuensial 10 komponen data pada panel Pengaturan (`/dashboard/settings`):
 
@@ -471,7 +472,7 @@ Ketika undangan telah berstatus `ARCHIVED`, dasbor klien secara otomatis beralih
 2. **Custom Domain Pribadi:**
    - Fitur gratis dan opsional pada paket dengan kapabilitas `custom_domain`. Masa aktifnya `retention_custom_domain_days` sejak acara utama, mengikuti gerbang slug (tidak terkait perpanjangan galeri).
 
-### 6.5 — Smart Fallback Lifecycle Routing (`app/(public)/[slug]/route.ts`)
+### 6.6 — Smart Fallback Lifecycle Routing (`app/(public)/[slug]/route.ts`)
 1. **Fase Acara Selesai (`EVENT_FINISHED` / H+7 Pasca-Acara):**
    - **Paket dengan kapabilitas `guest_memories`:** Pengunjung yang mengakses `/[slug]` otomatis dialihkan ke Galeri Kenangan Tamu (`/[slug]/memories`).
    - **Paket tanpa `guest_memories`:** Pengunjung disajikan layar penutup resmi yang anggun (*Graceful Event Closed Page*) bertema dark luxury yang berisi ucapan terima kasih tulus dari kedua mempelai, tanpa diarahkan ke galeri kosong.
@@ -481,7 +482,7 @@ Ketika undangan telah berstatus `ARCHIVED`, dasbor klien secara otomatis beralih
    - **Prioritas 3 (Fallback Beranda):** tanpa portofolio dan tanpa arsip yang berlaku (NAS nonaktif, belum ada, atau masa arsip habis), pengunjung dialihkan (*HTTP 307*) ke `/`.
    - Slug adalah gerbang tetap. Custom domain di-rewrite proxy ke slug. Subdomain (`/s/[subdomain]`) yang berstatus `ARCHIVED` atau melewati `subdomain_grace_days` dialihkan ke slug, dan subdomain dikembalikan ke pool.
 
-### 6.6 — Arsitektur Penyimpanan Bertingkat: Hot Storage (Cloudflare R2) & Cold Storage (NAS Archive Vault)
+### 6.7 — Arsitektur Penyimpanan Bertingkat: Hot Storage (Cloudflare R2) & Cold Storage (NAS Archive Vault)
 Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional live dan retensi jangka panjang:
 1. **Tier Panas / Hot Storage (Cloudflare R2):**
    - Aktif selama persiapan hingga jam galeri berakhir (`retention_cleanup_days` pasca acara utama atau `galleryExpiresAt`) untuk `DRAFT`, `PUBLISHED`, `EVENT_FINISHED`.
@@ -493,7 +494,7 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
    - Bekerja secara *Plug-and-Play (Dormant Ready)*: default `false` atau path lokal `./data/archives`.
    - Saat status berubah ke `ARCHIVED`: foto tamu dibersihkan, dan bila NAS aktif media inti R2 dihapus **hanya setelah** `syncInvitationToNasArchive` sukses menyalin seluruh aset milik platform (aset sistem seperti `/music/...` dan tautan eksternal tidak disalin dan tetap dirujuk apa adanya). Arsip yang tidak lengkap tidak pernah menggantikan arsip sebelumnya. NAS boleh dinonaktifkan; urutan fallback ARCHIVED lihat 6.5.
 
-### 6.5.1 — Manajemen Projek Undangan di Admin Dashboard (`app/(admin)/admin/page.tsx`)
+### 6.8 — Manajemen Projek Undangan di Admin Dashboard (`app/(admin)/admin/page.tsx`)
 1. **Nama Tab & Elevasi Konseptual:** Tab navigasi diubah dari sekadar "Undangan" menjadi **"Projek Undangan" (Invitation Projects)** untuk mencerminkan satu siklus hidup utuh (persiapan, tayang, pasca-acara, hingga pengarsipan).
 2. **Quick Status Filter Tabs:** Bar penyaring cepat dengan counter otomatis:
    - `Semua (Total Projek)`
@@ -509,7 +510,7 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
      - ⚪ Abu-abu netral: *Selesai / Arsip*
 4. **Indikator Kolom Arah URL:** Menampilkan secara transparan ke mana URL publik diarahkan secara *real-time* (Undangan Lengkap, Galeri Momen, atau Portofolio / Beranda).
 
-### 6.6 — Hero Launchpad Publikasi Undangan & Verifikasi Sekuensial 3-Baris Bergulir
+### 6.9 — Hero Launchpad Publikasi Undangan & Verifikasi Sekuensial 3-Baris Bergulir
 1. **Pemisahan & Elevasi ke Hero Launchpad:**
    - Tombol publikasi di `/dashboard/settings` dielevasi menjadi Hero Launchpad mandiri di posisi paling atas, terpisah dari form pengaturan teknis biasa.
 2. **Mode Fokus Penuh & Sliding Ticker (Maksimal 3 Baris):**
@@ -539,7 +540,7 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
      `[ Beranda (/dashboard) ]` | `[ Studio Editor (/dashboard/invitation) ]` | `[ Moments (/dashboard/moments) ]` | `[ Buku Tamu (/dashboard/guests) ]` | `[ Konfirmasi & Doa (/dashboard/rsvp) ]` | `[ Pengaturan (/dashboard/settings) ]`.
    - Top header action card di seluruh modul dasbor klien dirapatkan presisi ke navbar (`pt-2 sm:pt-2.5`, padding internal `px-4 py-3 sm:px-6 sm:py-3.5`, serta spasi antar kartu `space-y-2.5 sm:space-y-3`) guna mengeliminasi whitespace berlebih dan menjaga estetika antarmuka yang padat, rapi, dan modern.
 
-### 6.7 — Pemisahan UX Galeri Kenangan Tamu, Pusat Setup Moments & Standarisasi Musik Latar
+### 6.10 — Pemisahan UX Galeri Kenangan Tamu, Pusat Setup Moments & Standarisasi Musik Latar
 1. **Pusat Komando Dedicated Moments (`/dashboard/moments`):**
    - Menjadi pusat kendali operasional kamera virtual lengkap dengan Pratinjau Smartphone Layar Pembuka Tamu, selector preset filter film analog, stempel LED, formulir multi-sesi jadwal & kuota (dengan autosave debounced anti-lag), pengatur roll per tamu, studio cetak standing banner & kartu QR 300 DPI, tombol aksi unduh ZIP instan di sudut kanan header galeri, dan feed moderasi foto candid.
    - Terpisah dari siklus hidup (*lifecycle*) static build undangan sehingga pengantin dapat mengubah konfigurasi kamera dan mengunduh foto kapan saja tanpa terhambat status publikasi undangan.
@@ -550,7 +551,7 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
    - Seluruh instrumen operasional Hari H telah dibersihkan dari Beranda agar antarmuka tidak tumpang tindih dan tidak membingungkan pengantin.
 4. **Pemisahan Modul Operasional Hari H yang Intuitif:**
    - **Portal Resepsionis Meja Penerima Tamu (`/dashboard/guests`):** Ditempatkan di dalam modul Buku Tamu, menyediakan tautan langsung ke scanner kamera check-in (`/[slug]/receptionist`), penampil PIN akses panitia, serta tombol salin info WO 1-klik untuk petugas meja depan.
-   - **Pusat Komando Dedicated Moments (`/dashboard/moments`):** Menjadi pusat kendali operasional kamera virtual lengkap dengan 3D Tri-Device Mockup Showcase (iPhone 16 Pro + Media Fisik Standing Banner & Kartu QR), 3 layout layar pembuka (`POLAROID_MINIMAL`, `VINTAGE_FILM`, `MODERN_ELEGANT`), kustomisasi teks instruksi kartu, selector preset filter film analog, stempel LED, formulir multi-sesi jadwal & kuota dengan Smart Quota Boundary Guard, pengatur roll per tamu, studio cetak standing banner akrilik 300 DPI, pusat unduh ZIP terpadu (client-side streaming JSZip), dan feed foto candid.
+   - **Pusat Komando Dedicated Moments (`/dashboard/moments`):** Menjadi pusat kendali operasional kamera virtual lengkap dengan 3D Tri-Device Mockup Showcase (iPhone 16 Pro + Media Fisik Standing Banner & Kartu QR), 3 layout layar pembuka (`editorial_showcase` bawaan, `cinematic_hero`, `polaroid_nostalgia`; `OPENING_LAYOUTS` di `components/client/moments/presets.ts`), kustomisasi teks instruksi kartu, selector preset filter film analog, stempel LED, formulir multi-sesi jadwal & kuota dengan Smart Quota Boundary Guard, pengatur roll per tamu, studio cetak standing banner akrilik 300 DPI, pusat unduh ZIP terpadu (client-side streaming JSZip), dan feed foto candid.
    - **Formulir Studio Editor (`/dashboard/invitation/[id]` 15 Seksi Master-Detail):** Panel form menerapkan arsitektur Master-Detail yang selalu terbuka penuh (*always expanded, zero auto-collapse on save*), eliminasi tombol toggle akordion redundan, sidebar navigator (desktop) & horizontal pills (mobile), dirty state tracker per seksi, dan penanganan styling tema web undangan.
     - **Proteksi Anti-Download & Privasi Tamu Galeri Kenangan (`/memories` & `/sharemoment`):**
       - Halaman galeri bersifat murni *View-Only* untuk publik.
@@ -595,11 +596,11 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
 7. **All-Access Themes Model & Restrukturisasi Paket Estetis:**
    - **Nama Paket Estetis & Puitis:**
      - **Serenade** (Dasar / Traditional - Intim & Esensial): Undangan digital berkelas, musik latar, RSVP online, bebas pilih seluruh tema fisik, retensi terpadu standar.
-     - **Symphony** (Menengah / Modern - Harmoni Pesta): Seluruh fitur Serenade + Sistem Resepsionis QR Check-In & Kamera Momen Tamu (Kapasitas 250 Foto Acara), retensi terpadu standar.
-     - **Eternity** (Tertinggi / Premium - Mahakarya Abadi): Seluruh fitur Symphony + Integrasi Custom Domain (.com/.id) & Kamera Momen Tamu Kapasitas Besar (1.000 Foto Acara), retensi terpadu standar.
+     - **Symphony** (Menengah / Modern - Harmoni Pesta): Seluruh fitur Serenade + Sistem Resepsionis QR Check-In & Kamera Momen Tamu (bawaan: total 200 foto per acara, 5 per tamu, 50 kontributor), retensi terpadu standar.
+     - **Eternity** (Tertinggi / Premium - Mahakarya Abadi): Seluruh fitur Symphony + Integrasi Custom Domain (.com/.id) & Kamera Momen Tamu kapasitas besar (bawaan: total 500 foto per acara, 15 per tamu, 200 kontributor), retensi terpadu standar. Semua angka kuota diatur admin lewat `memories_total_quota_tier*`, `memories_shots_quota_tier*`, dan `memories_max_contributors_tier*` (`prisma/defaultSettings.ts`).
    - **Pemisahan Estetika vs Kapabilitas:** Menghilangkan restriksi tema berbasis tier paket. Klien pada seluruh paket (Serenade, Symphony, Eternity) mendapatkan akses penuh tanpa batas ke seluruh katalog tema fisik aktif.
    - **Diferensiasi Murni Fungsional:** Paket dibedakan secara objektif berdasarkan kapasitas operasional dan infrastruktur server:
-     - Batas kapasitas tamu undangan (300 / 1.000 / Unlimited).
+     - Kuota Kamera Momen Tamu per paket (lihat di atas). Jumlah tamu **tidak** dibedakan per paket: semua undangan dibatasi 5.000 tamu (konstanta `MAX_GUESTS_PER_INVITATION` di `app/api/client/guests/route.ts` dan `guests/bulk/route.ts`), dan Draf Gratis tidak bisa menambah tamu (HTTP 403 `FREE_DRAFT_GUESTS_BLOCKED`).
      - Sistem Resepsionis Check-In QR Code & PIN Keamanan panitia (Symphony & Eternity).
      - Hak integrasi Custom Domain sendiri (Eksklusif Eternity).
      - Plafon kuota Total Foto Acara (`memories_total_quota_{plan}`) yang dikendalikan penuh oleh Admin.
@@ -622,7 +623,7 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
      - Tombol batalkan pesanan dan ubah kupon otomatis disembunyikan jika bukti transfer sudah diunggah.
      - Disediakan tombol navigasi "Dasbor" di header dan tombol "Kembali ke Dasbor Klien" di kartu verifikasi struk.
 
-### 6.8 — Ultra-Slim Exclusive Accordion & Clean Preview Architecture (Studio Editor 15 Seksi)
+### 6.11 — Ultra-Slim Exclusive Accordion & Clean Preview Architecture (Studio Editor 15 Seksi)
 1. **Single-Expanded Exclusive Accordion Pattern:**
    - **Logika Otomatisasi Penutupan Seksi:** Membuka salah satu seksi formulir secara otomatis menutup seluruh seksi lainnya (`single-expanded exclusive accordion`). Klien tidak lagi mengalami *scroll fatigue* akibat tumpukan formulir terbuka panjang.
    - **Penyimpanan State Sesi:** State seksi aktif disimpan ke `localStorage` (`lux_studio_collapsed_{invitationId}`) dengan isolasi aman per undangan.
@@ -1459,7 +1460,7 @@ STATUS WARISAN / DEPRECATED:
 
 ---
 
-## 11. SKEMA DATABASE (30 Model · 18 Enum · 46 Migrasi)
+## 11. SKEMA DATABASE (30 Model · 18 Enum · 47 Migrasi)
 
 **File:** `prisma/schema.prisma`
 
@@ -1584,7 +1585,7 @@ Media di InvitationMedia:
 ## 13. PANDUAN KERJA AGENT AI (MANDATORY READING)
 
 > Bagian ini adalah **instruksi perilaku untuk AI Agent (Antigravity/Claude/Gemini)** yang bekerja di repositori ini.  
-> Tidak mengikuti panduan ini = kemungkinan besar menghasilkan bug atau merusak arsitektur.
+> Aturan utama ada di `AGENTS.md` dan `.agents/rules/`; bila bertentangan, `AGENTS.md` yang berlaku. Bagian ini menambahkan pola teknis khusus proyek (lookup database, URL builder, storage media).
 
 ---
 
@@ -3031,7 +3032,7 @@ Tanggal acara untuk kalender dan hitung mundur diambil dari Sesi Acara Utama (`i
 
 
 
-## 27. Perbaikan Audit Pra-Rilis (14 Oktober 2026)
+## 27. Riwayat Perubahan Terbaru (Butir 86 ke Atas)
 
 Diuji dengan `__tests__/unit/auditFixes20261014.test.ts` dan `__tests__/integration/auditFixes20261014.test.ts` (database `luxenary_test`).
 
@@ -3146,3 +3147,6 @@ Diuji dengan `__tests__/unit/auditFixes20261014.test.ts` dan `__tests__/integrat
     - **Caddy:** sejak 17 Nov 2026, blok `upyu.my.id` ber-`tls internal` digabung Caddy dengan aturan `*.luxvite.id, luxvite.id` dan diurutkan di depan `cname.luxvite.id`, sehingga host CNAME itu memakai sertifikat CA internal. UpYu (proyek terpisah pemilik, layanan `upyu-portal` di port 8090) dilepas dari VPS atas perintah pemilik: layanan, baris cron, blok Caddy, dan foldernya dihapus. `cname.luxvite.id` kembali memakai sertifikat Let's Encrypt (sah sampai 1 Feb 2027); cadangan konfigurasi di `/etc/caddy/Caddyfile.bak-before-upyu-removal-20261202070143`.
     - **Midtrans `order_id`:** diuji di Sandbox, `order_id` ditolak 406 hanya selama transaksinya pending dan diterima lagi setelah `cancel`. Komentar di `lib/gateways/midtrans.ts` yang menyebut penolakan permanen dibetulkan; akhiran `-r…` tetap dipakai agar notifikasi QR lama dapat dibedakan.
     - **Dokumentasi:** 127 tautan `file:///Users/...` diganti tautan relatif (pemeriksaan: 183 tautan, 0 rusak). Nama tool di `.agents/rules` diseragamkan dengan tabel padanan Claude Code/Antigravity di `AGENTS.md`. Aturan browser di `audit-investigation-protocol.md` disamakan dengan `AGENTS.md` bagian 7. `docs/README.md` mendapat panduan cara membaca dokumen. Selisih dengan kode diperbaiki: crontab dan nama backup (`CRON_DAN_MAINTENANCE_OTOMATIS.md`), urutan dispatcher dan Draf Gratis (`TAHAP_REGISTRASI_DAN_PEMBAYARAN.md`), angka migrasi/tema, serta hitungan fitur 81 tema di `S-Invitation.md`.
+104. **Perapian dokumentasi tahap 2 dan 3 (2 Des 2026):**
+    - **Riwayat dipisah dari dokumen utama:** changelog di akhir `README.md` (193 baris) dipindah ke `docs/archive/README_RIWAYAT_2026.md`; "Changelog v6.1.0" dan log butir 1–122 `S-Invitation.md` ke `docs/archive/S-INVITATION_RIWAYAT_2026.md` (dipindah utuh, diverifikasi byte demi byte). Nomor bagian ganda dibetulkan (`S-Invitation.md` 18–22 kedua → 23–39; `SYSTEM_ARCHITECTURE.md` 3.6 dan 6.6–6.11), daftar isi disusun ulang dengan 28 anchor yang valid, dan salinan indeks dokumen usang di `S-Invitation.md` §12 diganti rujukan ke `docs/README.md`.
+    - **Selisih dokumen dengan kode yang dibetulkan:** layout kartu Moments (`editorial_showcase`, `cinematic_hero`, `polaroid_nostalgia`; nama `POLAROID_MINIMAL`/`VINTAGE_FILM`/`MODERN_ELEGANT` tidak pernah ada di kode); rute Theme Builder `/publish`, `/revisions`, `/restore-revision` tidak ada (terbit lewat `PATCH`, revisi lewat `GET ?revisions=`/`?revision=`); rate limit RSVP 300/menit + 3.000/jam per undangan dan 3/menit per nama, tanpa batas per IP, feed `GET` tidak dibatasi; unggah foto tamu 180/menit per undangan + 10/menit per email; batas tamu 5.000 per undangan untuk semua paket (bukan 300/1.000/Unlimited); kuota Moments bawaan 200/500 foto per acara; kategori tamu `VIP`/`KELUARGA`/`TEMAN`/`UMUM`; kunci `payment_mode` (bukan `active_payment_gateway`); contoh aksi audit; kolom `customer_details` Midtrans; tes satu-nama yang dihapus 21 Nov; klien hanya bisa memilih tema `isActive` (produksi 2 Des: 46 dari 87).

@@ -34,12 +34,13 @@ flowchart TD
 
 ### A. Layar Pembuka Ramah Tamu (*Guest Moment Opening Screen*)
 Tamu yang mengakses tautan atau memindai QR Code tidak langsung disodori permintaan izin kamera (`getUserMedia`) yang mengejutkan, melainkan disambut oleh kartu sambutan digital (*Welcome Card*) dengan 3 pilihan tata letak yang dapat dipilih pengantin:
-1. **`POLAROID_MINIMAL` (Vintage Polaroid):**
-   Kartu bergaya kertas foto instan polaroid vintage lengkap dengan pin peniti klasik, pratinjau foto mempelai, badge tanggal acara, dan tombol kapsul elegan.
-2. **`VINTAGE_FILM` (35mm Negative Strip):**
-   Estetika rol film analog Kodak/Fujifilm klasik lengkap dengan lubang sprocket film, penomoran frame analog, dan stempel tanggal warna oranye retro.
-3. **`MODERN_ELEGANT` (Dark Luxury Gold):**
-   Kanvas *glassmorphism* bertema malam mewah dengan aksen emas hangat, tipografi serif minimalis, dan efek pendar halus.
+Nilai `memoriesOpeningLayout` yang sah didefinisikan di `OPENING_LAYOUTS` (`components/client/moments/presets.ts`):
+1. **`editorial_showcase` (Editorial Showcase, bawaan):**
+   Layar bersih dengan foto potret lengkung 4:5, tipografi serif, dan tombol kapsul gelap.
+2. **`cinematic_hero` (Cinematic Hero):**
+   Foto pasangan layar penuh dengan gradien sinematik dan kartu *glassmorphism* mengambang.
+3. **`polaroid_nostalgia` (Polaroid Nostalgia):**
+   Bingkai foto polaroid miring dengan stempel tanggal oranye retro.
 
 > **Teks Instruksi Kustom (`memoriesCardInstruction`):**
 > Pengantin dapat menyesuaikan pesan sambutan dan petunjuk penggunaan kamera tamu langsung dari dasbor (contoh: *"Abadikan momen candid terbaik Anda di pernikahan kami! Jepretan Anda akan langsung tersimpan di galeri kenangan digital kami."*).
