@@ -12,6 +12,21 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 let sessionUser: Record<string, unknown> | null = null;
 vi.mock("@/auth", () => ({ auth: vi.fn(async () => (sessionUser ? { user: sessionUser } : null)) }));
 
+// PATCH undangan terbit membangun ulang HTML tanpa ditunggu. Tanpa mock, rebake itu masih berjalan setelah afterAll
+// menutup pool dan log galatnya tiba saat worker Vitest ditutup (EnvironmentTeardownError di CI, 2 Des 2026).
+const rebake = vi.hoisted(() => ({
+  build: vi.fn(async (_id: string): Promise<string | null> => null),
+  purge: vi.fn(async (_inv: unknown) => undefined),
+}));
+vi.mock("@/lib/staticPublisher", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/staticPublisher")>()),
+  buildAndSavePublishedHtml: rebake.build,
+}));
+vi.mock("@/lib/cloudflare", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/cloudflare")>()),
+  purgeInvitationEdgeCache: rebake.purge,
+}));
+
 import GuestMomentOpening from "@/app/components/features/GuestMomentOpening";
 import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { wrapCanvasText } from "@/components/client/PrintableQRCardModal";
@@ -264,6 +279,8 @@ describe("template WhatsApp buku tamu", () => {
         { params: Promise.resolve({ id: inv.id }) },
       );
       expect(patch.status).toBe(200);
+      await vi.waitFor(() => expect(rebake.purge).toHaveBeenCalled());
+      expect(rebake.build).toHaveBeenCalledWith(inv.id);
       const stored = (await prisma.invitation.findUniqueOrThrow({ where: { id: inv.id }, select: { featureSettings: true } })).featureSettings as Record<string, unknown>;
       expect(stored.waTemplate).toBe("Halo {nama_tamu}");
       expect(stored.displayOrder).toBe("BRIDE_FIRST");
