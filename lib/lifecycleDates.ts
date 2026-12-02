@@ -148,6 +148,18 @@ export function formatTimeInEventTimezone(date: Date, timezone: EventTimezone): 
   return date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: TIMEZONE_IANA[timezone] });
 }
 
+/**
+ * Jadwal buka galeri ("5 Desember 2026 • 14.00 WITA") selama Kamar Gelap (Delayed Reveal) masih menahan foto, dengan
+ * aturan yang sama dengan halaman galeri: sampai jam selesai acara utama. Null bila galeri sudah terbuka.
+ */
+export function delayedGalleryOpenLabel(delayedReveal: unknown, eventData: unknown, now: Date = new Date()): string | null {
+  if (!delayedReveal) return null;
+  const end = getPrimaryEventEnd(eventData);
+  if (!end || now >= end) return null;
+  const timezone = getPrimaryEventTimezone(eventData);
+  return `${formatDateInEventTimezone(end, timezone)} • ${formatTimeInEventTimezone(end, timezone)} ${timezone}`;
+}
+
 export interface LifecycleSettings {
   /** Hari sejak acara utama hingga subdomain dikembalikan ke pool (`subdomain_grace_days`). */
   subdomainGraceDays: number;

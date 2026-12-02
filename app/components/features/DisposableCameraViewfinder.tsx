@@ -31,6 +31,8 @@ export interface DisposableCameraViewfinderProps {
   isAllFinished?: boolean;
   // false saat Delayed Reveal aktif: foto tidak boleh keluar dari "kamar gelap" sebelum dirilis serentak.
   canSaveToDevice?: boolean;
+  // Jadwal buka galeri selama Delayed Reveal menahan foto (lib/lifecycleDates.ts); null bila galeri sudah terbuka.
+  galleryOpensLabel?: string | null;
 }
 
 // ── DEFINISI PRESET FILTER ANALOG ──
@@ -171,6 +173,7 @@ export default function DisposableCameraViewfinder({
   isSessionActive = true,
   isAllFinished = false,
   canSaveToDevice = false,
+  galleryOpensLabel = null,
 }: DisposableCameraViewfinderProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -193,6 +196,7 @@ export default function DisposableCameraViewfinder({
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [finishState, setFinishState] = useState<{ messageSent: boolean } | null>(null);
   const [shotsTaken, setShotsTaken] = useState(0);
 
   // Snapping / Uploading / Film Winding Cooldown
@@ -805,6 +809,22 @@ export default function DisposableCameraViewfinder({
     </div>
   );
 
+  // "Selesai" berarti selesai: kamera dimatikan (lampu indikator padam) dan tamu melihat layar penutup.
+  const finishShootingSession = (messageSent: boolean) => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraReady(false);
+    setShowMessageModal(false);
+    setFinishState({ messageSent });
+  };
+
+  const resumeShooting = () => {
+    setFinishState(null);
+    startCamera();
+  };
+
   // Pesan doa ditulis setelah memotret: tamu baru tahu apa yang ingin disampaikan setelah melihat momennya.
   const submitGuestMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -813,9 +833,7 @@ export default function DisposableCameraViewfinder({
       localStorage.setItem(`lux_guest_msg_${invitationId}`, text);
     }
     if (isTestMode || invitationId.startsWith("demo")) {
-      setShowMessageModal(false);
-      setToastMessage("Pesan tersimpan (mode pratinjau).");
-      setTimeout(() => setToastMessage(null), 3000);
+      finishShootingSession(Boolean(text));
       return;
     }
     setIsSendingMessage(true);
@@ -827,8 +845,7 @@ export default function DisposableCameraViewfinder({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setShowMessageModal(false);
-        setToastMessage(text ? "Pesan terkirim. Terima kasih!" : "Pesan dihapus.");
+        finishShootingSession(Boolean(text));
       } else {
         setToastMessage(data.error || "Pesan belum terkirim. Silakan coba lagi.");
       }
@@ -870,7 +887,7 @@ export default function DisposableCameraViewfinder({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setShowMessageModal(false)}
+              onClick={() => finishShootingSession(false)}
               className="flex-1 py-2.5 bg-stone-200/80 hover:bg-stone-300 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
             >
               Lewati
@@ -884,6 +901,52 @@ export default function DisposableCameraViewfinder({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+
+  const renderFinishScreen = (messageSent: boolean) => (
+    <div className={`fixed inset-0 z-[60] ${themeStyles.bg} flex items-center justify-center p-6 text-center overflow-y-auto`}>
+      <div className={`max-w-md w-full ${themeStyles.modalBg} border rounded-3xl p-8 shadow-2xl space-y-5`}>
+        <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
+          <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5 13l4 4L19 7" /></svg>
+        </div>
+        <div>
+          <span className="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px] font-mono uppercase tracking-widest rounded-full font-bold mb-3">
+            Sesi Memotret Selesai
+          </span>
+          <h2 className="text-xl font-bold font-serif">Terima kasih, {senderName || "Tamu Undangan"}!</h2>
+          <p className="text-xs opacity-70 leading-relaxed mt-2">
+            {shotsTaken} foto tersimpan di galeri kenangan.{messageSent ? " Pesan Anda terkirim." : ""}
+          </p>
+        </div>
+
+        {galleryOpensLabel ? (
+          <div className={`rounded-2xl border px-4 py-3 text-left ${isDarkTheme ? "border-white/10 bg-stone-950/40" : "border-stone-200 bg-white/70"}`}>
+            <span className="block text-[10px] font-mono uppercase tracking-wider opacity-60">Galeri kenangan dibuka</span>
+            <span className="block text-sm font-bold mt-0.5">{galleryOpensLabel}</span>
+            <p className="text-[11px] opacity-70 leading-relaxed mt-1">Foto Anda sudah tersimpan dan akan tampil bersama foto tamu lain setelah acara.</p>
+          </div>
+        ) : (
+          <Link href={galleryUrl} className="block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition">
+            Lihat Galeri Kenangan
+          </Link>
+        )}
+
+        <div className="space-y-2">
+          {(isUnlimited || remainingShots > 0) && (
+            <button
+              type="button"
+              onClick={resumeShooting}
+              className="block w-full py-2.5 bg-stone-200/80 hover:bg-stone-300 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
+            >
+              {isUnlimited ? "Lanjut Memotret" : `Lanjut Memotret (${remainingShots} foto tersisa)`}
+            </button>
+          )}
+          <Link href={backUrl} className="block text-[11px] font-semibold opacity-70 hover:opacity-100 underline underline-offset-2 pt-1">
+            Kembali ke Undangan
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -1240,6 +1303,7 @@ export default function DisposableCameraViewfinder({
       {/* ── 5. MODAL INPUT IDENTITAS TAMU (KETIKA SUDAH DI DALAM KAMERA) ── */}
       {showIdentityModal && renderIdentityModal()}
       {showMessageModal && renderMessageModal()}
+      {finishState && renderFinishScreen(finishState.messageSent)}
     </div>
   );
 }

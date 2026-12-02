@@ -107,6 +107,7 @@ Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
 - **Informasi Pengirim & Cerita:**
   Setiap kartu menampilkan nama tamu dan tanggal pengambilan. Pesan doa tamu hanya tampil di popup roll saat kartu dibuka (sejak 2 Des 2026).
 - **Pesan doa setelah memotret (sejak 2 Des 2026):** di awal kamera tamu hanya mengisi nama. Setelah foto pertama terkirim muncul tombol "Selesai Memotret"; tombol itu, atau roll yang habis, membuka popup pesan yang bisa dikirim atau dilewati. Pesan disimpan satu per perangkat di `guest_memory_messages` lewat `POST /api/public/memories/message`, bisa diubah lagi, dan tetap ada walau klien menghapus salah satu foto.
+- **Layar penutup (sejak 3 Des 2026):** setelah Kirim atau Lewati, kamera dimatikan dan tamu melihat "Terima kasih, {nama}!" dengan tombol Lihat Galeri Kenangan, Lanjut Memotret (bila jatah tersisa), dan Kembali ke Undangan. Bila Delayed Reveal masih menahan galeri, tombol galeri diganti jadwal buka galeri ("Galeri kenangan dibuka 5 Desember 2026 • 14.00 WITA").
 
 ---
 
