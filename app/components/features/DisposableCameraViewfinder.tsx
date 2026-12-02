@@ -1116,7 +1116,7 @@ export default function DisposableCameraViewfinder({
               <p className="text-xs text-rose-400 font-medium">{cameraError}</p>
               {!isUnlimited && remainingShots <= 0 ? (
                 <div className="space-y-2">
-                  <p className="text-xs text-amber-400 font-semibold">Roll Film Anda Sudah Habis</p>
+                  <p className="text-xs text-amber-400 font-semibold">{isRollEmpty ? "Roll Film Anda Sudah Habis" : "Foto Sesi Ini Penuh"}</p>
                   <Link
                     href={galleryUrl}
                     className="inline-block px-4 py-2 bg-amber-500 text-stone-950 text-xs font-bold rounded-xl transition"
