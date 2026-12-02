@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import GuestMomentOpening from "./GuestMomentOpening";
+import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 
 export interface DisposableCameraViewfinderProps {
   invitationId: string;
@@ -190,6 +191,8 @@ export default function DisposableCameraViewfinder({
   const [senderName, setSenderName] = useState<string>("");
   const [guestMessage, setGuestMessage] = useState<string>("");
   const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [showMessageModal, setShowMessageModal] = useState(false);
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [shotsTaken, setShotsTaken] = useState(0);
 
   // Snapping / Uploading / Film Winding Cooldown
@@ -585,8 +588,6 @@ export default function DisposableCameraViewfinder({
           onPhotoUploaded({
             id: `demo-${Date.now()}`,
             senderName: senderName || "Tamu Undangan",
-            caption: guestMessage || "",
-            message: guestMessage || "",
             mediaUrl: base64File,
             createdAt: new Date().toISOString(),
           });
@@ -601,8 +602,6 @@ export default function DisposableCameraViewfinder({
         invitationId,
         senderName: senderName || "Tamu Undangan",
         senderEmail: guestToken,
-        caption: guestMessage || "",
-        message: guestMessage || "",
         base64File,
         mimeType: "image/jpeg",
         fileName: `disposable_${Date.now()}.jpg`,
@@ -621,6 +620,7 @@ export default function DisposableCameraViewfinder({
         setToastMessage("Foto tersimpan ke galeri roll!");
         setLastShot({ dataUrl: base64File, fileName: payload.fileName });
         if (onPhotoUploaded) onPhotoUploaded(data.memory);
+        if (data.remainingShots === 0) setShowMessageModal(true);
       } else if (res.status === 403 && data.quotaExceeded) {
         setToastMessage(data.message || `Roll film Anda telah penuh (${shotsQuota} foto).`);
       } else if (res.status === 423) {
@@ -739,7 +739,6 @@ export default function DisposableCameraViewfinder({
     }
     if (typeof window !== "undefined") {
       localStorage.setItem(`lux_guest_name_${invitationId}`, cleanName);
-      localStorage.setItem(`lux_guest_msg_${invitationId}`, guestMessage.trim());
     }
     setSenderName(cleanName);
     setShowIdentityModal(false);
@@ -761,8 +760,8 @@ export default function DisposableCameraViewfinder({
           </h3>
           <p className="text-xs opacity-70 mt-1">
             {hasStartedCamera
-              ? "Ubah nama atau pesan doa yang disematkan pada foto kenangan Anda."
-              : "Nama Anda wajib diisi agar tuan rumah dan keluarga dapat mengenali momen yang Anda abadikan."}
+              ? "Ubah nama yang tampil pada foto kenangan Anda."
+              : "Nama Anda wajib diisi agar tuan rumah dan keluarga dapat mengenali momen yang Anda abadikan. Pesan doa ditulis setelah selesai memotret."}
           </p>
         </div>
 
@@ -779,19 +778,6 @@ export default function DisposableCameraViewfinder({
               onChange={(e) => setSenderName(e.target.value)}
               placeholder="Misal: Budi Santoso"
               className={`w-full px-3.5 py-2.5 rounded-xl text-base sm:text-xs focus:outline-none transition ${themeStyles.modalInput}`}
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold opacity-75 uppercase tracking-wider mb-1">
-              Pesan Doa Singkat (Opsional):
-            </label>
-            <textarea
-              rows={2}
-              value={guestMessage}
-              onChange={(e) => setGuestMessage(e.target.value)}
-              placeholder="Selamat menempuh hidup baru sahabatku..."
-              className={`w-full px-3.5 py-2 rounded-xl text-base sm:text-xs focus:outline-none resize-none transition ${themeStyles.modalInput}`}
             />
           </div>
 
@@ -812,6 +798,89 @@ export default function DisposableCameraViewfinder({
               }`}
             >
               {hasStartedCamera ? "Simpan Perubahan" : "Lanjut ke Kamera"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+
+  // Pesan doa ditulis setelah memotret: tamu baru tahu apa yang ingin disampaikan setelah melihat momennya.
+  const submitGuestMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = guestMessage.trim();
+    if (typeof window !== "undefined") {
+      localStorage.setItem(`lux_guest_msg_${invitationId}`, text);
+    }
+    if (isTestMode || invitationId.startsWith("demo")) {
+      setShowMessageModal(false);
+      setToastMessage("Pesan tersimpan (mode pratinjau).");
+      setTimeout(() => setToastMessage(null), 3000);
+      return;
+    }
+    setIsSendingMessage(true);
+    try {
+      const res = await fetch("/api/public/memories/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invitationId, senderEmail: guestToken, message: text }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setShowMessageModal(false);
+        setToastMessage(text ? "Pesan terkirim. Terima kasih!" : "Pesan dihapus.");
+      } else {
+        setToastMessage(data.error || "Pesan belum terkirim. Silakan coba lagi.");
+      }
+    } catch {
+      setToastMessage("Koneksi bermasalah, pesan belum terkirim. Silakan coba lagi.");
+    } finally {
+      setIsSendingMessage(false);
+      setTimeout(() => setToastMessage(null), 3500);
+    }
+  };
+
+  const renderMessageModal = () => (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className={`w-full max-w-sm ${themeStyles.modalBg} rounded-3xl p-6 shadow-2xl space-y-4 border`}>
+        <div className="text-center">
+          <span className="text-[10px] font-mono uppercase tracking-widest font-bold block mb-1 text-amber-600 dark:text-amber-400">
+            Selesai Memotret
+          </span>
+          <h3 className="text-base font-serif font-bold">Tinggalkan Pesan Doa?</h3>
+          <p className="text-xs opacity-70 mt-1">
+            Pesan tampil bersama roll foto Anda di galeri kenangan. Boleh dilewati, dan bisa diubah lagi nanti.
+          </p>
+        </div>
+
+        <form onSubmit={submitGuestMessage} className="space-y-3">
+          <label htmlFor="guest-moment-message" className="sr-only">Pesan doa</label>
+          <textarea
+            id="guest-moment-message"
+            rows={4}
+            maxLength={RSVP_MESSAGE_MAX}
+            value={guestMessage}
+            onChange={(e) => setGuestMessage(e.target.value)}
+            placeholder="Selamat menempuh hidup baru, semoga bahagia selalu..."
+            className={`w-full px-3.5 py-2.5 rounded-xl text-base sm:text-xs focus:outline-none resize-none transition ${themeStyles.modalInput}`}
+          />
+          {pendingUploads > 0 && (
+            <p className="text-[11px] opacity-70">Menunggu foto terakhir selesai terkirim...</p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setShowMessageModal(false)}
+              className="flex-1 py-2.5 bg-stone-200/80 hover:bg-stone-300 text-stone-700 font-bold rounded-xl text-xs transition cursor-pointer"
+            >
+              Lewati
+            </button>
+            <button
+              type="submit"
+              disabled={isSendingMessage || pendingUploads > 0}
+              className="flex-1 py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSendingMessage ? "Mengirim..." : "Kirim Pesan"}
             </button>
           </div>
         </form>
@@ -940,7 +1009,7 @@ export default function DisposableCameraViewfinder({
           type="button"
           onClick={() => setShowIdentityModal(true)}
           className={`w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${themeStyles.headerBtn}`}
-          title="Atur Nama & Pesan"
+          title="Atur Nama"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
         </button>
@@ -1075,14 +1144,27 @@ export default function DisposableCameraViewfinder({
           ) : !isUnlimited && remainingShots <= 0 ? (
             <div className="flex items-center justify-between w-full px-3 py-0.5 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-600 dark:text-amber-300">
               <span className="text-[10px] font-medium">Roll Anda Penuh ({shotsQuota}/{shotsQuota})</span>
-              <Link href={galleryUrl} className="text-[10px] font-bold underline hover:opacity-80">
-                Lihat Galeri
-              </Link>
+              <span className="flex items-center gap-3">
+                <button type="button" onClick={() => setShowMessageModal(true)} className="text-[10px] font-bold underline hover:opacity-80 cursor-pointer">
+                  Tulis Pesan
+                </button>
+                <Link href={galleryUrl} className="text-[10px] font-bold underline hover:opacity-80">
+                  Lihat Galeri
+                </Link>
+              </span>
             </div>
           ) : isWinding ? (
             <span className="text-[9px] font-mono text-amber-500 font-bold uppercase tracking-widest animate-pulse">
               Menggulung Roll Film...
             </span>
+          ) : shotsTaken > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowMessageModal(true)}
+              className={`px-3.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-[10px] font-bold cursor-pointer hover:bg-amber-500/20 transition ${isDarkTheme ? "text-amber-300" : "text-amber-800"}`}
+            >
+              Selesai Memotret
+            </button>
           ) : (
             <span className="text-[9px] font-mono opacity-40 uppercase tracking-widest">Kamera Siap Digunakan</span>
           )}
@@ -1157,6 +1239,7 @@ export default function DisposableCameraViewfinder({
 
       {/* ── 5. MODAL INPUT IDENTITAS TAMU (KETIKA SUDAH DI DALAM KAMERA) ── */}
       {showIdentityModal && renderIdentityModal()}
+      {showMessageModal && renderMessageModal()}
     </div>
   );
 }

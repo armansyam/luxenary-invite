@@ -1173,6 +1173,10 @@ export async function composeWeddingData(inv: any) {
     : Array.isArray(inv.guestMemories)
     ? inv.guestMemories
     : await prisma.guestMemory.findMany({ where: { invitationId }, orderBy: { createdAt: "desc" }, take: 40 });
+  // Pesan tamu kamera disimpan per perangkat (guest_memory_messages); pesan di baris foto hanya ada pada unggahan lama.
+  const messageByToken = guestMemories.length > 0 && !Array.isArray(inv.guestMemories)
+    ? new Map((await prisma.guestMemoryMessage.findMany({ where: { invitationId }, select: { senderEmail: true, message: true } })).map((m) => [m.senderEmail, m.message]))
+    : new Map<string, string>();
 
   let memoriesSectionHtml = "";
   if (showGuestMemories) {
@@ -1182,7 +1186,7 @@ export async function composeWeddingData(inv: any) {
     const isMarquee = totalMemCount > 5;
 
     const storyAvatarsHtml = shuffledMemories.map((sm: any) => `
-      <div class="lux-story-circle-item" style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; width: 68px; cursor: pointer;" data-url="${safeHref(sm.mediaUrl)}" data-name="${escapeHtml(sm.senderName)}" data-msg="${escapeHtml(sm.message || "")}" onclick="luxOpenMemoryPreview(this.dataset.url, this.dataset.name, this.dataset.msg, this.dataset.type)">
+      <div class="lux-story-circle-item" style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; width: 68px; cursor: pointer;" data-url="${safeHref(sm.mediaUrl)}" data-name="${escapeHtml(sm.senderName)}" data-msg="${escapeHtml(messageByToken.get(sm.senderEmail) || sm.message || "")}" onclick="luxOpenMemoryPreview(this.dataset.url, this.dataset.name, this.dataset.msg, this.dataset.type)">
         <div style="width: 58px; height: 58px; border-radius: 9999px; padding: 2px; background: linear-gradient(135deg, #d4af37, #f59e0b, #eab308); box-shadow: 0 0 10px rgba(212,175,55,0.35);">
           <div style="width: 100%; height: 100%; border-radius: 9999px; overflow: hidden; background: #1c1917; border: 2px solid #0c0a09; display: flex; align-items: center; justify-content: center;">
             <img src="${safeHref(sm.thumbnailUrl || sm.mediaUrl)}" alt="${escapeHtml(sm.senderName)}" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;" />

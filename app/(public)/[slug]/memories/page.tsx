@@ -45,6 +45,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
       guestMemories: {
         orderBy: { createdAt: "desc" },
       },
+      guestMemoryMessages: { select: { senderEmail: true, message: true } },
     },
   });
 
@@ -97,6 +98,9 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
     latestCreatedAt: string;
   }
 
+  // Pesan per perangkat tamu (ditulis setelah memotret); pesan di baris foto hanya untuk unggahan lama sebelum tabel ini ada.
+  const messageByToken = new Map(invitation.guestMemoryMessages.map((m) => [m.senderEmail, m.message]));
+
   // Kunci stack diberi awalan tab ("all", "s0", "s1", ...) karena tamu yang sama punya stack berbeda di setiap tab.
   const buildRollStacks = (list: any[], keyPrefix: string): GuestRollStack[] => {
     const rollStacksMap = new Map<string, GuestRollStack>();
@@ -112,7 +116,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
         rollStacksMap.set(rawKey, {
           key: rawKey,
           senderName: m.senderName || "Tamu Undangan",
-          message: m.message || "",
+          message: messageByToken.get(m.senderEmail) || m.message || "",
           photos: [],
           coverPhoto: m.mediaUrl,
           photoCount: 0,
@@ -409,7 +413,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
                   </div>
                 </div>
 
-                {/* Info Tamu & Doa Tunggal (Bebas Duplikasi) */}
+                {/* Info Tamu; pesan doa hanya tampil di popup roll */}
                 <div className="p-3 bg-[var(--mg-surface)] border-t border-[var(--mg-border)]">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-bold text-[var(--mg-accent)] truncate max-w-[130px] sm:max-w-[150px]">
@@ -419,11 +423,6 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
                       {new Date(stack.latestCreatedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
                     </span>
                   </div>
-                  {stack.message && (
-                    <p className="text-[11px] text-[var(--mg-text-muted)] mt-1 line-clamp-2 italic font-serif leading-relaxed">
-                      &ldquo;{stack.message}&rdquo;
-                    </p>
-                  )}
                 </div>
               </div>
             ))}

@@ -105,7 +105,8 @@ Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
   - Di perangkat layar sentuh (smartphone): Mendukung navigasi geser jari (*touch-swipe left/right*) 60 FPS.
   - Di komputer/laptop: Mendukung tombol panah keyboard (`ArrowLeft`, `ArrowRight`, dan `Escape` untuk menutup).
 - **Informasi Pengirim & Cerita:**
-  Setiap kartu foto menampilkan nama tamu yang mengunggah, tanggal/jam pengambilan, serta cerita/pesan doa yang dituliskan.
+  Setiap kartu menampilkan nama tamu dan tanggal pengambilan. Pesan doa tamu hanya tampil di popup roll saat kartu dibuka (sejak 2 Des 2026).
+- **Pesan doa setelah memotret (sejak 2 Des 2026):** di awal kamera tamu hanya mengisi nama. Setelah foto pertama terkirim muncul tombol "Selesai Memotret"; tombol itu, atau roll yang habis, membuka popup pesan yang bisa dikirim atau dilewati. Pesan disimpan satu per perangkat di `guest_memory_messages` lewat `POST /api/public/memories/message`, bisa diubah lagi, dan tetap ada walau klien menghapus salah satu foto.
 
 ---
 
