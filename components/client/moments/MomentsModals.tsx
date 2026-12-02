@@ -175,7 +175,7 @@ export function MomentsModals({ ctx }: { ctx: {
           onClose={() => setIsAddonModalOpen(false)}
           invitationId={invitation.id}
           currentPlan={planType}
-          currentQuota={memoriesQuota?.maxTotalPhotos || (planType === "TIER_3" ? 1000 : 250)}
+          currentQuota={memoriesQuota?.maxTotalPhotos ?? 0}
           pricingSettings={platformSettings}
           hasExtended={hasExtended}
           daysRemaining={daysRemaining}

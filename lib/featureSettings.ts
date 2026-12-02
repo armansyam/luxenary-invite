@@ -37,6 +37,22 @@ export const isValidMemoriesFilter = (value: unknown): boolean =>
 export const isValidShotsQuota = (value: unknown): boolean =>
   (typeof value === "number" || typeof value === "string") && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 30;
 
+/** Batas kontributor dari klien: bilangan bulat ≥ 1; batas paket tetap berlaku lewat effectiveMaxContributors. */
+export const isValidMaxContributors = (value: unknown): boolean =>
+  (typeof value === "number" || typeof value === "string") && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10_000;
+
+/** Jatah per tamu yang berlaku: setelan klien yang sah, selain itu bawaan paket. */
+export function effectiveShotsQuota(fs: FeatureSettings, plan: { shotsQuota: number }): number {
+  return isValidShotsQuota(fs.memoriesShotsQuota) ? Number(fs.memoriesShotsQuota) : plan.shotsQuota;
+}
+
+/** Batas kontributor yang berlaku: setelan klien yang sah, tidak pernah melebihi batas paket. */
+export function effectiveMaxContributors(fs: FeatureSettings, plan: { maxContributors: number }): number {
+  return isValidMaxContributors(fs.memoriesMaxContributors)
+    ? Math.min(Number(fs.memoriesMaxContributors), plan.maxContributors)
+    : plan.maxContributors;
+}
+
 /**
  * Nilai kamera dari klien yang tidak sah diganti nilai tersimpan sebelumnya (atau dibuang bila tidak ada),
  * sehingga PUT/PATCH featureSettings tidak dapat menembus validasi rute Momen.
@@ -51,6 +67,11 @@ export function keepValidMemoriesSettings(merged: FeatureSettings, existing: Fea
     if (isValidShotsQuota(result.memoriesShotsQuota)) result.memoriesShotsQuota = Number(result.memoriesShotsQuota);
     else if (isValidShotsQuota(existing.memoriesShotsQuota)) result.memoriesShotsQuota = Number(existing.memoriesShotsQuota);
     else delete result.memoriesShotsQuota;
+  }
+  if (result.memoriesMaxContributors !== undefined) {
+    if (isValidMaxContributors(result.memoriesMaxContributors)) result.memoriesMaxContributors = Number(result.memoriesMaxContributors);
+    else if (isValidMaxContributors(existing.memoriesMaxContributors)) result.memoriesMaxContributors = Number(existing.memoriesMaxContributors);
+    else delete result.memoriesMaxContributors;
   }
   return result;
 }

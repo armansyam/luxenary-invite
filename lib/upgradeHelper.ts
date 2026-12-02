@@ -153,8 +153,7 @@ async function rearmQuotaMilestones(
   milestones: number[],
 ): Promise<void> {
   const planQuota = await getPlanMemoriesQuota(planType);
-  const baseQuota = planQuota.totalQuota > 0 ? planQuota.totalQuota : planQuota.maxContributors * planQuota.shotsQuota;
-  const totalQuota = baseQuota + extraQuota;
+  const totalQuota = planQuota.totalQuota + extraQuota;
   const photos = await tx.guestMemory.count({ where: { invitationId } });
   const usagePercent = totalQuota > 0 ? (photos / totalQuota) * 100 : 0;
   const kept = milestones.filter((m) => m <= usagePercent);

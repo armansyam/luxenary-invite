@@ -7,7 +7,7 @@ import { getMemoriesActiveSchedule, isSubdomainExpired } from "@/lib/domainUtils
 import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
-import { parseFeatureSettings } from "@/lib/featureSettings";
+import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
 import { invitationHomePath } from "@/lib/serverDomainUtils";
 
@@ -108,23 +108,21 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
   const dateFormat: string = fs.memoriesDateFormat || "DD MM 'YY";
   // Bawaan mengikuti paket, sama seperti rute unggah dan dasbor klien; angka berbeda membuat kamera tamu berhenti lebih awal.
   const planQuota = await getPlanMemoriesQuota(invitation.order?.planType);
-  const configuredShotsQuota: number = typeof fs.memoriesShotsQuota === "number" ? fs.memoriesShotsQuota : planQuota.shotsQuota;
-  const maxContributors: number = typeof fs.memoriesMaxContributors === "number" ? fs.memoriesMaxContributors : planQuota.maxContributors;
+  const configuredShotsQuota = effectiveShotsQuota(fs, planQuota);
+  const maxContributors = effectiveMaxContributors(fs, planQuota);
 
-  // Hitung Kuota Total Acara & Sisa Pool Riil
-  const extraPhotos = invitation.extraMemoriesQuota;
-  const baseTotalPhotos = planQuota.totalQuota > 0 ? planQuota.totalQuota : (maxContributors * configuredShotsQuota);
-  const maxTotalPhotos = baseTotalPhotos + extraPhotos;
+  // Kuota yang belum diatur (isConfigured false) berarti 0: kamera ditutup, sama seperti rute unggah.
+  const maxTotalPhotos = planQuota.totalQuota + invitation.extraMemoriesQuota;
 
   const totalUploaded = await prisma.guestMemory.count({
     where: { invitationId: invitation.id },
   });
   const remainingPool = Math.max(0, maxTotalPhotos - totalUploaded);
-  const isPoolExhausted = maxTotalPhotos > 0 && remainingPool <= 0;
-  const isContributorLimitReached = (maxContributors > 0 && currentContributorsCount >= maxContributors) || isPoolExhausted;
+  const isPoolExhausted = remainingPool <= 0;
+  const isContributorLimitReached = currentContributorsCount >= maxContributors || isPoolExhausted;
 
   // Jatah efektif tamu: tidak boleh melampaui sisa pool yang tersedia
-  const effectiveShotsQuota = remainingPool > 0 ? Math.min(configuredShotsQuota, remainingPool) : configuredShotsQuota;
+  const guestShotsQuota = remainingPool > 0 ? Math.min(configuredShotsQuota, remainingPool) : configuredShotsQuota;
   const schedule = getMemoriesActiveSchedule(invitation.featureSettings, invitation.eventData);
   const isAllFinished = schedule.isAllFinished || invitation.status === "EVENT_FINISHED";
   const nextSessionIso = schedule.nextSession
@@ -139,11 +137,11 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
       coverUrl={coverUrl}
       galleryUrl={galleryUrl}
       backUrl={backUrl}
-      isUploadLocked={invitation.memoriesUploadLocked}
+      isUploadLocked={invitation.memoriesUploadLocked || !planQuota.isConfigured}
       startTime={schedule.startTime ? schedule.startTime.toISOString() : null}
       endTime={schedule.endTime ? schedule.endTime.toISOString() : null}
       filterId={filterId}
-      shotsQuota={effectiveShotsQuota}
+      shotsQuota={guestShotsQuota}
       isContributorLimitReached={isContributorLimitReached}
       dateStampEnabled={dateStampEnabled}
       dateFormat={dateFormat}

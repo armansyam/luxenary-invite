@@ -6,7 +6,7 @@ import { readJsonBody } from "@/lib/requestBody";
 import { adminActorId, requireAdminModule } from "@/lib/adminAuth";
 import { getClientIp } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { findMemoriesQuotaSettingsError, invalidateSettingsCache } from "@/lib/settings";
 import { EVENT_TYPES } from "@/lib/invitationUtils";
 import { defaultAdminSettings } from "@/prisma/defaultSettings";
 import { sanitizeGa4MeasurementId, sanitizeMetaPixelId, sanitizeTikTokPixelId } from "@/lib/pixelValidation";
@@ -149,7 +149,12 @@ export async function POST(req: NextRequest) {
       }
       u.value = EVENT_TYPES.filter((t) => picked.includes(t)).join(",");
     }
-    
+
+    const quotaError = await findMemoriesQuotaSettingsError(updates);
+    if (quotaError) {
+      return NextResponse.json({ error: quotaError }, { status: 400 });
+    }
+
     // Map of setting keys to environment variables
     const envKeyMap: Record<string, string> = {
       platform_url: "APP_URL",

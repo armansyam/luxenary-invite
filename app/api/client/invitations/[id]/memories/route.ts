@@ -5,7 +5,7 @@ import { hasAdminPermission } from "@/lib/adminPermissions";
 import { invalidateInvitationLookup } from "@/lib/cache";
 import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
 import { buildAndSavePublishedHtml } from "@/lib/staticPublisher";
-import { parseFeatureSettings, isValidMemoriesFilter, isValidShotsQuota } from "@/lib/featureSettings";
+import { parseFeatureSettings, isValidMemoriesFilter, isValidShotsQuota, isValidMaxContributors, effectiveMaxContributors, effectiveShotsQuota } from "@/lib/featureSettings";
 import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { releaseOrderPromoHold } from "@/lib/marketing";
@@ -104,10 +104,10 @@ export async function GET(
 
     const fs = parseFeatureSettings(invitation.featureSettings);
 
-    const maxContributors = typeof fs.memoriesMaxContributors === "number" ? fs.memoriesMaxContributors : planQuota.maxContributors;
-    const shotsQuota = typeof fs.memoriesShotsQuota === "number" ? fs.memoriesShotsQuota : planQuota.shotsQuota;
+    const maxContributors = effectiveMaxContributors(fs, planQuota);
+    const shotsQuota = effectiveShotsQuota(fs, planQuota);
     const extraPhotos = invitation.extraMemoriesQuota;
-    const baseTotalPhotos = planQuota.totalQuota > 0 ? planQuota.totalQuota : (maxContributors * shotsQuota);
+    const baseTotalPhotos = planQuota.totalQuota;
     const maxTotalPhotos = baseTotalPhotos + extraPhotos;
 
     const distinctContributors = await prisma.guestMemory.findMany({
@@ -136,6 +136,7 @@ export async function GET(
         remainingPhotos,
         usedContributors,
         hasAccess: planQuota.hasAccess,
+        isConfigured: planQuota.isConfigured,
       },
     });
   } catch (err) {
@@ -288,6 +289,12 @@ export async function PATCH(
         fieldsToUpdate[key] = incomingSettings[key];
       }
     }
+    if (fieldsToUpdate.memoriesMaxContributors !== undefined) {
+      if (!isValidMaxContributors(fieldsToUpdate.memoriesMaxContributors)) {
+        return NextResponse.json({ error: "Batas kontributor kamera harus bilangan bulat minimal 1." }, { status: 400 });
+      }
+      fieldsToUpdate.memoriesMaxContributors = Number(fieldsToUpdate.memoriesMaxContributors);
+    }
 
     // Foto sampul kamera tamu dipakai sebagai src/latar di halaman publik: aturannya sama dengan URL media undangan.
     for (const key of ["memoriesCoverPhoto", "openingCoverPhoto"]) {
@@ -309,9 +316,7 @@ export async function PATCH(
     if (Array.isArray(incomingSettings.memoriesSessions)) {
       const { getPlanMemoriesQuota } = await import("@/lib/settings");
       const planQuota = await getPlanMemoriesQuota(invitation.order?.planType);
-      const extraPhotos = invitation.extraMemoriesQuota;
-      const baseTotalPhotos = planQuota.totalQuota > 0 ? planQuota.totalQuota : (planQuota.maxContributors * planQuota.shotsQuota);
-      const maxTotalPhotos = baseTotalPhotos + extraPhotos;
+      const maxTotalPhotos = planQuota.totalQuota + invitation.extraMemoriesQuota;
 
       let remainingQuota = maxTotalPhotos;
       const validatedSessions = incomingSettings.memoriesSessions.map((sess: any) => {
