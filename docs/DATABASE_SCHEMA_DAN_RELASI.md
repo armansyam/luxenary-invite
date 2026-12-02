@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: SKEMA DATABASE & KAMUS DATA
 **Luxenary Invite Platform — PostgreSQL Schema, Entity Relations, & Lifecycle State Machines**
 
-Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **30 model**, **18 enum**, **47 migrasi kronologis** per v1.1.0 — 1 Desember 2026).
+Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **31 model**, **18 enum**, **48 migrasi kronologis** per 2 Desember 2026; model ke-31 `GuestMemoryMessage` ditambah migrasi `20261202230000_add_guest_memory_messages`).
 
 ---
 
@@ -309,10 +309,17 @@ Konfirmasi kehadiran tamu:
 #### 3. Tabel `guest_memories`
 Album foto momen candid yang diunggah oleh tamu di hari pernikahan:
 - `senderName` (String): Nama tamu pengunggah.
-- `senderEmail` (String): Email tamu pengunggah (wajib).
+- `senderEmail` (String): Identitas pengunggah. Dari kamera tamu berisi token perangkat `gst_<acak>_<waktu>`; dari form lain berisi email.
 - `mediaUrl` (String): Tautan file foto terkompresi di penyimpanan aktif (Cloudflare R2 atau lokal).
 - `thumbnailUrl` (String, Nullable): Tautan gambar mini.
-- `message` (String, Nullable): Caption ucapan momen.
+- `message` (String, Nullable): Pesan lama yang dulu ikut setiap foto. Sejak 2 Des 2026 kamera tidak lagi mengisinya; pesan baru ada di `guest_memory_messages`, dan kolom ini hanya dibaca sebagai cadangan untuk unggahan lama.
+
+#### 4. Tabel `guest_memory_messages` (sejak 2 Des 2026)
+Pesan doa tamu kamera, ditulis setelah tamu selesai memotret (`POST /api/public/memories/message`):
+- `invitationId` + `senderEmail` (Unique): satu pesan per perangkat tamu per undangan; `senderEmail` adalah token `gst_...` yang sama dengan `guest_memories.senderEmail`.
+- `senderName` (String): diambil dari foto terakhir perangkat itu, bukan dari isian.
+- `message` (String): 1–1000 karakter (`CHECK chk_guest_memory_messages_length`); pesan kosong dari tamu menghapus baris.
+- Terhapus bersama undangan (FK `ON DELETE CASCADE`) dan saat foto galeri dibersihkan (`purgeGuestMemories` di `lib/lifecycleCleanup.ts`). Tidak terhapus saat klien menghapus satu foto.
 
 ---
 

@@ -121,6 +121,7 @@ describe("pemindai statis — rute tidak boleh terlupa guard", () => {
       "public/gift-claim",
       "public/invitations/[slug]/calendar.ics",
       "public/memories/[invitationId]",
+      "public/memories/message",
       "public/memories/upload",
       "public/music",
       "public/promo/validate",

@@ -163,6 +163,7 @@ model Invitation {
   updatedAt            DateTime          @updatedAt
   galleryExpiresAt     DateTime?
   guestMemories        GuestMemory[]
+  guestMemoryMessages  GuestMemoryMessage[]
   guests               Guest[]
   giftClaims           GiftClaim[]
   order                Order?            @relation("InvitationOrder", fields: [orderId], references: [id], onDelete: SetNull)
@@ -288,6 +289,22 @@ model GuestMemory {
   @@index([invitationId, senderEmail])
   @@index([invitationId, createdAt])
   @@map("guest_memories")
+}
+
+/// Pesan doa tamu kamera, satu per perangkat tamu (token `gst_...` sama dengan GuestMemory.senderEmail). Terpisah dari foto
+/// agar tidak hilang saat klien menghapus salah satu foto, dan dapat ditulis setelah tamu selesai memotret.
+model GuestMemoryMessage {
+  id           String     @id @default(uuid())
+  invitationId String
+  senderEmail  String
+  senderName   String
+  message      String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@unique([invitationId, senderEmail])
+  @@map("guest_memory_messages")
 }
 
 model WebhookLog {

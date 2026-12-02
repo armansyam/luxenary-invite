@@ -154,6 +154,7 @@ async function purgeGuestMemories(invitationId: string): Promise<void> {
   const memories = await prisma.guestMemory.findMany({ where: { invitationId }, select: { mediaUrl: true } });
   await Promise.all(memories.map((memory) => deleteFile(memory.mediaUrl)));
   await prisma.guestMemory.deleteMany({ where: { invitationId } });
+  await prisma.guestMemoryMessage.deleteMany({ where: { invitationId } });
 
   const publicUploads = path.join(process.cwd(), "public", "uploads");
   await Promise.all(

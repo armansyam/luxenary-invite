@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: PANDUAN REFERENSI API (API REFERENCE)
 **Luxenary Invite Platform — Katalog Lengkap REST Endpoints, SSE Stream, & Webhooks**
 
-Dokumen ini memuat katalog **141 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 127 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
+Dokumen ini memuat katalog **142 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 128 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
 
 ---
 
@@ -56,6 +56,7 @@ Endpoint berikut dapat diakses oleh publik (tamu undangan, browser pengunjung, d
 | `POST` | `/api/public/rsvp` | Mengirim konfirmasi kehadiran tamu. Rate limit 10 per menit per IP dan 200 per menit per undangan (HTTP 429). `status` dinormalkan ke `hadir`/`tidak`/`ragu` (nilai lain: 400); `guestName` maksimal 100 dan `message` maksimal 1000 karakter (lebih: 400). Respons pertama menetapkan cookie `lux_rsvp_*` (`httpOnly`); mengirim ulang dengan nama yang sama hanya memperbarui RSVP bila cookie itu ikut terkirim, selain itu 409. |
 | `GET` | `/api/public/resolve-custom-domain` | Verifikasi kepemilikan domain untuk Caddy On-Demand TLS & request proxy Next.js 16 (`proxy.ts`). |
 | `POST` | `/api/public/memories/upload` | Mengunggah foto kenangan candid dari tamu hari-H (murni foto: JPEG/PNG/WebP/GIF). |
+| `POST` | `/api/public/memories/message` | Pesan doa tamu kamera setelah selesai memotret (`{ invitationId, senderEmail: "gst_...", message }`). Satu pesan per perangkat (upsert, pesan kosong menghapus); hanya perangkat yang sudah mengunggah foto (403 bila belum); nama diambil dari foto; 1–1000 karakter; 5/menit per perangkat, 300/menit per undangan; undangan harus `PUBLISHED`/`EVENT_FINISHED` dengan Galeri Kenangan aktif. Diterima juga setelah sesi kamera tutup. |
 | `GET` | `/api/public/memories/{invitationId}` | Mengambil feed foto kenangan tamu untuk galeri publik. |
 | `GET` | `/api/sse/memories` | *Server-Sent Events* stream untuk notifikasi real-time momen baru di galeri kenangan tamu. |
 | `GET` | `/api/public/version` | Mengambil versi sistem rilis aktif platform. |
