@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { getPlanMemoriesQuota, hasPlanCapability } from "@/lib/settings";
 import { getMemoriesActiveSchedule, isSubdomainExpired } from "@/lib/domainUtils";
-import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
+import { delayedGalleryOpenLabel, getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
@@ -154,6 +154,7 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
       isSessionActive={schedule.isSessionActive}
       isAllFinished={isAllFinished}
       canSaveToDevice={!fs.memoriesDelayedReveal}
+      galleryOpensLabel={delayedGalleryOpenLabel(fs.memoriesDelayedReveal, invitation.eventData)}
     />
   );
 }

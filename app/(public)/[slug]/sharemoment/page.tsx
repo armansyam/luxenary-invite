@@ -5,7 +5,7 @@ import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { hasPlanCapability, getPlanMemoriesQuota } from "@/lib/settings";
 import { invitationHomePath } from "@/lib/serverDomainUtils";
 import { getMemoriesActiveSchedule } from "@/lib/domainUtils";
-import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
+import { delayedGalleryOpenLabel, getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
@@ -137,6 +137,7 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
       isSessionActive={schedule.isSessionActive}
       isAllFinished={isAllFinished}
       canSaveToDevice={!fs.memoriesDelayedReveal}
+      galleryOpensLabel={delayedGalleryOpenLabel(fs.memoriesDelayedReveal, invitation.eventData)}
     />
   );
 }
