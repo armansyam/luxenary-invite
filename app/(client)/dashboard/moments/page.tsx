@@ -340,7 +340,7 @@ export default function MomentsSetupPage() {
 
   const events: any[] = Array.isArray(invitation?.eventData) ? invitation.eventData : [];
 
-  const totalEventQuota = memoriesQuota?.maxTotalPhotos || (planType === "TIER_3" ? 1000 : 250);
+  const totalEventQuota = memoriesQuota?.maxTotalPhotos ?? 0;
 
   // Simpan sesi ke server secara terisolasi tanpa memicu fetchGuestMemories atau lag pengetikan
   const saveSessionsToServer = async (updatedSessions: any[]) => {
@@ -941,14 +941,14 @@ export default function MomentsSetupPage() {
             <div className="min-w-0">
               <span className="block text-[11px] font-medium text-stone-500">Roll Limit per Tamu</span>
               <span className="block text-sm font-semibold text-stone-800">
-                {memoriesQuota?.shotsQuota || 5} Foto / Tamu
+                {memoriesQuota?.shotsQuota ?? 0} Foto / Tamu
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => {
-              setRollModalInput(memoriesQuota?.shotsQuota || 5);
+              setRollModalInput(memoriesQuota?.shotsQuota ?? 0);
               setRollModalMsg(null);
               setIsRollModalOpen(true);
             }}

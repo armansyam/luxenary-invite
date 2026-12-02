@@ -5,7 +5,7 @@ import crypto from "crypto";
 import { uploadFile, deleteFile } from "@/lib/storage";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { exceedsDeclaredBodySize } from "@/lib/requestLimits";
-import { parseFeatureSettings } from "@/lib/featureSettings";
+import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { publishNewMemory } from "@/lib/sseEmitter";
 import { getMemoriesActiveSchedule, calculateSessionCumulativeQuota } from "@/lib/domainUtils";
 import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
@@ -231,16 +231,20 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+    if (!planQuota.isConfigured) {
+      return NextResponse.json(
+        { error: "Kamera kenangan belum dapat dipakai karena kuota paket ini belum diatur admin." },
+        { status: 403 }
+      );
+    }
 
     // ── 1. VALIDASI TOTAL KUOTA FOTO ACARA (Total Event Capacity) ──
-    const extraPhotos = invitation.extraMemoriesQuota;
-    const baseEventQuota = planQuota.totalQuota > 0 ? planQuota.totalQuota : (planQuota.maxContributors * planQuota.shotsQuota);
-    const totalEventQuota = baseEventQuota + extraPhotos;
+    const totalEventQuota = planQuota.totalQuota + invitation.extraMemoriesQuota;
     const currentTotalPhotos = await prisma.guestMemory.count({
       where: { invitationId },
     });
 
-    if (totalEventQuota > 0 && currentTotalPhotos >= totalEventQuota) {
+    if (currentTotalPhotos >= totalEventQuota) {
       return NextResponse.json(
         {
           quotaExceeded: true,
@@ -285,9 +289,8 @@ export async function POST(req: NextRequest) {
     }
 
     // ── 2. VALIDASI JATAH ROLL PER TAMU & BATAS KONTRIBUTOR ACARA ──
-    const clientShotsQuota = typeof fs.memoriesShotsQuota === "number" ? fs.memoriesShotsQuota : planQuota.shotsQuota;
-    const shotsQuota = clientShotsQuota > 0 ? clientShotsQuota : (planQuota.shotsQuota || 5);
-    const maxContributors = typeof fs.memoriesMaxContributors === "number" ? fs.memoriesMaxContributors : planQuota.maxContributors;
+    const shotsQuota = effectiveShotsQuota(fs, planQuota);
+    const maxContributors = effectiveMaxContributors(fs, planQuota);
 
     let guestUploadedCount = 0;
     if (senderEmail) {
@@ -298,7 +301,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      if (shotsQuota > 0 && guestUploadedCount >= shotsQuota) {
+      if (guestUploadedCount >= shotsQuota) {
         return NextResponse.json(
           {
             quotaExceeded: true,
@@ -310,7 +313,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (maxContributors > 0 && guestUploadedCount === 0) {
+      if (guestUploadedCount === 0) {
         const distinctSenders = await prisma.guestMemory.findMany({
           where: { invitationId },
           select: { senderEmail: true },
@@ -376,7 +379,7 @@ export async function POST(req: NextRequest) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
         const atomicTotal = await tx.guestMemory.count({ where: { invitationId } });
-        if (totalEventQuota > 0 && atomicTotal >= totalEventQuota) {
+        if (atomicTotal >= totalEventQuota) {
           throw new Error("ERR_TOTAL_QUOTA_EXCEEDED");
         }
 
@@ -399,10 +402,10 @@ export async function POST(req: NextRequest) {
           const atomicGuestCount = await tx.guestMemory.count({
             where: { invitationId, senderEmail },
           });
-          if (shotsQuota > 0 && atomicGuestCount >= shotsQuota) {
+          if (atomicGuestCount >= shotsQuota) {
             throw new Error("ERR_GUEST_ROLL_EXCEEDED");
           }
-          if (maxContributors > 0 && atomicGuestCount === 0) {
+          if (atomicGuestCount === 0) {
             const distinctSenders = await tx.guestMemory.findMany({
               where: { invitationId },
               select: { senderEmail: true },
@@ -536,7 +539,7 @@ export async function POST(req: NextRequest) {
         .catch((err) => logger.error("MemoriesUpload", "Modul mailer gagal dimuat", err));
     }
 
-    const remainingShots = shotsQuota > 0 ? Math.max(0, shotsQuota - (guestUploadedCount + 1)) : 999;
+    const remainingShots = Math.max(0, shotsQuota - (guestUploadedCount + 1));
 
     return NextResponse.json({ 
       success: true, 

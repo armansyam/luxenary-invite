@@ -5,6 +5,7 @@ import { normalizePlanType } from "./planUtils";
 import { formatRetentionLabel, parseLifecycleSettings } from "./lifecycleDates";
 import { parseEnabledEventTypes } from "./invitationUtils";
 import { sanitizeGa4MeasurementId, sanitizeMetaPixelId, sanitizeTikTokPixelId } from "./pixelValidation";
+import { MEMORIES_QUOTA_RULES, isValidMemoriesQuotaValue } from "./memoriesQuotaRules";
 
 export interface PricingPackageItem {
   id: "TIER_1" | "TIER_2" | "TIER_3";
@@ -277,9 +278,9 @@ export async function getPublicPlatformSettings(): Promise<PublicPlatformSetting
     logger.error("Settings", "Pengaturan kapabilitas paket bukan array; kapabilitas bawaan dipakai", undefined, { key });
     return fallback;
   };
-  const capsTier1 = parseCaps("capabilities_tier1", ["music", "gallery"]);
-  const capsTier2 = parseCaps("capabilities_tier2", ["music", "gallery", "qr_checkin", "guest_memories"]);
-  const capsTier3 = parseCaps("capabilities_tier3", ["music", "gallery", "qr_checkin", "guest_memories", "custom_domain"]);
+  const capsTier1 = parseCaps("capabilities_tier1", DEFAULT_PLAN_CAPABILITIES.TIER_1);
+  const capsTier2 = parseCaps("capabilities_tier2", DEFAULT_PLAN_CAPABILITIES.TIER_2);
+  const capsTier3 = parseCaps("capabilities_tier3", DEFAULT_PLAN_CAPABILITIES.TIER_3);
 
   const allActiveThemeNames = themes.map(t => t.name);
 
@@ -458,13 +459,54 @@ export async function hasPlanCapability(planType: string | null | undefined, cap
     logger.warn("Settings", `Gagal membaca kapabilitas ${capability} dari AdminSetting, memakai default`, { error: String(err) });
   }
 
-  // Default fallback if not set in DB
-  const defaultCaps: Record<string, string[]> = {
-    TIER_1: ["music", "gallery"],
-    TIER_2: ["music", "gallery", "qr_checkin", "guest_memories"],
-    TIER_3: ["music", "gallery", "qr_checkin", "guest_memories", "custom_domain"],
-  };
-  return (defaultCaps[canonical] || []).includes(capability);
+  return (DEFAULT_PLAN_CAPABILITIES[canonical] || []).includes(capability);
+}
+
+/** Kapabilitas paket bila `capabilities_tierN` kosong atau rusak. */
+export const DEFAULT_PLAN_CAPABILITIES: Record<"TIER_1" | "TIER_2" | "TIER_3", string[]> = {
+  TIER_1: ["music", "gallery"],
+  TIER_2: ["music", "gallery", "qr_checkin", "guest_memories"],
+  TIER_3: ["music", "gallery", "qr_checkin", "guest_memories", "custom_domain"],
+};
+
+function parseCapabilityList(raw: string, canonical: "TIER_1" | "TIER_2" | "TIER_3"): string[] {
+  if (!raw) return DEFAULT_PLAN_CAPABILITIES[canonical];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_PLAN_CAPABILITIES[canonical];
+  } catch {
+    return DEFAULT_PLAN_CAPABILITIES[canonical];
+  }
+}
+
+/**
+ * Pesan galat bila simpanan admin meninggalkan paket bergaleri kenangan tanpa kuota yang sah; null bila aman.
+ * Nilai yang tidak dikirim dibaca dari database, sehingga mencentang fitur tanpa mengisi kuota tetap tertolak.
+ */
+export async function findMemoriesQuotaSettingsError(updates: Array<{ key?: unknown; value?: unknown } | null>): Promise<string | null> {
+  const tiers = ["tier1", "tier2", "tier3"] as const;
+  const keys = tiers.flatMap((tier) => [`capabilities_${tier}`, ...MEMORIES_QUOTA_RULES.map((rule) => `memories_${rule.field}_${tier}`)]);
+  const incoming = new Map<string, string>();
+  for (const u of updates) {
+    if (typeof u?.key === "string" && keys.includes(u.key)) incoming.set(u.key, String(u.value ?? "").trim());
+  }
+  if (incoming.size === 0) return null;
+
+  const stored = new Map(
+    (await prisma.adminSetting.findMany({ where: { key: { in: keys } }, select: { key: true, value: true } })).map((s) => [s.key, s.value.trim()]),
+  );
+  const valueOf = (key: string) => incoming.get(key) ?? stored.get(key) ?? "";
+
+  for (const [index, tier] of tiers.entries()) {
+    const canonical = `TIER_${index + 1}` as "TIER_1" | "TIER_2" | "TIER_3";
+    if (!parseCapabilityList(valueOf(`capabilities_${tier}`), canonical).includes("guest_memories")) continue;
+    for (const rule of MEMORIES_QUOTA_RULES) {
+      if (!isValidMemoriesQuotaValue(rule, valueOf(`memories_${rule.field}_${tier}`))) {
+        return `Tier ${index + 1}: ${rule.label} wajib diisi angka ${rule.min}–${rule.max.toLocaleString("id-ID")} karena Galeri Kenangan aktif.`;
+      }
+    }
+  }
+  return null;
 }
 
 /** Bawaan kuota kamera tamu per paket bila pengaturan belum diisi; sama dengan nilai seed (prisma/defaultSettings.ts). */
@@ -479,6 +521,8 @@ export interface PlanMemoriesQuota {
   maxContributors: number;
   shotsQuota: number;
   hasAccess: boolean;
+  /** false bila paket punya Galeri Kenangan tetapi salah satu kuota ≤ 0: kamera ditutup, bukan dibuka tanpa batas. */
+  isConfigured: boolean;
 }
 
 /**
@@ -489,7 +533,7 @@ export async function getPlanMemoriesQuota(planType: string | null | undefined):
   const canonical = normalizePlanType(planType);
   const hasAccess = await hasPlanCapability(canonical, "guest_memories");
   if (!hasAccess) {
-    return { totalQuota: 0, maxContributors: 0, shotsQuota: 0, hasAccess: false };
+    return { totalQuota: 0, maxContributors: 0, shotsQuota: 0, hasAccess: false, isConfigured: false };
   }
 
   const tierKey = canonical.toLowerCase().replace("_", ""); // "tier1", "tier2", "tier3"
@@ -518,6 +562,10 @@ export async function getPlanMemoriesQuota(planType: string | null | undefined):
     ? configuredContributors * configuredShots
     : fallback.totalQuota;
 
-  return { totalQuota, maxContributors, shotsQuota, hasAccess: true };
+  const isConfigured = totalQuota > 0 && maxContributors > 0 && shotsQuota > 0;
+  if (!isConfigured) {
+    logger.warn("Settings", "Paket memuat Galeri Kenangan tetapi kuota kamera belum diatur; unggahan ditolak", { planType: canonical, totalQuota, maxContributors, shotsQuota });
+  }
+  return { totalQuota, maxContributors, shotsQuota, hasAccess: true, isConfigured };
 }
 

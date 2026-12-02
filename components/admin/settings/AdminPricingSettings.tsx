@@ -6,6 +6,64 @@ import {
   PRICING_SUBTITLE_DEFAULT,
   type AdminSettingsTabProps,
 } from "@/components/admin/settings/types";
+import { MEMORIES_QUOTA_RULES, isValidMemoriesQuotaValue } from "@/lib/memoriesQuotaRules";
+
+const QUOTA_TONES = {
+  tier1: { box: "bg-amber-500/10 border-amber-300/60", title: "text-amber-900", focus: "focus:border-amber-500" },
+  tier2: { box: "bg-slate-100 border-slate-300/80", title: "text-slate-800", focus: "focus:border-slate-500" },
+  tier3: { box: "bg-purple-50 border-purple-200", title: "text-purple-900", focus: "focus:border-purple-500" },
+} as const;
+
+/** Muncul saat Galeri Kenangan dicentang; ketiga kuota wajib diisi (server menolak 0 atau kosong). */
+function MemoriesQuotaFields({ tier, settingsMap, setSetting }: {
+  tier: keyof typeof QUOTA_TONES;
+  settingsMap: AdminSettingsTabProps["settingsMap"];
+  setSetting: AdminSettingsTabProps["setSetting"];
+}) {
+  const tone = QUOTA_TONES[tier];
+  const anyInvalid = MEMORIES_QUOTA_RULES.some((rule) => !isValidMemoriesQuotaValue(rule, settingsMap[`memories_${rule.field}_${tier}`] ?? ""));
+  return (
+    <div className={`mt-2.5 p-3 rounded-xl border space-y-2 ${tone.box}`}>
+      <span className={`block text-[11px] font-bold uppercase tracking-wide ${tone.title}`}>Kuota Kamera Tamu (wajib diisi)</span>
+      {MEMORIES_QUOTA_RULES.map((rule) => {
+        const key = `memories_${rule.field}_${tier}`;
+        const value = settingsMap[key] ?? "";
+        const invalid = !isValidMemoriesQuotaValue(rule, value);
+        return (
+          <div key={key}>
+            <label htmlFor={key} className="block text-[10px] font-semibold text-gray-600 mb-0.5">
+              {rule.label} <span className="font-normal text-gray-500">({rule.min}–{rule.max.toLocaleString("id-ID")})</span>
+            </label>
+            <input
+              id={key}
+              type="number"
+              inputMode="numeric"
+              required
+              min={rule.min}
+              max={rule.max}
+              step={1}
+              value={value}
+              onChange={(e) => setSetting(key, e.target.value)}
+              aria-invalid={invalid}
+              className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono font-bold text-gray-900 bg-white focus:outline-none ${tone.focus} ${invalid ? "border-red-400" : "border-gray-300"}`}
+            />
+          </div>
+        );
+      })}
+      <p className="text-[10px] text-gray-600 leading-tight">
+        Jatah per tamu adalah bawaan; klien boleh mengubahnya 1–30 di studio selama total foto acara belum habis.
+      </p>
+      {anyInvalid && (
+        <p className="text-[10px] font-semibold text-red-700 leading-tight">Lengkapi ketiga kuota. Nilai 0 atau kosong tidak dapat disimpan selama Galeri Kenangan dicentang.</p>
+      )}
+    </div>
+  );
+}
+
+function memoriesQuotaSummary(tier: keyof typeof QUOTA_TONES, settingsMap: AdminSettingsTabProps["settingsMap"]): string {
+  const complete = MEMORIES_QUOTA_RULES.every((rule) => isValidMemoriesQuotaValue(rule, settingsMap[`memories_${rule.field}_${tier}`] ?? ""));
+  return complete ? `Kamera: ${settingsMap[`memories_total_quota_${tier}`]} Foto Acara` : "Kamera: kuota belum diatur";
+}
 
 export function AdminPricingSettings(props: AdminSettingsTabProps) {
   const {
@@ -75,7 +133,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
               <p className="text-xs text-gray-600 leading-relaxed">{settingsMap["desc_tier1"] || "Paket Intim & Esensial — Undangan Digital Berkelas, Musik & RSVP Online"}</p>
               <div className="text-[11px] font-mono px-2.5 py-1 rounded-lg border text-stone-700 bg-white border-stone-200">
                 {getCaps("capabilities_tier1").includes("guest_memories")
-                  ? `Kamera: ${settingsMap["memories_total_quota_tier1"] || 0} Foto Acara`
+                  ? memoriesQuotaSummary("tier1", settingsMap)
                   : "Kamera Tamu: Nonaktif"}
               </div>
             </div>
@@ -94,7 +152,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
               <p className="text-xs text-gray-600 leading-relaxed">{settingsMap["desc_tier2"] || "Paket Harmoni Pesta — Dilengkapi Resepsionis QR Check-In & Kamera Momen Tamu"}</p>
               <div className="text-[11px] font-mono px-2.5 py-1 rounded-lg border text-slate-700 bg-white border-slate-200">
                 {getCaps("capabilities_tier2").includes("guest_memories")
-                  ? `Kamera: ${settingsMap["memories_total_quota_tier2"] || 200} Foto Acara`
+                  ? memoriesQuotaSummary("tier2", settingsMap)
                   : "Kamera Tamu: Nonaktif"}
               </div>
             </div>
@@ -113,7 +171,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
               <p className="text-xs text-gray-600 leading-relaxed">{settingsMap["desc_tier3"] || "Paket Mahakarya Abadi — All-Inclusive dengan Custom Domain Pribadi (.com/.id) & Kuota Maksimal"}</p>
               <div className="text-[11px] font-mono px-2.5 py-1 rounded-lg border text-purple-700 bg-white border-purple-200">
                 {getCaps("capabilities_tier3").includes("guest_memories")
-                  ? `Kamera: ${settingsMap["memories_total_quota_tier3"] || 500} Foto Acara`
+                  ? memoriesQuotaSummary("tier3", settingsMap)
                   : "Kamera Tamu: Nonaktif"}
               </div>
             </div>
@@ -190,24 +248,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
           </div>
         </div>
         {getCaps("capabilities_tier1").includes("guest_memories") && (
-          <div className="mt-2.5 p-3 bg-amber-500/10 rounded-xl border border-amber-300/60 space-y-2">
-            <span className="block text-[11px] font-bold text-amber-900 uppercase tracking-wide">Total Kuota Foto Acara</span>
-            <div>
-              <label className="block text-[10px] font-semibold text-gray-600 mb-0.5">Batas Maksimal Foto Tamu (Plafon Cloud)</label>
-              <input
-                type="number"
-                min={0}
-                max={2000}
-                step={25}
-                value={settingsMap["memories_total_quota_tier1"] || "0"}
-                onChange={(e) => setSetting("memories_total_quota_tier1", e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs font-mono font-bold text-gray-900 bg-white focus:outline-none focus:border-amber-500"
-              />
-            </div>
-            <p className="text-[10px] text-amber-800 leading-tight">
-              Pengantin bebas mengatur jatah roll per tamu di studionya selama total foto tidak melampaui kuota ini.
-            </p>
-          </div>
+          <MemoriesQuotaFields tier="tier1" settingsMap={settingsMap} setSetting={setSetting} />
         )}
       </div>
 
@@ -268,24 +309,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
           </div>
         </div>
         {getCaps("capabilities_tier2").includes("guest_memories") && (
-          <div className="mt-2.5 p-3 bg-slate-100 rounded-xl border border-slate-300/80 space-y-2">
-            <span className="block text-[11px] font-bold text-slate-800 uppercase tracking-wide">Total Kuota Foto Acara</span>
-            <div>
-              <label className="block text-[10px] font-semibold text-gray-600 mb-0.5">Batas Maksimal Foto Tamu (Plafon Cloud)</label>
-              <input
-                type="number"
-                min={50}
-                max={5000}
-                step={50}
-                value={settingsMap["memories_total_quota_tier2"] || "200"}
-                onChange={(e) => setSetting("memories_total_quota_tier2", e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs font-mono font-bold text-gray-900 bg-white focus:outline-none focus:border-slate-500"
-              />
-            </div>
-            <p className="text-[10px] text-slate-600 leading-tight">
-              Pengantin bebas mengatur jatah roll per tamu di studionya selama total foto tidak melampaui kuota ini.
-            </p>
-          </div>
+          <MemoriesQuotaFields tier="tier2" settingsMap={settingsMap} setSetting={setSetting} />
         )}
       </div>
 
@@ -346,24 +370,7 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
           </div>
         </div>
         {getCaps("capabilities_tier3").includes("guest_memories") && (
-          <div className="mt-2.5 p-3 bg-purple-50 rounded-xl border border-purple-200 space-y-2">
-            <span className="block text-[11px] font-bold text-purple-900 uppercase tracking-wide">Total Kuota Foto Acara</span>
-            <div>
-              <label className="block text-[10px] font-semibold text-gray-600 mb-0.5">Batas Maksimal Foto Tamu (Plafon Cloud)</label>
-              <input
-                type="number"
-                min={100}
-                max={10000}
-                step={100}
-                value={settingsMap["memories_total_quota_tier3"] || "500"}
-                onChange={(e) => setSetting("memories_total_quota_tier3", e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs font-mono font-bold text-gray-900 bg-white focus:outline-none focus:border-purple-500"
-              />
-            </div>
-            <p className="text-[10px] text-purple-700 leading-tight">
-              Pengantin bebas mengatur jatah roll per tamu di studionya selama total foto tidak melampaui kuota ini.
-            </p>
-          </div>
+          <MemoriesQuotaFields tier="tier3" settingsMap={settingsMap} setSetting={setSetting} />
         )}
       </div>
     </div>
