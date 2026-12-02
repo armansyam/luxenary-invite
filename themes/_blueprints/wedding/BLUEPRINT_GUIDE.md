@@ -2,7 +2,7 @@
 
 Dokumen ini adalah **standar teknis resmi (Golden Standard)** bagi para desainer, pengembang, dan AI Agent dalam merancang serta memodifikasi tema undangan digital di platform Luxenary.
 
-Template cetak biru utama berada di: [`themes/_blueprints/wedding/starter-blueprint.html`](file:///Users/armansyam/Documents/Project%20AmsDev/Luxenary-Invite/themes/_blueprints/wedding/starter-blueprint.html).
+Template cetak biru utama berada di: [`themes/_blueprints/wedding/starter-blueprint.html`](../../../themes/_blueprints/wedding/starter-blueprint.html).
 
 ---
 
@@ -452,10 +452,10 @@ Ketika template dibuka di Live Editor:
 Ikuti 5 langkah mudah berikut setiap kali ingin merilis tema baru ke ekosistem Luxenary:
 
 1. **Duplikasi Cetak Biru:**
-   Salin berkas [`themes/starter-blueprint.html`](file:///Users/armansyam/Documents/Project%20AmsDev/Luxenary-Invite/themes/starter-blueprint.html) ke subfolder kategori tema Anda:
-   - Modern: `themes/modern/<nama_tema>.html`
-   - Traditional: `themes/traditional/<nama_tema>.html`
-   - Minimalis: `themes/minimalist/<nama_tema>.html`
+   Salin blueprint mode acara yang sesuai ([`themes/_blueprints/wedding/starter-blueprint.html`](starter-blueprint.html), atau `themes/_blueprints/personal/` dan `themes/_blueprints/event/`) ke `themes/<mode>/<gaya>/<id_tema>.html`:
+   - `<mode>`: `wedding`, `personal`, atau `event`
+   - `<gaya>`: `minimalist`, `modern`, atau `traditional`
+   - Contoh: `themes/wedding/modern/<id_tema>.html`. Aturan folder ini hanya didefinisikan di `lib/themePaths.ts`.
 
 2. **Kustomisasi Gaya & Estetika (CSS):**
    - Atur Google Font lokal tanpa latensi di `<link rel="stylesheet" href="/fonts/fonts.css" />`.

@@ -41,7 +41,7 @@ flowchart TD
 
 Formulir dirancang sederhana dan cepat diisi dari smartphone:
 - **Nama Tamu:** Otomatis terisi jika tamu membuka undangan melalui link personalisasi WhatsApp (`?to=Nama+Tamu`).
-- **Pilihan Status Kehadiran:** Nilai yang dikirim form bergantung pada tema (diukur dari 39 berkas tema): 15 tema mengirim `hadir` / `tidak`; 17 tema mengirim `HADIR` / `TIDAK_HADIR` (14 di antaranya juga `RAGU`); sisanya (enam tema non-wedding dan `vintage-forest`) memakai markup tanpa `<option value>` status yang terukur.
+- **Pilihan Status Kehadiran:** Nilai yang dikirim form bergantung pada tema (diukur dari 39 berkas tema, sebelum katalog menjadi 81 tema; belum diukur ulang): 15 tema mengirim `hadir` / `tidak`; 17 tema mengirim `HADIR` / `TIDAK_HADIR` (14 di antaranya juga `RAGU`); sisanya (enam tema non-wedding dan `vintage-forest`) memakai markup tanpa `<option value>` status yang terukur.
   - Server menormalkan semua ragam itu ke tiga nilai kanonik lewat `lib/rsvpStatus.ts`: `hadir`, `tidak` (dari `tidak`, `TIDAK_HADIR`, `tidak hadir`), dan `ragu` (dari `ragu`, `RAGU`, `ragu-ragu`). Nilai yang tersimpan di database selalu salah satu dari tiga itu.
   - Nilai di luar daftar (mis. `APA-SAJA`) dijawab HTTP 400 dan tidak tersimpan (diuji lewat HTTP).
   - Hanya `hadir` yang menyimpan jumlah pax; `tidak` dan `ragu` tersimpan dengan pax 0, dan feed ucapan menampilkan keduanya sebagai "Berhalangan".

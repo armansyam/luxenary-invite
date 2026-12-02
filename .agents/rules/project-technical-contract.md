@@ -56,4 +56,4 @@ Sebelum push ke Git, WAJIB perbarui ketiga dokumen ini agar mencerminkan perubah
 ## Dilarang Keras
 - `git checkout <file>` atau `git restore <file>` — bisa menghapus uncommitted work user
 - `sed` atau mass-replace via terminal — terlalu greedy
-- Overwrite seluruh file dengan `write_to_file` jika file sudah ada — gunakan `replace_file_content`
+- Overwrite seluruh file dengan `Write` jika file sudah ada — gunakan `Edit` (padanan Antigravity: tabel di `AGENTS.md`)

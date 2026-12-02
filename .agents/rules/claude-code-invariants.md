@@ -6,8 +6,8 @@
 - If a verification or runtime test fails, ALWAYS report the raw error log honestly. Never hide or swallow errors.
 
 ## 2. Deterministic Tool Contracts (No Guessing)
-- NO BLIND EDITS: Always view the target file and context (`view_file` or `grep_search`) before making any edits. Never guess variable names, props, database fields, or imports.
-- SURGICAL EDITS ONLY: Only edit the specific lines/functions causing the issue (`replace_file_content`). Never overwrite entire files (`write_to_file`) unless creating a new file.
+- NO BLIND EDITS: Always view the target file and context (`Read` or `Grep`) before making any edits. Never guess variable names, props, database fields, or imports.
+- SURGICAL EDITS ONLY: Only edit the specific lines/functions causing the issue (`Edit`). Never overwrite entire files (`Write`) unless creating a new file. Antigravity tool equivalents are listed in the table in `AGENTS.md`.
 
 ## 3. Anti-Symptom Patching & Anti-Workaround
 - NEVER swallow errors with empty `try-catch` blocks.

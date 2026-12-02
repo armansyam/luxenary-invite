@@ -50,8 +50,8 @@ Aturan ini bersifat **MUTLAK DAN MENGIKAT** bagi seluruh Agen AI yang bekerja pa
 ## 4. Zero Execution Slop (Ketidakdisiplinan Tool)
 
 1. **Surgical Edits Only:**
-   - Wajib gunakan `replace_file_content` untuk perubahan spesifik.
-   - DILARANG menimpa ulang seluruh berkas (`write_to_file`) pada berkas yang sudah ada hanya untuk modifikasi sebagian.
+   - Wajib gunakan `Edit` untuk perubahan spesifik (padanan Antigravity: tabel di `AGENTS.md`).
+   - DILARANG menimpa ulang seluruh berkas (`Write`) pada berkas yang sudah ada hanya untuk modifikasi sebagian.
 2. **Zero Scope Creep:**
    - DILARANG mengubah gaya format, merapikan indentation berkas lain, atau merefaktor modul di luar permintaan.
 3. **Asumsi Uncommitted Work:**

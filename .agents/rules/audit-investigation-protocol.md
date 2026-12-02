@@ -8,19 +8,19 @@ trigger: always_on
 
 ### Langkah 1 — Trace Root Cause, Bukan Asumsi
 Sebelum mengubah satu baris pun, WAJIB:
-1. `view_file` pada file yang berkaitan untuk memahami konteks aktual
-2. `grep_search` untuk menemukan semua caller / referensi simbol yang akan diubah
+1. `Read` pada file yang berkaitan untuk memahami konteks aktual
+2. `Grep` untuk menemukan semua caller / referensi simbol yang akan diubah (padanan Antigravity: tabel di `AGENTS.md`)
 3. Verifikasi apakah logic lama masih ada di tempat lain (audit cross-file)
 
 Contoh: saat memperbaiki "admin delete user tidak hapus file" →
-- Baca handler DELETE dulu (`view_file`)
-- Cari semua pemanggil `deletePublishedHtml` (`grep_search`)
+- Baca handler DELETE dulu (`Read`)
+- Cari semua pemanggil `deletePublishedHtml` (`Grep`)
 - Cek apakah komentar lama (`DELIBERATELY DO NOT CLEAN UP`) masih ada di file lain
 - Baru kemudian lakukan fix
 
 ### Langkah 2 — Verifikasi DB Faktual Bila Relevan
 Jika menyangkut database:
-- Gunakan `psql` langsung dengan connection string dari `.env` untuk verifikasi tabel/enum
+- Gunakan `psql` langsung untuk verifikasi tabel/enum. Lokal: database uji `luxenary_test` (bukan `.env`, yang memuat kredensial S3/Cloudflare produksi). Produksi: hanya baca, dengan `PGOPTIONS="-c default_transaction_read_only=on"`
 - Jangan percaya hanya pada `prisma migrate status` — verifikasi dengan query langsung
 - Contoh: `SELECT typname, string_agg(enumlabel...) FROM pg_type t JOIN pg_enum...`
 
@@ -44,19 +44,15 @@ grep -r "async function DELETE" app/api --include="*.ts" -l
 # Cek semua tempat yang memanggil fungsi tertentu
 grep -r "deletePublishedHtml" --include="*.ts" -n
 
-# Verifikasi enum di DB langsung
-psql "postgresql://armansyam@localhost:5432/luxenary_dev" \
+# Verifikasi enum di DB uji lokal (sesuaikan user/port dengan instalasi PostgreSQL mesin Anda)
+psql "postgresql://postgres@localhost:5432/luxenary_test" \
   -c "SELECT typname, string_agg(enumlabel, ', ' ORDER BY enumsortorder) FROM pg_type t JOIN pg_enum e ON t.oid = e.enumtypid GROUP BY typname;"
 
 # Cek tabel yang ada
-psql "postgresql://armansyam@localhost:5432/luxenary_dev" -c "\dt"
+psql "postgresql://postgres@localhost:5432/luxenary_test" -c "\dt"
 ```
 
-## Larangan Browser Tool untuk Konfirmasi (Code-First & Fast Verification)
-1. **DILARANG MENGGUNAKAN BROWSER SUBAGENT / SCREENSHOT UNTUK KONFIRMASI:**
-   - Membuka browser subagent sangat lambat (2-5 menit), rentan macet, dan membuang waktu.
-   - Pengecekan visual browser tidak boleh dipakai untuk pembuktian kode rutin.
-2. **WAJIB CODE-FIRST VERIFICATION (FAKTUAL & CEPAT):**
-   - Buktikan kebenaran langsung pada sumbernya: kode logika (`view_file`, `grep_search`), skrip CLI/runtime (`npx tsx`, `curl`), query database (`psql`), dan typecheck (`npx tsc --noEmit`).
-   - Eksekusi cepat, 100% akurat, dan tidak ada jeda tunggu yang sia-sia.
-3. **PENGECUALIAN:** Browser subagent HANYA BOLEH dibuka jika pengguna secara eksplisit meminta pengujian visual browser.
+## Browser: Hanya untuk Perubahan Tampilan (Code-First untuk Logika)
+Aturan yang berlaku adalah `AGENTS.md` bagian 7 (keputusan pengguna 27 Okt 2026). Ringkasnya:
+1. **Perubahan logika non-visual:** buktikan lewat kode (`Read`, `Grep`), skrip runtime (`npx tsx`, `curl`), query database (`psql`), dan typecheck (`npx tsc --noEmit`). Jangan membuka browser atau mengambil screenshot hanya untuk konfirmasi.
+2. **Perubahan tampilan** (tata letak, CSS, z-index, responsif 320/375/1440 px): browser **wajib** dipakai, tanpa perlu diminta, di server uji `luxenary-test` dengan database `luxenary_test` dan `CF_ZONE_ID`/`CF_API_TOKEN` kosong.

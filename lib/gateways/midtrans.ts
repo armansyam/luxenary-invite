@@ -279,7 +279,8 @@ export class MidtransGateway implements PaymentGateway {
     ).slice(0, 255);
 
     const basicAuth = Buffer.from(`${serverKey}:`).toString("base64");
-    // Midtrans menolak pemakaian ulang order_id secara permanen (406) walau transaksi sebelumnya sudah expire/cancel.
+    // Midtrans menolak order_id yang transaksinya masih pending (406). Sandbox menerima lagi order_id yang sudah dibatalkan
+    // (diuji 2 Des 2026); Production belum diuji. Akhiran unik tetap dipakai agar notifikasi QR lama bisa dibedakan dari QR baru.
     // Percobaan perdana memakai UUID murni; penerbitan ulang memakai akhiran unik <= 50 karakter yang tetap dikenali webhook.
     const makeRetryOrderId = () => `${orderId}-r${Date.now().toString(36)}${crypto.randomBytes(1).toString("hex")}`;
     let midtransOrderId = hasPriorGatewayAttempt ? makeRetryOrderId() : orderId;

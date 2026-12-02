@@ -32,7 +32,7 @@ Saat ini platform memiliki **81 tema master fisik mandiri** yang sinkron 1:1 ant
 Setiap tema di direktori `public/demo/{themeId}/` wajib dilengkapi oleh dua berkas thumbnail WebP kompresi tajam:
 1. `thumbnail_mobile.webp`: Resolusi **400 × 800 px** (emulasi viewport smartphone, rasio 1:2).
 2. `thumbnail_desktop.webp`: Resolusi **1280 × 800 px** (emulasi viewport layar desktop/laptop, rasio 16:10).
-- Skrip generator otomatis: `npm run generate:thumbnails` ([`scripts/generate-all-thumbnails.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/scripts/generate-all-thumbnails.ts)) memanfaatkan Chrome DevTools Protocol (CDP) headless native screenshot. Selain itu, sistem dilengkapi *Background Thumbnail Worker* ([`scripts/theme-thumbnail-worker.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/scripts/theme-thumbnail-worker.ts) & [`lib/themeThumbnailJob.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/themeThumbnailJob.ts)) yang otomatis memotret thumbnail saat tema builder diterbitkan.
+- Skrip generator otomatis: `npm run generate:thumbnails` ([`scripts/generate-all-thumbnails.ts`](../../scripts/generate-all-thumbnails.ts)) memanfaatkan Chrome DevTools Protocol (CDP) headless native screenshot. Selain itu, sistem dilengkapi *Background Thumbnail Worker* ([`scripts/theme-thumbnail-worker.ts`](../../scripts/theme-thumbnail-worker.ts) & [`lib/themeThumbnailJob.ts`](../../lib/themeThumbnailJob.ts)) yang otomatis memotret thumbnail saat tema builder diterbitkan.
 
 ---
 
@@ -45,7 +45,7 @@ Selain mengunggah file template fisik `.html`, Admin memiliki instrumen visual *
   - Pemanggilan `GET /api/admin/theme-builder?id=<handcrafted_id>` secara tegas ditolak dengan **HTTP 409 Conflict** (`code: "HANDCRAFTED"`).
   - Pada kartu tema di panel admin (pasca rekonstruksi Opsi B 21 Nov 2026 — sistem Varian Tema `parentTheme` & `/admin/theme-variants` telah dihapus penuh): tema builder menampilkan tombol **"Edit"** (`/admin/theme-builder?id=<id>`), sedangkan tema handcrafted menampilkan **"Edit"** (Editor Master, `/admin/master-editor?id=<id>`) dan **"Salin ke Builder"** (`/admin/theme-builder?from=<id>`).
   - **Editor Master (`/admin/master-editor`):** menyunting master tulisan tangan di atas desain aslinya tanpa menyusun ulang dari blueprint: warna, huruf, **Gambar bawaan** (unggah pengganti untuk latar/ornamen/bingkai bawaan, atau kembalikan ke asli), **Seksi yang tampil** (seksi yang dimatikan disembunyikan beserta tautan menunya), dan **CSS tambahan**. Perubahan berlaku untuk demo dan undangan baru; piring draf undangan klien yang sudah ada (`invitation_drafts`) tetap utuh (tidak ditimpa). Untuk merombak tata letak dari nol, gunakan **"Salin ke Builder"** (`/admin/theme-builder?from=<id>`).
-  - Fitur **Clone to Builder** membaca palet, huruf, tekstur, ornamen, dan bingkai dari tema master lama via [`lib/themeBuilder/legacySeed.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/themeBuilder/legacySeed.ts), lalu membentuk draf tema baru yang independen tanpa memodifikasi berkas aslinya.
+  - Fitur **Clone to Builder** membaca palet, huruf, tekstur, ornamen, dan bingkai dari tema master lama via [`lib/themeBuilder/legacySeed.ts`](../../lib/themeBuilder/legacySeed.ts), lalu membentuk draf tema baru yang independen tanpa memodifikasi berkas aslinya.
 - Tema buatan Theme Builder (`builderSpec !== null`) menampilkan tombol **"Edit"** (`/admin/theme-builder?id=<id>`) dan dapat diedit langsung di kanvas studio.
 - **Foto uji (10 Nov 2026):** tab **Foto uji** di Theme Builder menerima foto contoh untuk setiap slot media klien (sampul, sampul desktop mendatar, foto utama, panel kiri desktop, mempelai pria/wanita untuk pernikahan, penutup, latar tetap) dan galeri sampai 8 foto. Pratinjau mode **Foto uji** (di samping "Contoh demo" dan "Klien baru") menaruh foto itu persis seperti unggahan klien, termasuk sampul desktop layar penuh dari foto mendatar. Foto uji tidak masuk ke tema, tersimpan di peramban admin, dan dihapus otomatis dari server setelah 3 hari.
 
@@ -72,7 +72,7 @@ Selain mengunggah file template fisik `.html`, Admin memiliki instrumen visual *
   - Kerapatan Vertikal Antar-Seksi: `normal`, `compact`, `airy`.
   - Slider Opasitas Tekstur Latar (`textureOpacity` 10%–100%) dan Gelap Lapisan Foto (`scrimOpacity` 10%–90%).
 - **Audit Otomatis & Riwayat Versi:**
-  - Setiap kompilasi tema master divalidasi oleh [`lib/themeBuilder/audit.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/themeBuilder/audit.ts) (0 hex statis di luar `:root`, integritas blok token).
+  - Setiap kompilasi tema master divalidasi oleh [`lib/themeBuilder/audit.ts`](../../lib/themeBuilder/audit.ts) (0 hex statis di luar `:root`, integritas blok token).
   - Setiap kali disimpan, riwayat versi dicatat di tabel `theme_builder_revisions` (maks 30 versi) dan dapat dipulihkan kapan saja.
 
 ---
@@ -169,7 +169,7 @@ Tema yang dipakai undangan tidak dapat dihapus lewat panel (lihat penjagaan di a
 * **Status:** **100% Aman & Terlindungi.**
 * Saat pertama kali klien membuka studio undangan, sistem menyalin (*forking*) kode dari master template ke dalam file draft mandiri klien di `data/drafts/{invitationId}.html`.
 * Ketika Admin menghapus master tema di `themes/`, file piring draft klien **tidak tersentuh**.
-* Sistem renderer ([`lib/renderTemplate.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/renderTemplate.ts)) selalu memprioritaskan piring draft fisik milik klien sebelum mencari file master.
+* Sistem renderer ([`lib/renderTemplate.ts`](../../lib/renderTemplate.ts)) selalu memprioritaskan piring draft fisik milik klien sebelum mencari file master.
 * Klien tetap dapat melakukan preview, mengubah teks, mengunggah foto, dan mem-publish undangan mereka tanpa hambatan (*zero breaking change*).
 
 #### Skenario B: Piring Draft Belum Terbentuk / Klien Baru Memilih Tema
@@ -187,7 +187,7 @@ Tema yang dipakai undangan tidak dapat dihapus lewat panel (lihat penjagaan di a
 
 #### Skenario C: Klien Mengganti Tema di Dashboard
 * Jika klien menyadari tema lama tidak lagi diinginkan atau telah dihapus, klien dapat memilih tema baru di Dashboard Setup atau Pengaturan Tema.
-* Endpoint API Klien ([`app/api/client/invitations/[id]/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/client/invitations/[id]/route.ts)) akan secara otomatis:
+* Endpoint API Klien ([`app/api/client/invitations/[id]/route.ts`](../../app/api/client/invitations/[id]/route.ts)) akan secara otomatis:
   1. Menghapus piring draft lama di `data/drafts/{invitationId}.html` (`fs.unlink`).
   2. Mengganti `themeId` di database dengan ID tema baru yang dipilih.
   3. Menyalin master tema baru ke piring draft saat klien kembali membuka halaman studio.
