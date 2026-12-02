@@ -12,7 +12,9 @@ interface ManualGuestLinkCardProps {
     subdomain?: string | null;
     invitationSlug?: string | null;
   } | null;
-  /** Teks WhatsApp dari template aktif, tanpa baris kuota. */
+  /** Paket memuat QR check-in: halaman undangan membuat QR dari nama di `?to=`. */
+  hasQrCheckin: boolean;
+  /** Teks WhatsApp dari template aktif, tanpa baris jumlah pax. */
   buildWaText: (guestName: string) => string;
 }
 
@@ -20,7 +22,7 @@ interface ManualGuestLinkCardProps {
  * Tautan personal tanpa mencatat tamu: nama di parameter `?to=` dibaca undangan untuk sampul dan isian RSVP.
  * Nama yang diketik tidak disimpan ke database.
  */
-export function ManualGuestLinkCard({ invitation, buildWaText }: ManualGuestLinkCardProps) {
+export function ManualGuestLinkCard({ invitation, hasQrCheckin, buildWaText }: ManualGuestLinkCardProps) {
   const feedback = useFeedback();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -140,7 +142,10 @@ export function ManualGuestLinkCard({ invitation, buildWaText }: ManualGuestLink
           )}
 
           <p className="text-[11px] text-stone-500 leading-relaxed">
-            Nama ini hanya dipakai untuk tautan dan pesan WhatsApp (memakai template WA Anda, tanpa baris kuota): tidak disimpan, tidak masuk statistik, dan tidak membuat tiket QR check-in. Untuk tamu yang perlu tiket QR atau status kirim, gunakan <span className="font-bold text-stone-700">Tambah Tamu</span>.
+            {hasQrCheckin
+              ? "Tamu dari tautan ini tetap mendapat QR check-in di undangannya. Saat dipindai resepsionis, namanya otomatis tercatat sebagai tamu kategori Umum. Nama yang Anda ketik di sini tidak disimpan; tamu baru masuk daftar setelah check-in. Pakai nama yang berbeda untuk setiap tamu. "
+              : "Nama yang Anda ketik di sini hanya dipakai untuk tautan dan pesan WhatsApp, dan tidak disimpan. "}
+            Untuk mengatur kategori atau melihat status kirim sebelum acara, gunakan <span className="font-bold text-stone-700">Tambah Tamu</span>.
           </p>
         </div>
       )}
