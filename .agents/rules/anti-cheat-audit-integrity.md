@@ -31,9 +31,9 @@ Agen dinyatakan **BERBUAT CURANG (CHEATING)** jika melakukan salah satu dari tin
 
 6. **Pembersihan Massal Berbasis String Pencarian (Blind String-Match Destruction):**
    - **DILARANG KERAS** menghapus kode secara massal hanya berdasarkan kecocokan string pencarian atau regex global.
-   - String pencarian (`grep_search`) **HANYA** berfungsi sebagai alat investigasi dan pemetaan, **BUKAN** alat eksekusi penghapusan.
+   - String pencarian (`Grep`) **HANYA** berfungsi sebagai alat investigasi dan pemetaan, **BUKAN** alat eksekusi penghapusan.
    - **Akar Risiko:** Pembersihan berbasis string rentan menghancurkan simbol, fungsi, atau variabel lain yang memiliki kemiripan nama atau prefix yang sama (contoh: menghapus `retention_account_days` berisiko merusak `retention_cleanup_days` atau `retention_order_days` jika dieksekusi secara string-match serakah).
-   - Setiap baris yang akan dihapus **WAJIB DIINSPEKSI KONTEKSNYA SECARA MANUAL (`view_file`)** dan hanya diubah melalui pemotongan bedah spesifik (`replace_file_content`).
+   - Setiap baris yang akan dihapus **WAJIB DIINSPEKSI KONTEKSNYA SECARA MANUAL (`Read`)** dan hanya diubah melalui pemotongan bedah spesifik (`Edit`). Padanan tool Antigravity ada di tabel `AGENTS.md`.
 
 ---
 
@@ -41,11 +41,11 @@ Agen dinyatakan **BERBUAT CURANG (CHEATING)** jika melakukan salah satu dari tin
 
 Setiap kali melakukan pembersihan, refactoring, atau audit fitur, Agen **WAJIB MENJALANKAN 5 LANGKAH LENGKAP** ini tanpa melompati satu langkah pun:
 
-### Langkah 1 — Pelacakan Simbol Total (`grep_search` Lintas Repositori)
+### Langkah 1 — Pelacakan Simbol Total (`Grep` Lintas Repositori)
 - Sebelum dan sesudah mengedit, cari seluruh kemunculan simbol, nama setting, atau komentar terkait di seluruh folder proyek.
 - Dilarang berasumsi sebuah setting hanya ada di satu tempat.
 
-### Langkah 2 — Inspeksi Baris Nyata Sebelum Menyentuh Kode (`view_file`)
+### Langkah 2 — Inspeksi Baris Nyata Sebelum Menyentuh Kode (`Read`)
 - Periksa baris sebelum dan sesudah area target untuk memahami konteks sebenarnya.
 - Dilarang melakukan *blind-replacement* tanpa membaca file aktual.
 
@@ -62,7 +62,7 @@ Setiap perubahan logika data wajib disinkronkan secara konsisten di seluruh 4 la
 
 ### Langkah 5 — Gerbang Bukti Empiris (Empirical Verification Gate)
 Sebelum menyatakan pekerjaan selesai kepada pengguna, Agen **WAJIB** menyajikan 3 bukti konkret dari log terminal:
-1. **Bukti Grep Bersih:** Output `grep_search` membuktikan simbol mati = 0 match.
+1. **Bukti Grep Bersih:** Output `Grep` membuktikan simbol mati = 0 match.
 2. **Bukti Query Database:** Output `psql` membuktikan tabel DB bersih dari row mati.
 3. **Bukti TypeScript Gate:** Output `npx tsc --noEmit` dengan Exit Code 0.
 

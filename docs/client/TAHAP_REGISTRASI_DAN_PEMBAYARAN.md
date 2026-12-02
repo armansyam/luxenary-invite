@@ -67,28 +67,30 @@ flowchart TD
 ## 3. Rincian Teknis per Tahap
 
 ### TAHAP 1: Daftar & Masuk Akun (Email + Kata Sandi + OTP 6-Digit SMTP)
-* **Halaman UI:** [`app/login/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/login/page.tsx)
+* **Halaman UI:** [`app/login/page.tsx`](../../app/login/page.tsx)
 * **Alur Daftar Akun Baru:**
   1. Klien mengisi Nama, Email, Kata Sandi (min. 8 karakter), dan Konfirmasi Kata Sandi.
   2. `POST /api/auth/otp/request` (`purpose: "CLIENT_REGISTER"`) mengirim kode OTP 6 digit melalui SMTP (beserta pengingat cek kotak masuk/Inbox dan folder Spam/Junk).
   3. Klien memasukkan OTP ➔ `POST /api/auth/register` memverifikasi OTP, menyimpan akun ke tabel `User` (`email` huruf kecil, `passwordHash` `bcrypt` cost 12, `role: "CLIENT"`), lalu otomatis masuk via `signIn("credentials", { portal: "CLIENT_PASSWORD", ... })`.
 * **Alur Masuk & Lupa Kata Sandi:**
-  - Masuk: `signIn("credentials", { portal: "CLIENT_PASSWORD", email, password, redirect: false })` diverifikasi oleh [`auth.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/auth.ts) (`bcrypt.compare` + `rateLimitDb`).
+  - Masuk: `signIn("credentials", { portal: "CLIENT_PASSWORD", email, password, redirect: false })` diverifikasi oleh [`auth.ts`](../../auth.ts) (`bcrypt.compare` + `rateLimitDb`).
   - Lupa Kata Sandi: `POST /api/auth/otp/request` (`purpose: "CLIENT_RESET_PASSWORD"`) ➔ `POST /api/auth/reset-password` menetapkan sandi baru.
   - NextAuth menerbitkan cookie sesi JWT (`__Secure-authjs.session-token`) dan mengarahkan browser ke `/onboarding` (atau `callbackUrl` internal aman).
 
 ---
 
 ### TAHAP 2: Pengecekan Keaktifan Akun (Onboarding Hub & Hard Payment Barrier)
-* **Halaman UI:** [`app/onboarding/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/onboarding/page.tsx)
-* **API Backend:** `GET /api/client/onboarding-state` ([`app/api/client/onboarding-state/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/client/onboarding-state/route.ts))
-* **Prinsip Gerbang Mutlak (*Hard Payment Barrier*):**
-  Pengguna yang belum memiliki pesanan `PAID` **mustahil** dapat mengakses `/dashboard` atau membuat draf undangan baru. Jika membuka rute dashboard secara langsung, pengguna akan dicegat dan diarahkan ke rute yang sesuai di bawah.
-* **Logika Keputusan:**
-  1. Cek apakah ada record di tabel `Invitation` untuk user ini:
-     - Jika **ADA** ➔ Return `redirectUrl: "/dashboard"`, `hasPaidOrder: true`.
-  2. Cek apakah ada record transaksi `PAID` di tabel `Order` (belum selesai setup):
-     - Jika **ADA** ➔ Return `redirectUrl: "/dashboard/setup?order=ID&plan=PLAN"`, `hasPaidOrder: true`.
+* **Halaman UI:** [`app/onboarding/page.tsx`](../../app/onboarding/page.tsx)
+* **API Backend:** `GET /api/client/onboarding-state` ([`app/api/client/onboarding-state/route.ts`](../../app/api/client/onboarding-state/route.ts))
+* **Gerbang Pembayaran:**
+  Tanpa order `PAID`, klien hanya bisa memakai satu Draf Gratis (ber-watermark, `POST /api/client/invitations/free-draft`). Membuat undangan berbayar, menerbitkan (`PUBLISHED`), dan fitur paket ditolak HTTP 403 tanpa order lunas. Dispatcher di bawah menentukan tujuan setelah login.
+* **Logika Keputusan (urutan sesuai `app/api/client/onboarding-state/route.ts`):**
+  1. Ada order `PAID` jenis `NEW` yang belum punya undangan:
+     - ➔ `step: "PAID_NEED_SETUP"`, `redirectUrl: "/dashboard/setup?order=ID&plan=PLAN"`, `hasPaidOrder: true`.
+  2. Ada undangan berbayar (`isFreeDraft = false`):
+     - ➔ `step: "COMPLETED"`, `redirectUrl: "/dashboard"`, `hasPaidOrder: true`.
+  2b. Hanya punya Draf Gratis:
+     - ➔ `step: "FREE_DRAFT"`, `redirectUrl: "/dashboard/invitation/<id>"`, `hasPaidOrder: false`, `hasFreeDraft: true`.
   3. Cek apakah ada record transaksi di tabel `Order`:
      - Jika **TIDAK ADA SAMA SEKALI** (Akun baru belum bayar) ➔ Return **`redirectUrl: "/packages"`**, `hasPaidOrder: false`.
      - Jika ada transaksi masih `PENDING`:
@@ -100,7 +102,7 @@ flowchart TD
 ---
 
 ### TAHAP 3: Pemilihan Paket Undangan
-* **Halaman UI:** [`app/packages/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/packages/page.tsx)
+* **Halaman UI:** [`app/packages/page.tsx`](../../app/packages/page.tsx)
 * **Data Dinamis:** Diambil dari endpoint `GET /api/public/settings` (kunci per tier di `admin_settings`, mis. `desc_tier1`, `features_tier1`, `capabilities_tier1`).
 * **Pilihan Paket:**
   - **Serenade (`TIER_1`):** paket dasar, tanpa kapabilitas tambahan pada bawaan seed.
@@ -117,9 +119,9 @@ flowchart TD
 ---
 
 ### TAHAP 4: Kasir Checkout
-* **Halaman UI:** [`app/checkout/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/checkout/page.tsx)
+* **Halaman UI:** [`app/checkout/page.tsx`](../../app/checkout/page.tsx)
 * **Inisialisasi Invoice:**
-  - Halaman kasir memanggil `POST /api/orders/create` ([`app/api/orders/create/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/orders/create/route.ts)).
+  - Halaman kasir memanggil `POST /api/orders/create` ([`app/api/orders/create/route.ts`](../../app/api/orders/create/route.ts)).
   - Membuat transaksi baru di tabel `Order` dengan `status: "PENDING"`.
 * **Proteksi Siklus Transaksi Pending (Single Active Order per User):**
   - Klien yang bolak-balik antara `/packages` dan `/checkout` untuk mengubah paket (misal dari Serenade ke Eternity) **TIDAK AKAN** melipatgandakan invoice di database.
@@ -143,7 +145,7 @@ flowchart TD
 ---
 
 ### TAHAP 5: Proses Pembayaran QRIS (Metode Utama)
-* **API Checkout:** `POST /api/payments/checkout` ([`app/api/payments/checkout/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/payments/checkout/route.ts))
+* **API Checkout:** `POST /api/payments/checkout` ([`app/api/payments/checkout/route.ts`](../../app/api/payments/checkout/route.ts))
 * **Alur Eksekusi:**
   1. Klien menekan tombol *"Bayar via QRIS"*.
   2. Server memanggil driver gateway `midtrans`.
@@ -156,7 +158,7 @@ flowchart TD
   5. Pengguna membuka aplikasi m-Banking (BCA Mobile, Livin Mandiri, BRImo, BNI) atau e-Wallet (GoPay, OVO, Dana, ShopeePay) di HP mereka, lalu memindai kode QRIS tersebut.
   6. **Deteksi Realtime Tanpa Reload (Server-Sent Events):**
      - Browser klien mendengarkan streaming event dari:  
-       [`app/api/payments/status-stream/[orderId]/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/payments/status-stream/%5BorderId%5D/route.ts).
+       [`app/api/payments/status-stream/[orderId]/route.ts`](../../app/api/payments/status-stream/%5BorderId%5D/route.ts).
   7. **Konfirmasi Masuk (Webhook Gateway):**
      - Server gateway mengirim sinyal Webhook ke endpoint sistem (`/api/webhook/midtrans`).
      - Sistem memvalidasi signature hash resmi dari gateway.
@@ -238,7 +240,7 @@ flowchart TD
 
 ---
 
-### TAHAP 6: Eksekusi Pasca-Bayar & Aktivasi Layanan ([`lib/upgradeHelper.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/upgradeHelper.ts))
+### TAHAP 6: Eksekusi Pasca-Bayar & Aktivasi Layanan ([`lib/upgradeHelper.ts`](../../lib/upgradeHelper.ts))
 
 Setiap kali transaksi disetujui lunas (baik otomatis via Webhook QRIS maupun manual via tombol persetujuan Admin), sistem mengeksekusi pipeline pasca-bayar:
 
@@ -247,7 +249,7 @@ Setiap kali transaksi disetujui lunas (baik otomatis via Webhook QRIS maupun man
 2. **Penegakan Arsitektur Single State (`purgeObsoleteUserOrders`):**
    - Otomatis mencari dan memusnahkan sisa draft/order usang non-PAID milik klien beserta seluruh file struknya di Cloudflare R2.
 3. **Pencabangan Tipe Order (`orderType`):**
-   - **`NEW`:** Transaksi paket pertama ➔ Mengarahkan klien masuk ke Formulir Setup Undangan ([`app/(client)/dashboard/setup/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/(client)/dashboard/setup/page.tsx)).
+   - **`NEW`:** Transaksi paket pertama ➔ Mengarahkan klien masuk ke Formulir Setup Undangan ([`app/(client)/dashboard/setup/page.tsx`](../../app/(client)/dashboard/setup/page.tsx)).
    - **`UPGRADE` (`applyUpgradePlan`):** Memperbarui `planType` pada order awal milik undangan sasaran (`linkedInvitationId` ➔ `invitation.orderId`) ke tier yang lebih tinggi (misal: Serenade ➔ Symphony).
     - **`GALLERY_EXTENSION` (`applyGalleryExtension`):** Menambahkan masa simpan foto kenangan tamu ke `galleryExpiresAt` pada undangan klien dan membuka kembali kunci unggah foto kenangan tamu (`memoriesUploadLocked: false`).
     - **`MEMORIES_TOPUP` (`applyMemoriesTopup`):** Menambahkan kuota foto kenangan tamu (`extraMemoriesQuota`) pada undangan klien.

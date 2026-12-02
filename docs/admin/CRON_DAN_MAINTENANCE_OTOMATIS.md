@@ -7,7 +7,7 @@ Dokumen ini membedah arsitektur operasional tugas terjadwal (*Scheduled Tasks / 
 
 ## 1. Arsitektur Pemeliharaan Otomatis
 
-Platform berjalan secara *autopilot* melalui 2 endpoint cron utama yang dipicu secara terjadwal:
+Crontab server memanggil 3 endpoint cron (`cleanup` 02:00, `backup` 03:00, `reconcile-payments` tiap 10 menit) lewat skrip di `scripts/`, ditambah `scripts/health-watch.sh` tiap menit. Diagram di bawah hanya menggambarkan cleanup dan backup; rekonsiliasi dijelaskan di butir 6 bagian 2.
 
 ```mermaid
 flowchart TD
@@ -47,8 +47,9 @@ Endpoint ini bertugas menjaga performa database dan kapasitas storage agar tetap
 
 ### A. Autentikasi & Keamanan
 - **Metode:** `POST`
-- **Header:** `Authorization: Bearer <CRON_SECRET>`
-- Endpoint menolak seluruh akses tanpa token rahasia yang sah (mencegah eksploitasi Denial of Service).
+- **Header:** `Authorization: Bearer <CRON_SECRET>` (crontab membacanya dari `data/.cron-auth`), **atau** sesi admin dengan izin modul `invitations`.
+- Permintaan tanpa salah satu dari keduanya ditolak 401. Di production tanpa `CRON_SECRET`, endpoint hanya terbuka untuk sesi admin.
+- `?dryRun=true` menjalankan cleanup tanpa mengubah data.
 
 ### B. Tahapan Pembersihan yang Dilakukan:
 1. **Pembersihan Siklus Hidup Terpadu & Urutan Aman Arsip (Single Unified Lifecycle Cleanup):**
@@ -81,7 +82,7 @@ Endpoint ini menjamin keselamatan data pengguna (*Disaster Recovery*) dengan mem
    Membaca nilai `backup_auto_enabled` dari tabel `AdminSetting`. Jika bernilai `false`, pencadangan otomatis dilewati secara aman.
 2. **Pembuatan Snapshot:**
    - Memanggil utilitas bawaan PostgreSQL `pg_dump` dengan koneksi langsung ke `DATABASE_URL`.
-   - Format penamaan file: `backup_auto_daily_YYYY-MM-DD_HH-mm-ss.sql` (atau `.backup`).
+   - Format penamaan file: `snapshot_YYYY-MM-DD_HH-mm-ss[_label]_<16 hex acak>.dump` (`pg_dump -F c`; pulihkan dengan `pg_restore`, bukan `psql`). Bagian acak membuat nama tidak bisa ditebak. Snapshot lama berekstensi `.sql`/`.backup` tetap dikenali, tetapi dump teks `.sql` tidak bisa dipulihkan dari menu admin.
    - Berkas disimpan di direktori aman yang ditentukan oleh setting `backup_path` (bawaan: `data/backups` di folder proyek).
 3. **Pembersihan Snapshot Lama (Rotasi Otomatis):**
    - Sistem membaca tanggal pembuatan berkas snapshot.
@@ -94,10 +95,13 @@ Endpoint ini menjamin keselamatan data pengguna (*Disaster Recovery*) dengan mem
 `deploy.sh` memasang dan menyelaraskan crontab ini otomatis pada setiap deploy; tidak perlu `crontab -e`. Bentuk yang dipasang (aplikasi di port 3001, secret dibaca dari `data/.cron-auth` ber-izin 600):
 
 ```cron
-0 2 * * * curl -s -X POST -H @/home/USER/luxenary-invite/data/.cron-auth http://localhost:3001/api/cron/cleanup > /dev/null 2>&1
+0 2 * * * PATH=/usr/local/bin:/usr/bin:/bin bash /home/USER/luxenary-invite/scripts/cron-cleanup.sh > /dev/null 2>&1
 0 3 * * * PATH=/usr/local/bin:/usr/bin:/bin bash /home/USER/luxenary-invite/scripts/cron-backup.sh > /dev/null 2>&1
+*/10 * * * * PATH=/usr/local/bin:/usr/bin:/bin bash /home/USER/luxenary-invite/scripts/cron-reconcile.sh > /dev/null 2>&1
 * * * * * PATH=/usr/local/bin:/usr/bin:/bin bash /home/USER/luxenary-invite/scripts/health-watch.sh
 ```
+
+Sumber kebenaran: blok crontab di `deploy.sh`. Hasil tiap skrip dicatat di `logs/cron-cleanup.log`, `logs/cron-backup.log`, dan `logs/cron-reconcile.log`. Di server replika (`LUX_SERVER_ROLE=replica`), cleanup, backup, dan rekonsiliasi tidak dipasang; yang dipasang hanya `health-watch.sh` dan `scripts/sync-shared-files.ts` (tiap menit).
 
 > **Catatan:** `/api/cron/backup` hanya menerima `POST`. Versi lama dokumen ini memakai `GET` dan port 3000, yang di produksi gagal diam-diam (keluaran curl dibuang), sehingga backup harian tidak pernah berjalan. Periksa dengan `crontab -l` dan `bash scripts/cron-backup.sh`.
 
@@ -105,6 +109,5 @@ Endpoint ini menjamin keselamatan data pengguna (*Disaster Recovery*) dengan mem
 
 ## 5. Pemeliharaan & Eksekusi Manual via Dashboard Admin
 
-Selain berjalan otomatis via crontab di atas, Super Admin juga dapat memicu kedua proses ini secara langsung dari antarmuka visual:
-1. **Pembersihan Manual:** Masuk ke menu **Admin > Settings > Tab System Maintenance** lalu klik tombol **"Jalankan Cleanup Sekarang"**.
-2. **Pencadangan Manual:** Masuk ke menu **Admin > Settings > Tab Database Backup** lalu klik tombol **"Buat Snapshot Database Sekarang"**. Admin juga dapat langsung mengunduh file `.sql` snapshot ke komputer lokal atau melakukan *Restore 1-Klik*.
+1. **Pembersihan Manual:** UI admin **tidak** punya tombol cleanup penuh. Jalankan `npm run cron:cleanup` di server, atau `POST /api/cron/cleanup` dengan sesi admin yang berizin. Yang ada di UI hanya tombol **"Daur Ulang (n)"** di tab Custom Domain (`POST /api/admin/subdomains/recycle`), yang melepas subdomain kedaluwarsa saja.
+2. **Pencadangan Manual:** Tab **Database Backup** (`components/admin/AdminDatabaseTab.tsx`) punya tombol **"Buat Snapshot Sekarang"**, tautan unduh snapshot `.dump` (`/api/admin/database/download`), dan restore dari berkas (safety backup dibuat otomatis sebelum data ditimpa).

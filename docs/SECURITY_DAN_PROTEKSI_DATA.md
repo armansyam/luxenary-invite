@@ -53,12 +53,12 @@ Mencegah serangan brute-force, spamming RSVP ucapan, dan pembebanan server berle
 
 ## 4. Lapisan 4: Enkripsi Kriptografi Dua Arah (`lib/pinEncryption.ts`)
 
-PIN 4-digit panitia resepsionis (`staffPin`) disimpan menggunakan standar enkripsi militer:
+PIN 4-digit panitia resepsionis (`staffPin`) disimpan terenkripsi dengan format `hex(iv):hex(authTag):hex(ciphertext)`:
 - **Algoritma:** `AES-256-GCM` (Galois/Counter Mode) terautentikasi.
 - **Vektor Inisialisasi (IV):** 16-byte cryptographically secure random bytes untuk setiap kali PIN disimpan.
 - **Authentication Tag:** 16-byte auth tag untuk mendeteksi apakah ciphertext di database pernah dimanipulasi atau di-tamper.
 - **Kunci Rahasia:** `PIN_ENCRYPTION_KEY` (64 karakter hex) yang disimpan di file `.env` server dan tidak pernah di-commit ke Git.
-- **Manfaat:** Jika terjadi kebocoran dump database (`.sql`), penyerang tidak akan bisa membaca PIN buku tamu pengantin.
+- **Manfaat:** Dump database yang bocor tanpa `PIN_ENCRYPTION_KEY` tidak membuka PIN panitia. Bila `.env` ikut bocor, PIN dapat didekripsi.
 
 ---
 

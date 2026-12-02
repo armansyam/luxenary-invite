@@ -10,7 +10,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Strict Agent Execution Protocol (Claude Code Standard)
 
-**Pemetaan tool:** baca file = `Read`, cari simbol/string = `Grep`, cari file = `Glob`, edit bedah = `Edit`, file baru = `Write`, perintah terminal = `Bash`. Aturan di bawah memakai nama tool Claude Code ini.
+**Pemetaan tool.** Aturan di repo ini dibaca Claude Code dan Antigravity. Aturan menyebut nama Claude Code; padanannya:
+
+| Tindakan | Claude Code | Antigravity |
+|---|---|---|
+| Baca file | `Read` | `view_file` |
+| Cari simbol/string | `Grep` | `grep_search` |
+| Cari file | `Glob` | `find_by_name` |
+| Edit bedah file yang sudah ada | `Edit` | `replace_file_content` / `multi_replace_file_content` |
+| Buat file baru | `Write` | `write_to_file` |
+| Perintah terminal | `Bash` | `run_command` |
 
 ## 1. Zero-Assertion & Anti-Fake Success Policy
 - **NO Hallucinated Success:** NEVER declare an issue fixed, working, or solved without providing concrete, empirical proof from actual tool execution logs (terminal exit code, typecheck output, or API response).

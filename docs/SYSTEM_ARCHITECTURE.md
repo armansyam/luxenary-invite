@@ -160,7 +160,7 @@
 │
 ├── prisma/
 │   ├── schema.prisma         # Skema database PostgreSQL 17 (29 model, 18 enum, 0 kolom legacy)
-│   ├── migrations/           # 45 migrasi kronologis (termasuk 20261122230000_schema_hardening_and_drop_legacy)
+│   ├── migrations/           # 47 migrasi kronologis (terakhir: 20261127223000_free_draft_unique_per_user)
 │   ├── defaultSettings.ts    # 124 pengaturan bawaan sistem
 │   └── seed.ts               # Script seed non-destruktif
 │
@@ -477,7 +477,7 @@ Ketika undangan telah berstatus `ARCHIVED`, dasbor klien secara otomatis beralih
    - **Paket tanpa `guest_memories`:** Pengunjung disajikan layar penutup resmi yang anggun (*Graceful Event Closed Page*) bertema dark luxury yang berisi ucapan terima kasih tulus dari kedua mempelai, tanpa diarahkan ke galeri kosong.
 2. **Fase Arsip (`ARCHIVED`)**, urutan keputusan admin:
    - **Prioritas 1 (Portofolio Admin):** bila undangan dijadikan portofolio (`hasPortfolio(slug)`), pengunjung dialihkan (*HTTP 307*) ke `/portfolio/[slug]`.
-   - **Prioritas 2 (Cold Storage NAS / Luxenary Vault):** bila NAS aktif, berkas arsip ada, dan masih dalam `nas_archive_retention_days` sejak acara utama, HTML mandiri disajikan langsung (HTTP 200) dan aset di-stream dari `/archives/[slug]/assets/[file]` ([lib/nasArchive.ts](./lib/nasArchive.ts)).
+   - **Prioritas 2 (Cold Storage NAS / Luxenary Vault):** bila NAS aktif, berkas arsip ada, dan masih dalam `nas_archive_retention_days` sejak acara utama, HTML mandiri disajikan langsung (HTTP 200) dan aset di-stream dari `/archives/[slug]/assets/[file]` ([lib/nasArchive.ts](../lib/nasArchive.ts)).
    - **Prioritas 3 (Fallback Beranda):** tanpa portofolio dan tanpa arsip yang berlaku (NAS nonaktif, belum ada, atau masa arsip habis), pengunjung dialihkan (*HTTP 307*) ke `/`.
    - Slug adalah gerbang tetap. Custom domain di-rewrite proxy ke slug. Subdomain (`/s/[subdomain]`) yang berstatus `ARCHIVED` atau melewati `subdomain_grace_days` dialihkan ke slug, dan subdomain dikembalikan ke pool.
 
@@ -594,10 +594,10 @@ Sistem menerapkan prinsip *Tiered Storage* untuk memisahkan beban operasional li
      - *Digital + Kado Fisik:* Kedua tab dimunculkan berdampingan secara harmonis.
 7. **All-Access Themes Model & Restrukturisasi Paket Estetis:**
    - **Nama Paket Estetis & Puitis:**
-     - **Serenade** (Dasar / Traditional - Intim & Esensial): Undangan digital berkelas, musik latar, RSVP online, bebas pilih seluruh 39 tema fisik, retensi terpadu standar.
+     - **Serenade** (Dasar / Traditional - Intim & Esensial): Undangan digital berkelas, musik latar, RSVP online, bebas pilih seluruh tema fisik, retensi terpadu standar.
      - **Symphony** (Menengah / Modern - Harmoni Pesta): Seluruh fitur Serenade + Sistem Resepsionis QR Check-In & Kamera Momen Tamu (Kapasitas 250 Foto Acara), retensi terpadu standar.
      - **Eternity** (Tertinggi / Premium - Mahakarya Abadi): Seluruh fitur Symphony + Integrasi Custom Domain (.com/.id) & Kamera Momen Tamu Kapasitas Besar (1.000 Foto Acara), retensi terpadu standar.
-   - **Pemisahan Estetika vs Kapabilitas:** Menghilangkan restriksi tema berbasis tier paket. Klien pada seluruh paket (Serenade, Symphony, Eternity) mendapatkan akses penuh tanpa batas ke seluruh katalog 39 tema fisik aktif.
+   - **Pemisahan Estetika vs Kapabilitas:** Menghilangkan restriksi tema berbasis tier paket. Klien pada seluruh paket (Serenade, Symphony, Eternity) mendapatkan akses penuh tanpa batas ke seluruh katalog tema fisik aktif.
    - **Diferensiasi Murni Fungsional:** Paket dibedakan secara objektif berdasarkan kapasitas operasional dan infrastruktur server:
      - Batas kapasitas tamu undangan (300 / 1.000 / Unlimited).
      - Sistem Resepsionis Check-In QR Code & PIN Keamanan panitia (Symphony & Eternity).
@@ -1115,8 +1115,8 @@ PATCH → terbit hanya bila audit lolos → compileAndSaveStaticDemo
       - Jika tamu scroll kembali ke atas memasuki `#home`, audio FAB kembali tersembunyi secara otomatis (`setControls(true, false)`).
     - **Sinkronisasi Baku Cetak Biru (Blueprint 1:1 Synchronization):**
       - Seluruh berkas cetak biru sistem dijaga 100% identik tanpa deviasi baris kode (*zero drift*):
-        1. [`themes/_blueprints/wedding/starter-blueprint.html`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/themes/_blueprints/wedding/starter-blueprint.html) (Master Sistem).
-        2. [`public/downloads/starter-blueprint.html`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/public/downloads/starter-blueprint.html) (File Unduhan Desainer di UI Admin).
+        1. [`themes/_blueprints/wedding/starter-blueprint.html`](../themes/_blueprints/wedding/starter-blueprint.html) (Master Sistem).
+        2. [`public/downloads/starter-blueprint.html`](../public/downloads/starter-blueprint.html) (File Unduhan Desainer di UI Admin).
       - Dilengkapi kustomisasi gaya seleksi kursor `::selection` dinamis berbasis `color-mix(in srgb, var(--primary) 30%, transparent)`.
     - **Ultra-Clean Outro Auto-Hide:** Saat tamu tiba di seksi penutup / outro footer paling bawah (`isNearBottom`), dock navigasi (`.bottom-dock`) dan kontrol mengambang (`.music-fab` / `#musicToggle`) otomatis tersembunyi (*autohide*) secara mutlak agar tampilan outro 100vh bebas gangguan visual dan bersih total. Seluruh kontrol akan meluncur masuk kembali (*reveal*) secara instan begitu tamu melakukan gestur scroll ke atas (`delta < -SCROLL_THRESHOLD`).
     - **Akar Masalah Kebocoran Visual (Visual Leak):** Pada peramban ponsel atau jaringan lambat, DOM HTML di-parse lebih cepat daripada unduhan berkas gambar cover pembuka (`landingCoverUrl`). Jika layar penutup (*cover screen*) memiliki gradasi transparan, seksi isi undangan di bawahnya (`.page-wrap`, profil mempelai, floating bar) sempat bocor terlihat sekejap (*flash of unstyled/underlying content*).
@@ -1231,10 +1231,10 @@ PATCH → terbit hanya bila audit lolos → compileAndSaveStaticDemo
       * Seluruh duplikasi file `background.webp` di `public/demo/{burgundy-royale, vintage-forest, starlit-dreams}/` telah dihapus permanen.
       * `globalBgUrl` di `lib/demoRegistry.ts` dinormalisasi menjadi string kosong `""` agar tema demo menampilkan keindahan ornamen fallback kanonikal tanpa memicu override `--custom-bg`.
     - **Gender-Adaptive Couple Framework & Anti-Desynchronization Architecture (`#couple`):**
-      * Engine ([lib/themeEngine.ts](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/themeEngine.ts) & [lib/demoRegistry.ts](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/demoRegistry.ts)) memancarkan token `firstGender` (`"groom"` / `"bride"`), `secondGender` (`"bride"` / `"groom"`), `firstPhotoUrl`, `secondPhotoUrl`, `firstGenderLabel`, `secondGenderLabel`, dan boolean `isGroomFirst`/`isBrideFirst`.
-      * Master template ([themes/wedding/traditional/makassar.html](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/themes/wedding/traditional/makassar.html) & starter blueprint) mengikat kartu profil ke class `.couple-{{firstGender}}` dan `.couple-{{secondGender}}`. Ornamen khas adat (seperti Badik Pria vs Dedaunan Wanita) diikat ke class CSS `.couple-groom` dan `.couple-bride`, sehingga berpindah posisi otomatis mengikuti orangnya tanpa risiko tertukar saat opsi `BRIDE_FIRST` diaktifkan.
+      * Engine ([lib/themeEngine.ts](../lib/themeEngine.ts) & [lib/demoRegistry.ts](../lib/demoRegistry.ts)) memancarkan token `firstGender` (`"groom"` / `"bride"`), `secondGender` (`"bride"` / `"groom"`), `firstPhotoUrl`, `secondPhotoUrl`, `firstGenderLabel`, `secondGenderLabel`, dan boolean `isGroomFirst`/`isBrideFirst`.
+      * Master template ([themes/wedding/traditional/makassar.html](../themes/wedding/traditional/makassar.html) & starter blueprint) mengikat kartu profil ke class `.couple-{{firstGender}}` dan `.couple-{{secondGender}}`. Ornamen khas adat (seperti Badik Pria vs Dedaunan Wanita) diikat ke class CSS `.couple-groom` dan `.couple-bride`, sehingga berpindah posisi otomatis mengikuti orangnya tanpa risiko tertukar saat opsi `BRIDE_FIRST` diaktifkan.
     - **Resolusi Miss-Colour Tombol Maps & Glassmorphism Depth Consistency:**
-      * Menghapus circular dependency `background: currentColor; color: var(--bg-dark);` pada [public/css/modules.css](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/public/css/modules.css) baris 351 yang menyebabkan teks tombol peta hilang saat hover (black-on-black).
+      * Menghapus circular dependency `background: currentColor; color: var(--bg-dark);` pada [public/css/modules.css](../public/css/modules.css) baris 351 yang menyebabkan teks tombol peta hilang saat hover (black-on-black).
       * Menyelaraskan seluruh kartu seksi acara (`.event-card`), amplop digital (`.gift-card`), reservasi (`.rsvp-form-box`), dan ucapan (`.wish-item`) ke formula glassmorphism seragam (`color-mix(in srgb, var(--theme-card) 65%, transparent); backdrop-filter: blur(14px)`).
       * Menyelaraskan ID countdown timer `id="cdMinutes"` & `id="cdSeconds"` dengan fallback dual-query di runtime JS.
 
@@ -1594,7 +1594,7 @@ Setiap tugas, sekecil apapun, HARUS mengikuti urutan ini:
 
 ```
 FASE 1: INVESTIGASI (TANPA MENGUBAH KODE)
-  a. Baca file yang relevan terlebih dahulu (view_file / grep_search)
+  a. Baca file yang relevan terlebih dahulu (Read / Grep; padanan Antigravity di AGENTS.md)
   b. Pahami konteks lengkap: siapa yang memanggil? Apa yang diharapkan?
   c. Identifikasi ROOT CAUSE, bukan gejala
   d. Periksa apakah ada pola serupa di kodebase yang sudah ada
@@ -1606,8 +1606,8 @@ FASE 2: PERENCANAAN (BUAT RENCANA JELAS)
   d. Untuk perubahan besar: buat implementation_plan.md dan minta approval
 
 FASE 3: IMPLEMENTASI (SURGICAL PRECISION)
-  a. Edit hanya baris yang diperlukan (replace_file_content / multi_replace)
-  b. TIDAK mengoverwrite file besar tanpa alasan (write_to_file hanya untuk file BARU)
+  a. Edit hanya baris yang diperlukan (Edit)
+  b. TIDAK mengoverwrite file besar tanpa alasan (Write hanya untuk file BARU)
   c. Satu perubahan per file secara serial jika ada ketergantungan
   d. Jalankan `npx tsc --noEmit` setelah setiap batch perubahan
 
@@ -2028,7 +2028,7 @@ Setiap inisialisasi tagihan ke Midtrans mengirimkan informasi komprehensif untuk
 - **Proteksi Tagihan Usang (*Superseded Order Guard*):**
   - Jika klien membuka tautan riwayat/bookmark invoice lama (`?order=OLD_ID`) padahal sudah memiliki tagihan baru dengan `orderType` yang sama:
     - API `GET /api/client/orders/[id]/status` mendeteksi `isSuperseded: true` dan menyertakan `activeOrderId`.
-    - Kasir [`app/checkout/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/checkout/page.tsx) otomatis melakukan *instant redirection* ke tagihan aktif terbaru (`/checkout?order=NEW_ID`).
+    - Kasir [`app/checkout/page.tsx`](../app/checkout/page.tsx) otomatis melakukan *instant redirection* ke tagihan aktif terbaru (`/checkout?order=NEW_ID`).
   - Endpoint `POST /api/client/orders/[id]/upload-proof` memblokir keras upaya pengunggahan bukti bayar pada order usang yang telah digantikan oleh order baru.
 
 ### 15.6 — Alur Transfer Bank Manual & Pengiriman Cloudflare R2
@@ -2040,9 +2040,9 @@ Setiap inisialisasi tagihan ke Midtrans mengirimkan informasi komprehensif untuk
   - Persetujuan admin di portal `/admin` seketika mengubah status menjadi `PAID` dan mengeksekusi `applyUpgradePlan` untuk mengaktifkan paket/add-on secara instan.
 
 ### 15.7 — Identitas Publik & Proteksi Hak Cipta Statis (Luxenary Public Identity Banner & DevTools Guard)
-- **Banner ASCII & Lisensi Eksklusif:** Setiap dokumen publik (Root Layout [`app/layout.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/layout.tsx), 16 master template [`themes/`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/themes), serta seluruh kompilasi demo statis [`public/demo/`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/public/demo)) dilengkapi komentar lisensi resmi di baris pertama dokumen.
+- **Banner ASCII & Lisensi Eksklusif:** Setiap dokumen publik (Root Layout [`app/layout.tsx`](../app/layout.tsx), 16 master template [`themes/`](../themes), serta seluruh kompilasi demo statis [`public/demo/`](../public/demo)) dilengkapi komentar lisensi resmi di baris pertama dokumen.
 - **Isolasi Brand & Dynamic Domain Penuh (Zero-Hardcode Whitelabel):** Seluruh antarmuka publik, modul tamu (Guest Moments, Receptionist Scanner), layout metadata, gateway invoice, dan fitur paket tidak lagi menggunakan nilai hardcode. Nama platform dan domain aktif diselesaikan secara dinamis melalui `admin_settings.platform_name` dan environment `NEXT_PUBLIC_ROOT_DOMAIN` / request host. Penamaan paket antar-tier, subjudul section harga homepage (`pricing_subtitle`), dan butir-butir fitur (`features_tier1`, `features_tier2`, `features_tier3`) diresolusi dinamis dari database tanpa pembatasan regex statis, sehingga perubahan di panel admin `/admin` langsung tampil apa adanya secara instan.
-- **Pipeline Kompilasi Otomatis:** Engine [`lib/renderTemplate.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/renderTemplate.ts) dan [`lib/staticPublisher.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/lib/staticPublisher.ts) menjamin setiap undangan yang dibake saat publish (`public/published/ids/[id].html`) maupun diakses di subdomain/custom domain secara otomatis menyertakan banner identitas dan skrip proteksi konsol sebelum tag `</body>`.
+- **Pipeline Kompilasi Otomatis:** Engine [`lib/renderTemplate.ts`](../lib/renderTemplate.ts) dan [`lib/staticPublisher.ts`](../lib/staticPublisher.ts) menjamin setiap undangan yang dibake saat publish (`public/published/ids/[id].html`) maupun diakses di subdomain/custom domain secara otomatis menyertakan banner identitas dan skrip proteksi konsol sebelum tag `</body>`.
 - **Kartu Notifikasi Penolakan Menetap (*Persistent Rejection Card*):**
   - Jika admin menolak bukti pembayaran di portal `/admin`, order tetap `status: "PENDING"`, bukti lama dihapus (`proofImageUrl` kosong), dan alasan dicatat di `rejectReason` sehingga klien dapat mengunggah ulang. Enum `OrderStatus` hanya `PENDING`/`PAID`/`EXPIRED`; nilai `FAILED` dihapus oleh migrasi `20261006100000_drop_order_status_failed` (baris lama: ditolak admin → `PENDING` + alasan tanpa bukti, gagal gateway → `EXPIRED`).
   - Kasir klien menampilkan kartu peringatan merah permanen tepat di atas formulir unggah ulang yang menampilkan alasan penolakan dari admin secara dinamis dan tidak hilang saat halaman di-refresh.
@@ -2644,7 +2644,7 @@ Diterapkan 18 Nov 2026, menggantikan rancangan folder bersama NFS/symlink yang t
    - Mencegah musik tema live preview bocor berputar di latar belakang saat beralih kembali ke tab **Form Data**.
    - Menghubungkan event `handleStudioTabClick("form")` dan `useEffect` unmount dengan pengiriman pesan `postMessage({ type: "LUX_PAUSE_AUDIO" })` serta *direct DOM `.pause()`* ke seluruh dokumen iframe aktif.
 4. **Sinkronisasi Rute Demo Tamu (`/demo/sharemoment` & `/demo/memories`):**
-   - `/demo/sharemoment` disinkronkan ke mesin kamera disposable modern ([`GuestMomentClient`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/components/features/GuestMomentClient.tsx)) lengkap dengan Web Audio shutter sound, 5 preset filter analog, date stamp retro, dan *opening showcase*.
+   - `/demo/sharemoment` disinkronkan ke mesin kamera disposable modern ([`GuestMomentClient`](../app/components/features/GuestMomentClient.tsx)) lengkap dengan Web Audio shutter sound, 5 preset filter analog, date stamp retro, dan *opening showcase*.
    - `/demo/memories` ditransformasikan dari model flat 1-foto menjadi arsitektur **Roll Stack (1 Card / Tamu)** berlapis fisik dengan badge jumlah foto dan modal lightbox swipe multi-foto yang terhubung dengan `sessionStorage` jepretan kamera demo.
 5. **Arsitektur Zero-Setup Unified Demo Sandbox (Otomasi Jalur Demo):**
    - Seluruh tema showroom (`/demo/[theme]`) mengarahkan tombol *"BUKA KAMERA KENANGAN"* ke `/demo/sharemoment?theme=[theme]`, tombol *"BUKA GALERI MOMEN LENGKAP"* ke `/demo/memories?theme=[theme]`, dan kartu tiket QR pass ke `/demo/receptionist`.
@@ -2836,11 +2836,11 @@ Platform mengonsolidasikan seluruh jenis perayaan ke dalam **3 Mode Struktural A
 ### 24.1 Gerbang Pembayaran Mutlak (*Hard Payment Barrier*)
 1. **Aturan Akses Dasbor Klien:**
    - Akses ke `/dashboard`, `/dashboard/invitation/[id]`, `/dashboard/guests`, `/dashboard/rsvp`, `/dashboard/moments`, dan `/dashboard/settings` **DIBLOKIR MUTLAK** bagi pengguna yang belum menyelesaikan transaksi (`status: PAID`).
-   - Penanganan pada level client component ([`app/(client)/dashboard/page.tsx`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/%28client%29/dashboard/page.tsx)) dan endpoint state ([`app/api/client/onboarding-state/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/client/onboarding-state/route.ts)):
+   - Penanganan pada level client component ([`app/(client)/dashboard/page.tsx`](../app/%28client%29/dashboard/page.tsx)) dan endpoint state ([`app/api/client/onboarding-state/route.ts`](../app/api/client/onboarding-state/route.ts)):
      - Pengguna tanpa pesanan $\rightarrow$ dialihkan otomatis ke `/packages`.
      - Pengguna dengan pesanan `PENDING` $\rightarrow$ dialihkan ke `/payment` (jika checkout terkonfirmasi) atau `/checkout`.
      - Hanya pengguna dengan pesanan `PAID` yang diizinkan masuk ke `/dashboard/setup` lalu ke `/dashboard`.
-2. **Aturan Backend Pembuatan Draf ([`app/api/client/invitations/create/route.ts`](file:///Users/macbookprom1/Documents/Project%20AmsDev/Luxenary-Invite/app/api/client/invitations/create/route.ts)):**
+2. **Aturan Backend Pembuatan Draf ([`app/api/client/invitations/create/route.ts`](../app/api/client/invitations/create/route.ts)):**
    - API memverifikasi kepemilikan record `Order` dengan `status: "PAID"`.
    - Jika order berbayar tidak ditemukan, request pembuatan draf langsung dibatalkan dengan **HTTP 403 Forbidden**. Tidak ada celah bagi pengguna belum bayar untuk membuat draf undangan.
 
@@ -3001,11 +3001,11 @@ Migrasi: `20260930045346_add_order_charged_amount` (kolom `orders.chargedAmount`
 
 ## 26. Matriks Fitur Tema (hasil render mesin nyata, 1 Oktober 2026)
 
-Katalog berisi **54 tema fisik mandiri** (33 Wedding: 12 modern, 6 minimalist, 15 traditional; 5 Birthday, 4 Khitan, 4 Aqiqah, 4 Wisuda, 4 General). Semuanya terbuka untuk semua paket (`TIER_1`, `TIER_2`, `TIER_3`); tema tidak punya harga maupun label premium (kolom `isPremium` dan `price` dihapus oleh migrasi `20261001120000_drop_theme_price_and_premium`, termasuk lencana "Premium" di pemilih tema klien). Paket (Serenade, Symphony, Eternity) dibedakan oleh kapabilitas fitur (`capabilities_tier1..3`, kuota roll kamera, retensi), bukan oleh tema; `minimalist`/`modern`/`traditional` adalah kategori gaya desain, bukan nama paket.
+Katalog saat ini berisi **81 tema master fisik** (34 `wedding`, 37 `personal`, 10 `event`; hitung ulang dengan `find themes -path themes/_blueprints -prune -o -name '*.html' -print | wc -l`). Semuanya terbuka untuk semua paket (`TIER_1`, `TIER_2`, `TIER_3`); tema tidak punya harga maupun label premium (kolom `isPremium` dan `price` dihapus oleh migrasi `20261001120000_drop_theme_price_and_premium`, termasuk lencana "Premium" di pemilih tema klien). Paket (Serenade, Symphony, Eternity) dibedakan oleh kapabilitas fitur (`capabilities_tier1..3`, kuota roll kamera, retensi), bukan oleh tema; `minimalist`/`modern`/`traditional` adalah kategori gaya desain, bukan nama paket.
 
 > *Catatan Evolusi:* Matriks pengukuran di bawah adalah hasil audit baseline 39 tema awal (1 Oktober 2026). Pada 3–5 November 2026, katalog diperluas menjadi **54 tema fisik mandiri** (penambahan 15 master berilustrasi non-wedding baru: `balonku`, `gala`, `riang`, `fajar`, `nur`, `sakinah`, `barakah`, `buaian`, `mungil`, `akademia`, `laurel`, `toga`, `forum`, `prakarsa`, `temu`) yang seluruhnya telah mengadopsi layout split desktop dan token dinamis, serta diperkaya oleh generator visual **Theme Builder Unlimited 3.0** di `/admin/theme-builder` (November 2026).
 
-Angka berikut diukur dengan merender seluruh 39 tema lewat `renderTemplateFile` (`lib/renderTemplate.ts`) memakai data berpenanda unik pada database uji, lalu memeriksa keluarannya. Pernyataan "seluruh tema" di bagian lain dokumen ini bersifat historis per tahap pengembangan; bagian inilah yang mencerminkan keadaan sekarang. Tidak ada error render pada 39 tema.
+Angka berikut diukur dengan merender seluruh 39 tema lewat `renderTemplateFile` (`lib/renderTemplate.ts`) memakai data berpenanda unik pada database uji, lalu memeriksa keluarannya. Pernyataan "seluruh tema" di bagian lain dokumen ini bersifat historis per tahap pengembangan. Matriks ini juga historis: hanya mencakup 39 tema per 1 Oktober 2026 dan belum diukur ulang untuk 81 tema saat ini. Tidak ada error render pada 39 tema itu.
 
 | Fitur | Jumlah tema | Tema yang tidak memilikinya |
 |---|---|---|
@@ -3080,7 +3080,7 @@ Diuji dengan `__tests__/unit/auditFixes20261014.test.ts` dan `__tests__/integrat
       3. *Rate Limit Resepsionis Sadar Wi-Fi Gedung (`app/api/receptionist/scan/route.ts`)*: pemisahan pre-auth per IP (`300/menit`) dan post-auth per undangan (`300/menit`) agar beberapa tablet panitia di satu NAT gedung tidak saling memblokir.
       4. *Eliminasi Query DB Ganda NextAuth (`auth.ts`)*: penyatuan sinkronisasi `role`/`permissions`/`id` pada callback `jwt()`.
       5. *Lazy PostgreSQL Subscriber + Anti Self-Echo (`lib/paymentEvents.ts`, `lib/sseEmitter.ts`)* & *Validasi Path Zero-Warning Turbopack (`lib/sharedFiles.ts`)*: subscriber `LISTEN payment_events` hanya aktif saat listener pertama dipasang (nol koneksi PG saat `next build`) dengan `INSTANCE_ID` dan `timer.unref()`; `applyRow` memvalidasi segmen path terhadap `SHARED_ROOTS` dengan `/*turbopackIgnore: true*/`.
-      6. *React Error Boundaries, Pelaporan Error API Lengkap, & Cron Failure Alerting*: menambahkan [app/error.tsx](app/error.tsx), [app/global-error.tsx](app/global-error.tsx), dan [app/not-found.tsx](app/not-found.tsx); melengkapi `routeError`/`forwardException` pada 7 rute API tersisa (`admin/cache/purge`, `client/invitations`, `client/invitations/[id]/memories`, `client/invitations/[id]/preview`, `client/subdomain/check`, `payments/qris/regenerate`, `public/resolve-custom-domain`); serta menambahkan `sendCronFailureAlertEmail` (`lib/mailer.ts`) yang memberi tahu `SUPER_ADMIN` secara otomatis saat cron backup/cleanup gagal atau mengalami partial failure.
+      6. *React Error Boundaries, Pelaporan Error API Lengkap, & Cron Failure Alerting*: menambahkan [app/error.tsx](../app/error.tsx), [app/global-error.tsx](../app/global-error.tsx), dan [app/not-found.tsx](../app/not-found.tsx); melengkapi `routeError`/`forwardException` pada 7 rute API tersisa (`admin/cache/purge`, `client/invitations`, `client/invitations/[id]/memories`, `client/invitations/[id]/preview`, `client/subdomain/check`, `payments/qris/regenerate`, `public/resolve-custom-domain`); serta menambahkan `sendCronFailureAlertEmail` (`lib/mailer.ts`) yang memberi tahu `SUPER_ADMIN` secara otomatis saat cron backup/cleanup gagal atau mengalami partial failure.
     - **Modularisasi 9 Berkas Monolith Utama & Catatan Rilis v1.1.0:**
       - `app/(admin)/admin/page.tsx` (**6.043 → 1.307 baris**, `-78%`) → `AdminOverviewTab.tsx`, `AdminThemesTab.tsx`, `AdminDemoStudioModal.tsx`.
       - `components/admin/AdminDemoStudioModal.tsx` (**2.677 → 526 baris**, `-80%`) → `components/admin/demoStudio/{DemoStudioContext,DemoVisualTab,DemoProfileTab,DemoStoriesTab,DemoNarrativesTab,DemoVendorsTab}.tsx`.
@@ -3142,3 +3142,7 @@ Diuji dengan `__tests__/unit/auditFixes20261014.test.ts` dan `__tests__/integrat
     - **Rekonsiliasi (`lib/paymentReconcile.ts`, `POST /api/cron/reconcile-payments`, `scripts/cron-reconcile.sh` tiap 10 menit):** order `PENDING`/`EXPIRED` yang sesi gateway-nya berakhir dalam 24 jam terakhir ditanyakan ke Midtrans; yang lunas dilunasi dan dipenuhi, yang nominalnya beda atau tidak aman dilunasi dicatat sekali di `webhook_logs` (`source = "reconcile"`) dan dikirim ke email `SUPER_ADMIN`.
     - **QR habis bukan tagihan habis:** notifikasi `expire` dari sesi aktif hanya menandai sesi QR habis selama `Order.expiredAt` belum lewat; QR baru dapat diterbitkan sampai batas hidup order (24 jam). Order tanpa `expiredAt` atau yang batasnya lewat tetap `EXPIRED`. Mengganti keputusan "sengaja tidak diubah" di butir 101.
     - **Jejak audit pengaturan (`POST /api/admin/settings`):** nilai dan `admin_audit_logs` (`UPDATE_SETTINGS`, nilai lama -> baru) disimpan dalam satu transaksi; kredensial hanya dicatat "diganti"/"dikosongkan".
+103. **Sertifikat `cname.luxvite.id`, pelepasan UpYu, dan perapian dokumentasi tahap 1 (2 Des 2026):**
+    - **Caddy:** sejak 17 Nov 2026, blok `upyu.my.id` ber-`tls internal` digabung Caddy dengan aturan `*.luxvite.id, luxvite.id` dan diurutkan di depan `cname.luxvite.id`, sehingga host CNAME itu memakai sertifikat CA internal. UpYu (proyek terpisah pemilik, layanan `upyu-portal` di port 8090) dilepas dari VPS atas perintah pemilik: layanan, baris cron, blok Caddy, dan foldernya dihapus. `cname.luxvite.id` kembali memakai sertifikat Let's Encrypt (sah sampai 1 Feb 2027); cadangan konfigurasi di `/etc/caddy/Caddyfile.bak-before-upyu-removal-20261202070143`.
+    - **Midtrans `order_id`:** diuji di Sandbox, `order_id` ditolak 406 hanya selama transaksinya pending dan diterima lagi setelah `cancel`. Komentar di `lib/gateways/midtrans.ts` yang menyebut penolakan permanen dibetulkan; akhiran `-r…` tetap dipakai agar notifikasi QR lama dapat dibedakan.
+    - **Dokumentasi:** 127 tautan `file:///Users/...` diganti tautan relatif (pemeriksaan: 183 tautan, 0 rusak). Nama tool di `.agents/rules` diseragamkan dengan tabel padanan Claude Code/Antigravity di `AGENTS.md`. Aturan browser di `audit-investigation-protocol.md` disamakan dengan `AGENTS.md` bagian 7. `docs/README.md` mendapat panduan cara membaca dokumen. Selisih dengan kode diperbaiki: crontab dan nama backup (`CRON_DAN_MAINTENANCE_OTOMATIS.md`), urutan dispatcher dan Draf Gratis (`TAHAP_REGISTRASI_DAN_PEMBAYARAN.md`), angka migrasi/tema, serta hitungan fitur 81 tema di `S-Invitation.md`.
