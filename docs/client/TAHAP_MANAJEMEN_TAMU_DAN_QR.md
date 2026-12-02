@@ -58,16 +58,18 @@ Setiap tamu yang tersimpan di dalam basis data memiliki atribut lengkap:
 Platform secara otomatis memetakan domain aktif undangan klien untuk menghasilkan URL yang valid:
 
 1. **Resolusi Domain:**
-   - Jika klien memasang Custom Domain aktif: `https://wedding-andi-siti.com/?to=Nama+Tamu`
-   - Jika klien menggunakan Subdomain: `https://andi-siti.luxvite.id/?to=Nama+Tamu`
-   - Jika menggunakan Path Slug standar: `https://luxvite.id/andi-siti?to=Nama+Tamu`
+   - Jika klien memasang Custom Domain aktif: `https://wedding-andi-siti.com/?to=Nama%20Tamu`
+   - Jika klien menggunakan Subdomain: `https://andi-siti.luxvite.id/?to=Nama%20Tamu`
+   - Jika menggunakan Path Slug standar: `https://luxvite.id/andi-siti?to=Nama%20Tamu`
 2. **URL Encoding Otomatis:**
-   Nama tamu secara otomatis di-encode (`encodeURIComponent`) agar gelar kehormatan, tanda koma, dan spasi dapat diakses secara sempurna oleh browser (misal: `?to=Prof.+Dr.+Bambang%2C+M.Sc.`).
+   Nama tamu di-encode dengan `encodeURIComponent` (spasi menjadi `%20`, koma `%2C`, `&` menjadi `%26`), misalnya `?to=Prof.%20Dr.%20Bambang%2C%20M.Sc.`.
 3. **Penyuntikan ke Halaman Undangan:**
    Saat link tersebut dibuka oleh tamu, parameter `?to=` ditangkap oleh rendering engine untuk:
    - Menulis nama tamu di kartu sampul depan.
    - Menghubungkan secara otomatis form RSVP dengan record tamu tersebut tanpa tamu perlu mengetik namanya kembali.
    - Menampilkan kuota pax dan nomor meja tamu secara personal.
+4. **Tautan tanpa daftar tamu (kartu di `/dashboard/guests`, `components/client/guests/ManualGuestLinkCard.tsx`):**
+   Klien tidak wajib mengisi Buku Tamu. Kartu lipat "Tautan tanpa daftar tamu" menunjukkan contoh `.../?to=Bapak%20Andi`; klien mengetik nama, lalu **Salin tautan** atau **Kirim ke WhatsApp** (`api.whatsapp.com/send`, pilih kontak sendiri). Pesan WhatsApp memakai template WA aktif, tetapi baris yang memuat `{kuota_tamu}` atau `{{GUEST_QUOTA}}` dibuang utuh, sehingga tidak ada jumlah orang yang tertulis (`renderWaText(..., omitQuotaLines)`). Nama tidak disimpan, tidak masuk statistik, dan tidak membuat tiket QR check-in. Sebelum undangan terbit, kartu hanya menampilkan contoh dengan alamat umum dan kedua tombolnya nonaktif. Kartu disembunyikan untuk Draf Gratis dan undangan yang selesai, diarsipkan, atau dinonaktifkan.
 
 ---
 
