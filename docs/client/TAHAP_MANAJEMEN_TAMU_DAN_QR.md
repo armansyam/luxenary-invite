@@ -32,6 +32,8 @@ flowchart TD
 
 ## 2. Struktur Data & Model Tamu (`Guest`)
 
+**Batas:** maksimal 5.000 tamu per undangan untuk semua paket (`MAX_GUESTS_PER_INVITATION` di `app/api/client/guests/route.ts` dan `guests/bulk/route.ts`). Nama tamu tidak boleh kembar dalam satu undangan (tanpa membedakan huruf besar/kecil). Draf Gratis tidak bisa menambah tamu (HTTP 403 `FREE_DRAFT_GUESTS_BLOCKED`).
+
 Setiap tamu yang tersimpan di dalam basis data memiliki atribut lengkap:
 
 | Kolom Database | Tipe Data | Keterangan |
@@ -40,7 +42,7 @@ Setiap tamu yang tersimpan di dalam basis data memiliki atribut lengkap:
 | `invitationId` | `String` | Relasi ke model `Invitation` |
 | `name` | `String` | Nama lengkap tamu (ditampilkan pada sampul: *"Kepada Yth. Bapak/Ibu..."*) |
 | `phone` | `String?` | Nomor WhatsApp tamu (format standar Indonesia: `08...` atau `628...`) |
-| `category` | `String?` | Kategori tamu (`VIP`, `KELUARGA`, `TEMAN_KANTOR`, `TEMAN_SEKOLAH`, `UMUM`) |
+| `category` | `String?` | Kategori tamu, teks bebas (bukan enum). Form tambah tamu menawarkan `VIP`, `KELUARGA`, `TEMAN`, `UMUM` (`components/client/guests/GuestPageModals.tsx`); impor massal memakai nilai dari berkas, bawaan `UMUM`. |
 | `qrToken` | `String? (unique)` | Token acak: UUID untuk tamu yang ditambah satu per satu, 16 karakter heksadesimal untuk impor massal. Dipakai sebagai kunci pencarian saat check-in disinkronkan ke server (lihat bagian 5) |
 | `waStatus` | `String` | Status pengiriman pesan (`PENDING`, `SENT`) |
 | `sessionInfo` | `String?` | Penanda sesi kehadiran tamu (misal: "Sesi 1: 10.00 - 12.00" atau "Akad & Resepsi") |

@@ -157,7 +157,7 @@ Menyimpan kredensial tim pengelola platform:
 
 #### 3. Tabel `admin_audit_logs`
 Mencatat seluruh aksi operasional administrator untuk kepatuhan audit keamanan (*Security & Compliance*):
-- `action` (String): Nama aksi (contoh: `APPROVE_ORDER`, `SUSPEND_INVITATION`, `RESTORE_DB`).
+- `action` (String): Nama aksi bebas (bukan enum). Contoh yang benar-benar ditulis kode: `APPROVE_MANUAL_ORDER`, `REJECT_MANUAL_ORDER`, `UPDATE_SETTINGS`, `LOCK_INVITATION`, `UNLOCK_INVITATION`, `DELETE_CLIENT`, `REMOTE_SESSION_START`, `MCP_TOOL_CALL`. Daftar lengkap: `grep -rhoE 'action: "[A-Z_]+"' app lib | sort -u`.
 - `details` (String, Nullable): Rincian perubahan data (JSON).
 - `ipAddress` (String, Nullable): Alamat IP asal request.
 
@@ -405,7 +405,7 @@ Laporan audit tutup buku keuangan bulanan yang terkunci:
 ### G. Entitas Konfigurasi, Piring Draf, OTP, Klaim Kado & Infrastruktur (`admin_settings`, `music_presets`, `rate_limit_counters`, `invitation_drafts`, `invitation_visits`, `gift_claims`, `email_otp_tokens`, `render_versions`, `shared_files`)
 
 #### 1. Tabel `admin_settings`
-Penyimpanan pasangan kunci-nilai untuk seluruh konfigurasi dinamis dari Admin Portal (brand, kontak, kredensial gateway, SMTP, tarif, gateway aktif `active_payment_gateway`, `retention_free_draft_days`, `free_draft_max_photos`, dan `theme_demo_*`):
+Penyimpanan pasangan kunci-nilai untuk seluruh konfigurasi dinamis dari Admin Portal (brand, kontak, kredensial gateway, SMTP, tarif, saluran pembayaran `payment_mode` (`GATEWAY`/`MANUAL`; kunci lama `active_payment_gateway` dihapus 20 Okt 2026), `retention_free_draft_days`, `free_draft_max_photos`, dan `theme_demo_*`):
 - `key` (String, Unique): Kunci pengaturan.
 - `value` (String): Nilai pengaturan.
 - `label` (String, Nullable): Label tampilan di Admin Portal.

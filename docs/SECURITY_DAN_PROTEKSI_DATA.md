@@ -43,10 +43,10 @@ Mencegah serangan brute-force, spamming RSVP ucapan, dan pembebanan server berle
 - **Mekanisme:** `rateLimitDb` berbasis **PostgreSQL atomic UPSERT** pada tabel `rate_limit_counters` (sinkron di seluruh worker PM2 tanpa perlu Redis eksternal; otomatis fallback memori saat unit test terisolasi).
 - **Ekstraksi IP Terpercaya (`getClientIp`):** Mencegah pemalsuan header `X-Forwarded-For` oleh klien.
 - **Aturan Batasan Utama:**
-  - Endpoint RSVP Tamu (`/api/public/rsvp`): Maksimal **10 request per menit** per IP dan **200 per menit** per undangan.
-  - Endpoint Upload Foto Tamu (`/api/public/memories/upload`): Dibatasi per IP + *PostgreSQL Advisory Transaction Lock* (`pg_advisory_xact_lock`) untuk mencegah kebocoran kuota foto saat unggahan serentak.
+  - Endpoint RSVP Tamu (`POST /api/public/rsvp`): **300 per menit** dan **3.000 per jam** per undangan, ditambah **3 per menit** per nama tamu pada undangan yang sama. Tidak ada batas per IP: tamu di lokasi acara sering berbagi Wi-Fi atau IP operator seluler. `GET` feed ucapan tidak dibatasi.
+  - Endpoint Upload Foto Tamu (`/api/public/memories/upload`): **180 per menit** per undangan dan **10 per menit** per email pengirim (tanpa batas per IP, alasan sama), ditambah *PostgreSQL Advisory Transaction Lock* (`pg_advisory_xact_lock`) untuk mencegah kebocoran kuota foto saat unggahan serentak.
   - Endpoint Scanner Resepsionis (`/api/receptionist/scan`): Rate limit sadar Wi-Fi gedung — **300 request per menit per IP** dan **300 request per menit per undangan** agar beberapa tablet panitia di satu NAT Wi-Fi venue tidak saling memblokir, disertai check-in atomik (`updateMany` + unique guard `P2002`).
-  - Endpoint Verifikasi PIN Panitia (`/api/receptionist/verify-pin`): Maksimal **5 percobaan per IP** dan **30 per undangan** dalam 15 menit.
+  - Endpoint Verifikasi PIN Panitia (`/api/receptionist/verify-pin`): Maksimal **5 percobaan per IP per undangan** dan **30 kegagalan per undangan** dalam 15 menit.
   - Endpoint Auth & OTP (`/api/auth/otp/request`, `/login`, `/partner`): Dibatasi ketat per IP & email untuk mencegah brute-force dan spam SMTP.
 
 ---

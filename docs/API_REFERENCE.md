@@ -184,9 +184,10 @@ Memerlukan autentikasi admin (`role: ADMIN` atau `SUPER_ADMIN`):
 | | `POST` | `/api/admin/theme-builder` | Membuat draf tema builder baru: menulis berkas master fisik di `themes/`, baris di `themes`, dan revisi awal di `theme_builder_revisions`. |
 | | `PUT` | `/api/admin/theme-builder` | Menyimpan spesifikasi builder, mengompilasi master fisik, mencatat revisi baru (maks. 30 per tema), dan memperbarui demo katalog jika aktif. |
 | | `POST` | `/api/admin/theme-builder/preview` | Merender pratinjau tema builder on-the-fly (`persona: demo|client`) tanpa menulis berkas fisik. |
-| | `POST` | `/api/admin/theme-builder/publish` | Memvalidasi audit master (`auditBuilderMaster`) dan mengaktifkan tema di katalog publik (`isActive: true`). |
-| | `GET` | `/api/admin/theme-builder/revisions?id={id}` | Mengambil daftar riwayat revisi draf tema yang tersimpan di `theme_builder_revisions`. |
-| | `POST` | `/api/admin/theme-builder/restore-revision` | Memulihkan spesifikasi tema ke titik snapshot revisi tertentu. |
+| | `PATCH` | `/api/admin/theme-builder` | Menerbitkan atau menarik tema dari katalog (`{ id, isActive }`). Terbit ditolak HTTP 422 beserta daftar `issues` bila `builderPublishIssues` menemukan masalah. Tidak ada rute `/publish` terpisah. |
+| | `GET` | `/api/admin/theme-builder?revisions={themeId}` | Daftar riwayat revisi tema (`theme_builder_revisions`). |
+| | `GET` | `/api/admin/theme-builder?revision={revisionId}` | Spesifikasi satu revisi. Untuk memulihkan, editor memuat spesifikasi ini lalu menyimpannya lewat `PUT`; tidak ada rute `/restore-revision`. |
+| | `POST` | `/api/admin/theme-builder/import` | Membaca berkas ekspor tema builder: gambar yang lolos verifikasi hash ditulis ke pustaka, lalu spesifikasi dikembalikan untuk dimuat editor sebagai rancangan baru. Tidak membuat tema. |
 | | `GET` / `POST` | `/api/admin/theme-builder/fonts` | Membaca katalog Google Fonts atau mengunduh & meng-cache berkas font `.woff2` secara lokal di server. |
 | | `GET` | `/api/admin/theme-builder/frame-window` | Memindai dan mengukur lubang transparan poligon jendela bingkai foto dari pustaka ornamen. |
 | | `POST` / `DELETE` | `/api/admin/theme-builder/assets` | Mengunggah ornamen/tekstur baru ke pustaka (PNG dikonversi ke WebP) atau menghapus aset yang tidak sedang digunakan tema. |

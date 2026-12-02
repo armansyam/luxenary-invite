@@ -55,9 +55,10 @@ Panel atas halaman menyajikan 4 metrik operasional terpenting:
 Ketika tamu memindai barcode di meja resepsi atau membuka `/sharemoment`, mereka disambut oleh kartu sambutan digital (*Opening Card*) yang ramah tanpa memaksa izin kamera seketika:
 
 - **Pilihan 3 Gaya Tata Letak (`memoriesOpeningLayout`):**
-  1. `POLAROID_MINIMAL` (*Vintage Polaroid*): Kertas foto polaroid instan vintage dengan aksen pin jarum, tanggal acara, dan tombol kapsul minimalis.
-  2. `VINTAGE_FILM` (*35mm Negative Strip*): Rol film analog Kodak/Fujifilm klasik dengan lubang sprocket film, penghitung frame, dan stempel oranye.
-  3. `MODERN_ELEGANT` (*Dark Luxury Gold*): Kanvas *glassmorphism* malam elegan berpadu aksen emas hangat dan tipografi mewah.
+  Nilai yang sah didefinisikan di `OPENING_LAYOUTS` (`components/client/moments/presets.ts`); bawaannya `editorial_showcase`.
+  1. `editorial_showcase` (*Editorial Showcase*, bawaan): layar bersih dengan foto potret lengkung 4:5, tipografi serif, dan tombol kapsul gelap.
+  2. `cinematic_hero` (*Cinematic Hero*): foto pasangan layar penuh dengan gradien sinematik dan kartu *glassmorphism* mengambang.
+  3. `polaroid_nostalgia` (*Polaroid Nostalgia*): bingkai foto polaroid miring dengan stempel tanggal oranye retro.
 - **Teks Petunjuk Tamu Kustom (`memoriesCardInstruction`):**
   Pengantin dapat menuliskan pesan personal bagi para tamu (contoh: *"Abadikan momen candid penuh tawa Anda bersama kami hari ini!"*).
 - **Sinkronisasi Dua Arah:**
