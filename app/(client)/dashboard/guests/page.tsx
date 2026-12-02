@@ -11,6 +11,7 @@ import { getPrimaryEvent } from "@/lib/lifecycleDates";
 import { useClientInvitation } from "@/components/client/ClientInvitationContext";
 
 import { GuestPageModals } from "@/components/client/guests/GuestPageModals";
+import { ManualGuestLinkCard } from "@/components/client/guests/ManualGuestLinkCard";
 interface Guest {
   id: string;
   name: string;
@@ -546,7 +547,7 @@ export default function GuestsPage() {
       ? "Akad & Resepsi"
       : (getPrimaryEvent(invitationData.eventData) as { title?: string } | null)?.title || "Acara Utama";
 
-  const renderWaText = (guestName: string, guestLimit: number = 2, sessionInfo: string = defaultSessionInfo) => {
+  const renderWaText = (guestName: string, guestLimit: number = 2, sessionInfo: string = defaultSessionInfo, omitQuotaLines = false) => {
     const isWedding = !invitationData?.eventType || invitationData.eventType === "WEDDING";
     const names = participantNames(invitationData?.eventType, invitationData?.participantsJson);
     const displayName = resolveInvitationDisplayName(invitationData);
@@ -573,7 +574,16 @@ export default function GuestsPage() {
       ? resolved.url
       : "[Tautan resmi aktif otomatis setelah undangan dipublikasikan]";
 
-    return currentTemplate
+    // Kiriman tanpa daftar tamu tidak punya kuota; baris yang menyebut kuota dibuang utuh agar tidak tertulis jumlah orang.
+    const template = omitQuotaLines
+      ? currentTemplate
+          .split("\n")
+          .filter((line) => !/\{kuota_tamu\}|\{\{GUEST_QUOTA\}\}/.test(line))
+          .join("\n")
+          .replace(/\n{3,}/g, "\n\n")
+      : currentTemplate;
+
+    return template
       // Format client: {nama_tamu}, {link_undangan}, dll
       .replace(/{nama_tamu}/g, guestName)
       .replace(/{link_undangan}/g, fullGuestUrl)
@@ -914,6 +924,10 @@ export default function GuestsPage() {
           </div>
         );
       })()}
+
+      {invitationData && !isGuestMutationBlocked && (
+        <ManualGuestLinkCard invitation={invitationData} buildWaText={(guestName) => renderWaText(guestName, undefined, undefined, true)} />
+      )}
 
       {/* Quick Summary Counter Bar (Clickable Filter Cards); di HP angka yang sama sudah tampil di tab status */}
       <div className="hidden sm:grid grid-cols-3 gap-3">
