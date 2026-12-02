@@ -693,6 +693,9 @@ export default function GuestsPage() {
     invitationData?.status === "ARCHIVED" ||
     invitationData?.status === "TAKEN_DOWN";
   const isGuestMutationBlocked = Boolean(invitationData?.isFreeDraft || isArchivedOrTakenDown);
+  const planType = (invitationData?.order?.planType || invitationData?.planType || "TIER_1").toUpperCase();
+  const planPackage = platformPackages.find((p: any) => p.id === planType);
+  const hasQrCheckin = planPackage ? planPackage.capabilities?.includes("qr_checkin") : (planType === "TIER_2" || planType === "TIER_3");
 
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3 font-sans pb-20">
@@ -844,9 +847,6 @@ export default function GuestsPage() {
 
       {/* Portal Resepsionis & Check-In Meja Tamu (Hari H) */}
       {(() => {
-        const plan = (invitationData?.order?.planType || invitationData?.planType || "TIER_1").toUpperCase();
-        const pkg = platformPackages.find((p: any) => p.id === plan);
-        const hasQrCheckin = pkg ? pkg.capabilities?.includes("qr_checkin") : (plan === "TIER_2" || plan === "TIER_3");
         if (!hasQrCheckin) return null;
 
         return (
@@ -926,7 +926,7 @@ export default function GuestsPage() {
       })()}
 
       {invitationData && !isGuestMutationBlocked && (
-        <ManualGuestLinkCard invitation={invitationData} buildWaText={(guestName) => renderWaText(guestName, undefined, undefined, true)} />
+        <ManualGuestLinkCard invitation={invitationData} hasQrCheckin={Boolean(hasQrCheckin)} buildWaText={(guestName) => renderWaText(guestName, undefined, undefined, true)} />
       )}
 
       {/* Quick Summary Counter Bar (Clickable Filter Cards); di HP angka yang sama sudah tampil di tab status */}
