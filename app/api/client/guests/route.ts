@@ -8,8 +8,6 @@ import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { cleanGuestName, cleanGuestTextFields, guestQuotaFrom } from "@/lib/guestInput";
 
-const MAX_GUESTS_PER_INVITATION = 5000;
-
 export async function POST(req: Request) {
   try {
     const session = await auth();
@@ -61,11 +59,6 @@ export async function POST(req: Request) {
     // Duplicate Name Validation: QR, RSVP, dan resepsionis mencocokkan nama tanpa membedakan huruf besar/kecil.
     const trimmedName = cleanGuestName(name)!;
     const guest = await withGuestNameLock(invitationId, async (tx) => {
-      const currentCount = await tx.guest.count({ where: { invitationId } });
-      if (currentCount >= MAX_GUESTS_PER_INVITATION) {
-        throw new HttpError(400, `Jumlah tamu mencapai batas maksimal ${MAX_GUESTS_PER_INVITATION.toLocaleString("id-ID")} tamu per undangan.`);
-      }
-
       const existingGuest = await tx.guest.findFirst({
         where: {
           invitationId,

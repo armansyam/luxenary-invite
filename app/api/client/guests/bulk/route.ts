@@ -2,14 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { cleanGuestName, cleanGuestTextFields, guestQuotaFrom } from "@/lib/guestInput";
-import { HttpError, routeError } from "@/lib/routeError";
+import { routeError } from "@/lib/routeError";
 import { readJsonBody } from "@/lib/requestBody";
 import { withGuestNameLock } from "@/lib/guestNameLock";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
-
-const MAX_GUESTS_PER_INVITATION = 5000;
 
 export async function POST(req: NextRequest) {
   try {
@@ -118,13 +116,6 @@ export async function POST(req: NextRequest) {
         takenNames.add(key);
         return true;
       });
-      if (existing.length + uniqueRows.length > MAX_GUESTS_PER_INVITATION) {
-        const remaining = Math.max(0, MAX_GUESTS_PER_INVITATION - existing.length);
-        throw new HttpError(
-          400,
-          `Total tamu melebihi batas maksimal ${MAX_GUESTS_PER_INVITATION.toLocaleString("id-ID")} tamu per undangan (sisa kuota: ${remaining} tamu).`,
-        );
-      }
       return tx.guest.createMany({ data: uniqueRows });
     });
 
