@@ -171,20 +171,20 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
 
             <div className="space-y-2">
               <span className="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-[var(--mg-accent)] text-[10px] font-mono uppercase tracking-widest rounded-full font-bold">
-                Kamar Gelap Digital Aktif
+                Galeri Belum Dibuka
               </span>
               <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[var(--mg-text)] tracking-wide">
-                Foto Sedang Dicuci &amp; Dicetak
+                Foto Ditampilkan Setelah Acara
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--mg-text-muted)] leading-relaxed max-w-md mx-auto pt-1 font-serif italic">
-                &ldquo;Sesuai konsep kamera disposable retro, seluruh momen candid yang diabadikan oleh para tamu sedang diproses secara rahasia dan akan dibuka serentak setelah acara resepsi selesai.&rdquo;
+              <p className="text-xs sm:text-sm text-[var(--mg-text-muted)] leading-relaxed max-w-md mx-auto pt-1">
+                Semua foto dari tamu sudah tersimpan dan akan tampil bersamaan di galeri ini setelah acara selesai. Anda tetap bisa memotret sekarang.
               </p>
             </div>
 
             {/* Status Jam Buka */}
             <div className="p-4 bg-[var(--mg-surface-muted)] border border-[var(--mg-border)] rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <div className="text-left">
-                <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--mg-text-subtle)] block">Jadwal Rilis Galeri:</span>
+                <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--mg-text-subtle)] block">Galeri dibuka:</span>
                   {eventEndTime
                     ? `${formatDateInEventTimezone(eventEndTime, eventTimezone)} • ${formatTimeInEventTimezone(eventEndTime, eventTimezone)} ${eventTimezone}`
                     : "Setelah Resepsi Selesai"}

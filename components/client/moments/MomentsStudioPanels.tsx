@@ -444,7 +444,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3">
           <div>
             <h3 className="text-xs font-bold text-stone-900">Delayed Reveal<span className="hidden sm:inline"> (Kamar Gelap Bersama)</span></h3>
-            <p className="text-[11px] text-stone-500">Foto dicuci rahasia dan baru dirilis serentak saat seluruh acara selesai.</p>
+            <p className="text-[11px] text-stone-500">Foto tamu disembunyikan dari galeri dan baru tampil bersamaan setelah acara utama selesai.</p>
           </div>
           <div className="flex items-center justify-between gap-3 pt-2 border-t border-stone-100">
             <span className="text-xs text-stone-600 font-medium">
