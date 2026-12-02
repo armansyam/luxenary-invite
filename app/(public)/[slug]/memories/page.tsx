@@ -9,6 +9,7 @@ import { jsonForInlineScript } from "@/lib/safeJson";
 import { parseFeatureSettings } from "@/lib/featureSettings";
 import { formatDateInEventTimezone, formatTimeInEventTimezone, getPrimaryEventEnd, getPrimaryEventTimezone } from "@/lib/lifecycleDates";
 import { createHash } from "crypto";
+import { memoriesPaletteStyle } from "@/lib/memoriesPalette";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,8 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
 
   // ── 1. PARSE FEATURE SETTINGS & DELAYED REVEAL STATUS ──
   const fs = parseFeatureSettings(invitation.featureSettings);
+  // Galeri memakai palet yang sama dengan halaman kamera (tata letak Layar Pembuka pilihan klien).
+  const paletteStyle = memoriesPaletteStyle(fs.memoriesOpeningLayout);
 
   const isDelayedReveal = Boolean(fs.memoriesDelayedReveal);
   const eventEndTime = getPrimaryEventEnd(invitation.eventData);
@@ -136,12 +139,12 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
   // ── JIKA KAMAR GELAP DIGITAL MASIH AKTIF (DELAYED REVEAL) ──
   if (isDarkroomActive) {
     return (
-      <main className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between selection:bg-amber-500/30 select-none">
-        <header className="sticky top-0 z-40 bg-stone-950/85 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 py-3.5">
+      <main style={paletteStyle} className="min-h-screen bg-[var(--mg-bg)] text-[var(--mg-text)] flex flex-col justify-between selection:bg-amber-500/30 select-none">
+        <header className="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--mg-bg)_85%,transparent)] backdrop-blur-md border-b border-[var(--mg-border)] px-4 sm:px-6 py-3.5">
           <div className="w-full max-w-4xl mx-auto flex items-center justify-between">
             <Link
               href={invitationUrl}
-              className="text-xs font-semibold text-stone-300 hover:text-white flex items-center gap-1.5 transition"
+              className="text-xs font-semibold text-[var(--mg-text-muted)] hover:text-[var(--mg-text)] flex items-center gap-1.5 transition"
             >
               <span>Kembali ke Undangan</span>
             </Link>
@@ -156,37 +159,37 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
         </header>
 
         <section className="flex-1 flex items-center justify-center p-6 text-center">
-          <div className="max-w-lg w-full bg-stone-900/90 border border-amber-500/20 rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6 relative overflow-hidden">
+          <div className="max-w-lg w-full bg-[var(--mg-surface)] border border-amber-500/20 rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6 relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-amber-500 to-transparent animate-pulse" />
             
             {/* Animasi Ikon Film Roll Kamar Gelap */}
-            <div className="w-20 h-20 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400 shadow-lg shadow-amber-500/10">
+            <div className="w-20 h-20 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto text-[var(--mg-accent)] shadow-lg shadow-amber-500/10">
               <svg className="w-10 h-10 animate-spin" style={{ animationDuration: "12s" }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
 
             <div className="space-y-2">
-              <span className="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-mono uppercase tracking-widest rounded-full font-bold">
+              <span className="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-[var(--mg-accent)] text-[10px] font-mono uppercase tracking-widest rounded-full font-bold">
                 Kamar Gelap Digital Aktif
               </span>
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white tracking-wide">
+              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[var(--mg-text)] tracking-wide">
                 Foto Sedang Dicuci &amp; Dicetak
               </h1>
-              <p className="text-xs sm:text-sm text-stone-400 leading-relaxed max-w-md mx-auto pt-1 font-serif italic">
+              <p className="text-xs sm:text-sm text-[var(--mg-text-muted)] leading-relaxed max-w-md mx-auto pt-1 font-serif italic">
                 &ldquo;Sesuai konsep kamera disposable retro, seluruh momen candid yang diabadikan oleh para tamu sedang diproses secara rahasia dan akan dibuka serentak setelah acara resepsi selesai.&rdquo;
               </p>
             </div>
 
             {/* Status Jam Buka */}
-            <div className="p-4 bg-stone-950/70 border border-white/5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="p-4 bg-[var(--mg-surface-muted)] border border-[var(--mg-border)] rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <div className="text-left">
-                <span className="text-[10px] uppercase font-mono tracking-wider text-stone-500 block">Jadwal Rilis Galeri:</span>
+                <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--mg-text-subtle)] block">Jadwal Rilis Galeri:</span>
                   {eventEndTime
                     ? `${formatDateInEventTimezone(eventEndTime, eventTimezone)} • ${formatTimeInEventTimezone(eventEndTime, eventTimezone)} ${eventTimezone}`
                     : "Setelah Resepsi Selesai"}
               </div>
-              <div className="px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 rounded-xl text-[11px] font-mono font-bold text-amber-300">
+              <div className="px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 rounded-xl text-[11px] font-mono font-bold text-[var(--mg-accent)]">
                 {memories.length} Foto Terkumpul
               </div>
             </div>
@@ -209,15 +212,15 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
   // ── 3. RENDER GALERI UTAMA (OPSI B: MASONRY ROLL STACK) ──
   return (
     <main
-      className="min-h-screen bg-stone-950 text-stone-100 antialiased font-sans pb-24 selection:bg-amber-500/30 select-none"
-      style={{ WebkitTouchCallout: "none" }}
+      className="min-h-screen bg-[var(--mg-bg)] text-[var(--mg-text)] antialiased font-sans pb-24 selection:bg-amber-500/30 select-none"
+      style={{ ...paletteStyle, WebkitTouchCallout: "none" }}
     >
       {/* ── Top Navigation & Back Link ── */}
-      <header className="sticky top-0 z-40 bg-stone-950/85 backdrop-blur-md border-b border-white/10 px-3 sm:px-6 py-3.5">
+      <header className="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--mg-bg)_85%,transparent)] backdrop-blur-md border-b border-[var(--mg-border)] px-3 sm:px-6 py-3.5">
         <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between gap-4">
           <Link
             href={invitationUrl}
-            className="text-xs font-semibold text-stone-300 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
+            className="text-xs font-semibold text-[var(--mg-text-muted)] hover:text-[var(--mg-text)] flex items-center gap-1.5 transition cursor-pointer"
           >
             <span>Kembali ke Undangan</span>
           </Link>
@@ -235,13 +238,13 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
 
       {/* ── Hero Title Section ── */}
       <section className="px-4 pt-10 pb-6 text-center max-w-xl mx-auto">
-        <span className="text-xs tracking-[0.25em] text-amber-300/80 uppercase font-semibold font-mono block mb-2">
+        <span className="text-xs tracking-[0.25em] text-[var(--mg-accent)] uppercase font-semibold font-mono block mb-2">
           GUEST MOMENT GALLERY
         </span>
-        <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-wide mb-3">
+        <h1 className="text-3xl sm:text-4xl font-serif font-bold text-[var(--mg-text)] tracking-wide mb-3">
           {coupleName}
         </h1>
-        <p className="text-xs sm:text-sm text-stone-400 leading-relaxed max-w-md mx-auto font-serif italic">
+        <p className="text-xs sm:text-sm text-[var(--mg-text-muted)] leading-relaxed max-w-md mx-auto font-serif italic">
           &ldquo;Koleksi roll foto kenangan candid dan ucapan penuh kehangatan dari para tamu terkasih.&rdquo;
         </p>
       </section>
@@ -250,7 +253,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
       {shuffledStoryStacks.length > 0 && (
         <section className="w-full max-w-[1920px] mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-center gap-4 mb-3 px-1 text-center">
-            <span className="text-[11px] font-bold tracking-wider text-stone-400 uppercase font-mono flex items-center justify-center gap-1.5">
+            <span className="text-[11px] font-bold tracking-wider text-[var(--mg-text-muted)] uppercase font-mono flex items-center justify-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               Kontributor Roll Kenangan ({rollStacks.length})
             </span>
@@ -266,7 +269,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
                 <div
                   className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-amber-600 via-amber-400 to-amber-200 group-hover:scale-105 transition-transform duration-200 select-none shadow-md shadow-amber-500/10 relative"
                 >
-                  <div className="w-full h-full rounded-full overflow-hidden bg-stone-900 border-2 border-stone-950 pointer-events-none select-none">
+                  <div className="w-full h-full rounded-full overflow-hidden bg-[var(--mg-surface-muted)] border-2 border-[var(--mg-bg)] pointer-events-none select-none">
                     <img
                       src={stack.coverPhoto}
                       alt={stack.senderName}
@@ -278,12 +281,12 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
                     />
                   </div>
                   {stack.photoCount > 1 && (
-                    <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 bg-stone-900 border border-amber-400 text-amber-300 rounded-full text-[9px] font-mono font-bold">
+                    <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 bg-[var(--mg-surface)] border border-amber-400 text-[var(--mg-accent)] rounded-full text-[9px] font-mono font-bold">
                       {stack.photoCount}
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] text-stone-300 group-hover:text-white font-medium truncate max-w-[68px] text-center">
+                <span className="text-[11px] text-[var(--mg-text-muted)] group-hover:text-[var(--mg-text)] font-medium truncate max-w-[68px] text-center">
                   {stack.senderName.split(" ")[0]}
                 </span>
               </div>
@@ -295,15 +298,15 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
       {/* ── Masonry Media Grid: 1 Card per Guest Roll Stack (Opsi B) ── */}
       <section className="w-full max-w-[1920px] mx-auto px-3 sm:px-4 md:px-6 lg:px-8 pt-4">
         {rollStacks.length === 0 ? (
-          <div className="max-w-xl mx-auto p-12 sm:p-16 text-center rounded-[2rem] bg-gradient-to-b from-stone-900/90 to-stone-950 border border-white/5 mt-8 shadow-2xl relative overflow-hidden">
+          <div className="max-w-xl mx-auto p-12 sm:p-16 text-center rounded-[2rem] bg-[var(--mg-surface)] border border-[var(--mg-border)] mt-8 shadow-2xl relative overflow-hidden">
             <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-amber-500/20 to-transparent"></div>
-            <div className="w-20 h-20 rounded-full bg-stone-900 border border-white/5 flex items-center justify-center text-amber-500 mx-auto mb-5 shadow-inner">
+            <div className="w-20 h-20 rounded-full bg-[var(--mg-surface-muted)] border border-[var(--mg-border)] flex items-center justify-center text-[var(--mg-accent)] mx-auto mb-5 shadow-inner">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <h3 className="text-xl font-serif font-bold text-white tracking-wide mb-2">Kanvas Kenangan Masih Kosong</h3>
-            <p className="text-sm text-stone-400 leading-relaxed max-w-sm mx-auto mb-8 font-serif italic">
+            <h3 className="text-xl font-serif font-bold text-[var(--mg-text)] tracking-wide mb-2">Kanvas Kenangan Masih Kosong</h3>
+            <p className="text-sm text-[var(--mg-text-muted)] leading-relaxed max-w-sm mx-auto mb-8 font-serif italic">
               &quot;Jadilah orang pertama yang mengabadikan tawa, senyum, dan kebahagiaan di hari istimewa ini.&quot;
             </p>
             <Link
@@ -322,19 +325,19 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
               <div
                 key={stack.key}
                 data-stack-key={stack.key}
-                className="memory-clickable roll-stack-card break-inside-avoid rounded-2xl overflow-hidden bg-stone-900/90 border border-white/10 hover:border-amber-400/60 transition duration-300 shadow-lg hover:shadow-amber-500/10 group cursor-pointer relative"
+                className="memory-clickable roll-stack-card break-inside-avoid rounded-2xl overflow-hidden bg-[var(--mg-surface)] border border-[var(--mg-border)] hover:border-amber-400/60 transition duration-300 shadow-lg hover:shadow-amber-500/10 group cursor-pointer relative"
               >
                 {/* Efek Visual Tumpukan Foto Berlapis di Belakang */}
                 {stack.photoCount > 1 && (
-                  <div className="absolute -top-1 -right-1 inset-x-1 h-full bg-stone-800/80 rounded-2xl -z-10 border border-white/5 pointer-events-none" />
+                  <div className="absolute -top-1 -right-1 inset-x-1 h-full bg-[var(--mg-surface-muted)] opacity-80 rounded-2xl -z-10 border border-[var(--mg-border)] pointer-events-none" />
                 )}
                 {stack.photoCount > 2 && (
-                  <div className="absolute -top-2 -right-2 inset-x-2 h-full bg-stone-800/50 rounded-2xl -z-20 border border-white/5 pointer-events-none" />
+                  <div className="absolute -top-2 -right-2 inset-x-2 h-full bg-[var(--mg-surface-muted)] opacity-50 rounded-2xl -z-20 border border-[var(--mg-border)] pointer-events-none" />
                 )}
 
                 {/* Foto Sampul Roll */}
                 <div
-                  className="relative overflow-hidden bg-stone-900 select-none"
+                  className="relative overflow-hidden bg-[var(--mg-surface-muted)] select-none"
                 >
                   <img
                     src={stack.coverPhoto}
@@ -368,17 +371,17 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
                 </div>
 
                 {/* Info Tamu & Doa Tunggal (Bebas Duplikasi) */}
-                <div className="p-3 bg-stone-900/95 border-t border-white/5">
+                <div className="p-3 bg-[var(--mg-surface)] border-t border-[var(--mg-border)]">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-amber-400 truncate max-w-[130px] sm:max-w-[150px]">
+                    <span className="text-xs font-bold text-[var(--mg-accent)] truncate max-w-[130px] sm:max-w-[150px]">
                       {stack.senderName}
                     </span>
-                    <span className="text-[10px] text-stone-500 shrink-0 font-mono">
+                    <span className="text-[10px] text-[var(--mg-text-subtle)] shrink-0 font-mono">
                       {new Date(stack.latestCreatedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
                     </span>
                   </div>
                   {stack.message && (
-                    <p className="text-[11px] text-stone-300 mt-1 line-clamp-2 italic font-serif leading-relaxed">
+                    <p className="text-[11px] text-[var(--mg-text-muted)] mt-1 line-clamp-2 italic font-serif leading-relaxed">
                       &ldquo;{stack.message}&rdquo;
                     </p>
                   )}
@@ -411,7 +414,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
       >
         <div
           id="previewModalCard"
-          className="bg-[#121215] border border-stone-800 rounded-3xl overflow-hidden max-w-2xl w-full shadow-2xl relative animate-in zoom-in-95 duration-150 cursor-default"
+          className="bg-[var(--mg-surface)] border border-[var(--mg-border)] rounded-3xl overflow-hidden max-w-2xl w-full shadow-2xl relative animate-in zoom-in-95 duration-150 cursor-default"
         >
           {/* Tombol Tutup Minimalis */}
           <button
@@ -426,7 +429,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
           </button>
 
           <div id="previewModalContent" className="bg-black max-h-[65vh] flex items-center justify-center overflow-hidden relative"></div>
-          <div id="previewModalCaption" className="p-5 sm:p-6 bg-[#121215]"></div>
+          <div id="previewModalCaption" className="p-5 sm:p-6 bg-[var(--mg-surface)]"></div>
         </div>
       </div>
 
@@ -529,30 +532,30 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
             if (caption) {
               let capHtml = '<div class="flex items-center justify-between mb-2">';
               capHtml += '<div class="flex items-center gap-2">';
-              capHtml += '<h3 class="text-base font-bold text-white select-none">' + escapeHtml(activeStack.senderName) + '</h3>';
-              capHtml += '<span class="text-[10px] font-mono text-amber-400 bg-stone-900 border border-stone-800 px-2.5 py-0.5 rounded-full font-bold">' + (photoIdx + 1) + ' / ' + activeStack.photos.length + ' Roll</span>';
+              capHtml += '<h3 class="text-base font-bold text-[var(--mg-text)] select-none">' + escapeHtml(activeStack.senderName) + '</h3>';
+              capHtml += '<span class="text-[10px] font-mono text-[var(--mg-accent)] bg-[var(--mg-surface-muted)] border border-[var(--mg-border)] px-2.5 py-0.5 rounded-full font-bold">' + (photoIdx + 1) + ' / ' + activeStack.photos.length + ' Roll</span>';
               capHtml += '</div>';
-              capHtml += '<span class="text-xs text-stone-500 font-mono">' + new Date(photo.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) + '</span>';
+              capHtml += '<span class="text-xs text-[var(--mg-text-subtle)] font-mono">' + new Date(photo.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) + '</span>';
               capHtml += '</div>';
 
               // Pesan doa
               if (activeStack.message) {
-                capHtml += '<p class="text-sm text-stone-300 leading-relaxed font-serif italic text-left select-none">"' + escapeHtml(activeStack.message) + '"</p>';
+                capHtml += '<p class="text-sm text-[var(--mg-text-muted)] leading-relaxed font-serif italic text-left select-none">"' + escapeHtml(activeStack.message) + '"</p>';
               }
 
               // Deretan Thumbnail Roll jika foto > 1
               if (activeStack.photos.length > 1) {
-                capHtml += '<div class="flex items-center gap-2 mt-3 pt-3 border-t border-stone-800/80 overflow-x-auto pb-1">';
+                capHtml += '<div class="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--mg-border)] overflow-x-auto pb-1">';
                 activeStack.photos.forEach(function(p, pIdx) {
                   const isActive = pIdx === photoIdx;
-                  capHtml += '<button type="button" data-photo-idx="' + pIdx + '" class="roll-thumb-btn w-11 h-11 rounded-lg overflow-hidden shrink-0 border-2 transition ' + (isActive ? 'border-amber-400 scale-105 shadow-md shadow-amber-500/20' : 'border-white/10 opacity-50 hover:opacity-100') + '">';
+                  capHtml += '<button type="button" data-photo-idx="' + pIdx + '" class="roll-thumb-btn w-11 h-11 rounded-lg overflow-hidden shrink-0 border-2 transition ' + (isActive ? 'border-amber-400 scale-105 shadow-md shadow-amber-500/20' : 'border-[var(--mg-border)] opacity-50 hover:opacity-100') + '">';
                   capHtml += '<img src="' + escapeHtml(p.thumbnailUrl || p.mediaUrl) + '" class="w-full h-full object-cover pointer-events-none" />';
                   capHtml += '</button>';
                 });
                 capHtml += '</div>';
               }
 
-              capHtml += '<div class="mt-3 text-[11px] text-stone-500 flex items-center justify-between">';
+              capHtml += '<div class="mt-3 text-[11px] text-[var(--mg-text-subtle)] flex items-center justify-between">';
               capHtml += '<span>Geser (swipe) atau gunakan tombol panah ← / →</span>';
               capHtml += '<span class="font-mono">Esc untuk tutup</span>';
               capHtml += '</div>';

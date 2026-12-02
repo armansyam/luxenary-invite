@@ -94,6 +94,7 @@ Pengantin dapat mengunduh kartu panduan barcode siap cetak (`PrintableQRCardModa
 ## 3. Galeri Kenangan Publik (`/[slug]/memories`)
 
 Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
+- **Palet mengikuti Layar Pembuka (sejak 2 Des 2026):** warna galeri sama dengan halaman kamera dan ditentukan oleh `featureSettings.memoriesOpeningLayout`: `editorial_showcase` (bawaan) ivory terang, `polaroid_nostalgia` krem, `cinematic_hero` gelap. Nilainya hanya ditulis di `lib/memoriesPalette.ts` sebagai token `--mg-*`; galeri dan kamera (`GuestMomentClient`) memakai token itu. Area foto di lightbox tetap hitam di semua palet.
 - **Top Story Circles (Gaya Instagram Story):**
   Menampilkan 10 foto acak paling menarik dalam lingkaran interaktif di bagian atas halaman.
 - **Fluid Masonry Grid (`max-w-[1920px]`):**

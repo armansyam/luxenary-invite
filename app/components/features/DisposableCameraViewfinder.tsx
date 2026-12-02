@@ -208,17 +208,18 @@ export default function DisposableCameraViewfinder({
   const isPolaroid = openingLayout === "polaroid_nostalgia";
 
   const themeStyles = {
-    bg: isDarkTheme ? "bg-[#0c0a09] text-stone-100" : isPolaroid ? "bg-[#ede8df] text-stone-900" : "bg-[#f9f6f0] text-stone-900",
-    headerBg: isDarkTheme ? "bg-[#0c0a09]/90 border-white/10" : isPolaroid ? "bg-[#ede8df]/95 border-stone-300/80" : "bg-[#f9f6f0]/95 border-stone-200/80",
+    // Warna latar dari token --mg-bg (lib/memoriesPalette.ts) yang dipasang GuestMomentClient; galeri tamu memakai token yang sama.
+    bg: isDarkTheme ? "bg-[var(--mg-bg)] text-stone-100" : "bg-[var(--mg-bg)] text-stone-900",
+    headerBg: isDarkTheme ? "bg-[color-mix(in_srgb,var(--mg-bg)_90%,transparent)] border-white/10" : isPolaroid ? "bg-[color-mix(in_srgb,var(--mg-bg)_95%,transparent)] border-stone-300/80" : "bg-[color-mix(in_srgb,var(--mg-bg)_95%,transparent)] border-stone-200/80",
     headerBtn: isDarkTheme ? "bg-stone-900 border-white/10 text-stone-300 hover:text-white" : isPolaroid ? "bg-stone-300/70 border-stone-400/50 text-stone-800 hover:bg-stone-300" : "bg-stone-200/70 border-stone-300/60 text-stone-800 hover:bg-stone-200",
     viewfinderFrame: isDarkTheme ? "border-2 border-stone-800 shadow-2xl" : isPolaroid ? "border-4 border-stone-300/90 shadow-2xl" : "border-4 border-stone-200 shadow-2xl",
-    footerBg: isDarkTheme ? "bg-[#0c0a09] border-t border-white/5" : isPolaroid ? "bg-[#ede8df] border-t border-stone-300/80" : "bg-[#f9f6f0] border-t border-stone-200/80",
+    footerBg: isDarkTheme ? "bg-[var(--mg-bg)] border-t border-white/5" : isPolaroid ? "bg-[var(--mg-bg)] border-t border-stone-300/80" : "bg-[var(--mg-bg)] border-t border-stone-200/80",
     toolBtn: isDarkTheme ? "bg-stone-900 border-white/10 text-stone-400 hover:text-white" : isPolaroid ? "bg-stone-300/70 border-stone-400/50 text-stone-700 hover:text-stone-900" : "bg-stone-200/70 border-stone-300/60 text-stone-700 hover:text-stone-900",
     toolBtnActive: isDarkTheme ? "bg-amber-500 text-stone-950 border-amber-400" : "bg-amber-500 text-stone-950 border-amber-500",
     sideBtn: isDarkTheme ? "bg-stone-900 border-white/10 text-amber-400" : isPolaroid ? "bg-white border-stone-300 text-stone-900 shadow-sm" : "bg-white border-stone-200 text-stone-900 shadow-sm",
     shutterRing: isDarkTheme ? "bg-stone-900 border-2 border-stone-700" : isPolaroid ? "bg-stone-300 border-2 border-stone-400/70" : "bg-stone-200 border-2 border-stone-300/70",
-    shutterInnerBorder: isDarkTheme ? "border-[#0c0a09]" : isPolaroid ? "border-[#ede8df]" : "border-[#f9f6f0]",
-    modalBg: isDarkTheme ? "bg-stone-900 border-white/10 text-stone-100" : isPolaroid ? "bg-[#ede8df] border-stone-300 text-stone-900" : "bg-[#f9f6f0] border-stone-200 text-stone-900",
+    shutterInnerBorder: "border-[var(--mg-bg)]",
+    modalBg: isDarkTheme ? "bg-stone-900 border-white/10 text-stone-100" : isPolaroid ? "bg-[var(--mg-bg)] border-stone-300 text-stone-900" : "bg-[var(--mg-bg)] border-stone-200 text-stone-900",
     modalInput: isDarkTheme ? "bg-stone-950 border-stone-700 text-white placeholder:text-stone-500 focus:border-amber-500" : "bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-stone-800",
     toastBg: isDarkTheme ? "bg-stone-900/95 border-white/15 text-stone-200" : "bg-stone-900/95 border-stone-700 text-white",
   };
