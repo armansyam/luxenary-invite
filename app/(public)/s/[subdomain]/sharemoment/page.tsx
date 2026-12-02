@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { getPlanMemoriesQuota, hasPlanCapability } from "@/lib/settings";
-import { getMemoriesActiveSchedule, isSubdomainExpired } from "@/lib/domainUtils";
+import { calculateSessionCumulativeQuota, currentMemoriesSessionRange, getMemoriesActiveSchedule, isSubdomainExpired, memoriesFollowingSession } from "@/lib/domainUtils";
 import { delayedGalleryOpenLabel, getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
@@ -121,9 +121,13 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
   const isPoolExhausted = remainingPool <= 0;
   const isContributorLimitReached = currentContributorsCount >= maxContributors || isPoolExhausted;
 
-  // Jatah efektif tamu: tidak boleh melampaui sisa pool yang tersedia
-  const guestShotsQuota = remainingPool > 0 ? Math.min(configuredShotsQuota, remainingPool) : configuredShotsQuota;
   const schedule = getMemoriesActiveSchedule(invitation.featureSettings, invitation.eventData);
+  // Sisa foto yang masih boleh masuk di sesi ini (jatah sesi dan total acara), dengan hitungan yang sama seperti rute unggah.
+  const sessionRange = currentMemoriesSessionRange(schedule);
+  const photosBeforeSession = sessionRange
+    ? await prisma.guestMemory.count({ where: { invitationId: invitation.id, createdAt: { lt: sessionRange.gte } } })
+    : 0;
+  const photosLeft = Math.max(0, calculateSessionCumulativeQuota(schedule.sessions, schedule.activeSessionIndex, maxTotalPhotos, photosBeforeSession) - totalUploaded);
   const isAllFinished = schedule.isAllFinished || invitation.status === "EVENT_FINISHED";
   const nextSessionIso = schedule.nextSession
     ? `${schedule.nextSession.date.includes("T") ? schedule.nextSession.date.split("T")[0] : schedule.nextSession.date}T${schedule.nextSession.startTime.slice(0, 5)}:00${getEventTimezoneOffset(resolveEventTimezone(schedule.nextSession))}`
@@ -141,7 +145,10 @@ export default async function GuestMemoriesStandalonePage({ params, searchParams
       startTime={schedule.startTime ? schedule.startTime.toISOString() : null}
       endTime={schedule.endTime ? schedule.endTime.toISOString() : null}
       filterId={filterId}
-      shotsQuota={guestShotsQuota}
+      shotsQuota={configuredShotsQuota}
+      photosLeft={photosLeft}
+      rollSessionKey={schedule.currentSession?.id ?? null}
+      followingSession={memoriesFollowingSession(schedule)}
       isContributorLimitReached={isContributorLimitReached}
       dateStampEnabled={dateStampEnabled}
       dateFormat={dateFormat}

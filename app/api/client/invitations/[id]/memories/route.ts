@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { releaseOrderPromoHold } from "@/lib/marketing";
 import { safeMediaUrl } from "@/lib/safeUrl";
+import { lastMemoriesSessionIndex } from "@/lib/domainUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -318,9 +319,11 @@ export async function PATCH(
       const planQuota = await getPlanMemoriesQuota(invitation.order?.planType);
       const maxTotalPhotos = planQuota.totalQuota + invitation.extraMemoriesQuota;
 
+      // Sesi yang mulai paling akhir memakai seluruh sisa foto acara, jadi jatahnya tidak disimpan.
+      const lastSessionIndex = lastMemoriesSessionIndex(incomingSettings.memoriesSessions, invitation.eventData);
       let remainingQuota = maxTotalPhotos;
-      const validatedSessions = incomingSettings.memoriesSessions.map((sess: any) => {
-        const rawAllocated = Math.max(0, parseInt(sess.allocatedQuota) || 0);
+      const validatedSessions = incomingSettings.memoriesSessions.map((sess: any, idx: number) => {
+        const rawAllocated = idx === lastSessionIndex ? 0 : Math.max(0, parseInt(sess.allocatedQuota) || 0);
         const allocatedQuota = Math.min(rawAllocated, remainingQuota);
         remainingQuota = Math.max(0, remainingQuota - allocatedQuota);
         return {

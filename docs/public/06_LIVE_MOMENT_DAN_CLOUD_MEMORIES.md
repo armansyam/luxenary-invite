@@ -62,7 +62,7 @@ Setelah menekan tombol **"Buka Kamera"**, antarmuka bertransformasi menjadi kame
 - **Resilient Native Camera Fallback (Tier-2):**
   Jika izin WebRTC ditolak atau dibuka di in-app browser media sosial (Instagram/TikTok), sistem menyediakan tombol cadangan kamera native HP dengan jaminan 1-shot auto-close, validasi kuota sisa roll sebelum unggah, pemotongan roll lokal instan, dan pengalihan ke galeri saat roll habis.
 - **Penghitung Sisa Roll Film (*Analog Frame Counter*):**
-  Layar bidik menampilkan indikator sisa jepretan tamu (misal: `10 / 10`) yang berkurang otomatis setiap kali tombol shutter ditekan.
+  Layar bidik menampilkan indikator sisa jepretan tamu (misal: `10 / 10`) yang berkurang otomatis setiap kali tombol shutter ditekan. Sejak 3 Des 2026 jatah ini berlaku per sesi: tamu mendapat roll baru di setiap sesi, dan bila roll sesi habis kamera menulis kapan roll baru tersedia ("Anda dapat 15 foto baru saat Resepsi dibuka pukul 11.00 WITA"). Angka sisa juga dipotong sisa foto sesi itu.
 - **Kompresi Klien Ringan (HTML5 Canvas to WebP):**
   Foto beresolusi tinggi dikompresi di peramban menjadi format WebP berbobot 300–500 KB sebelum dikirim ke endpoint `/api/public/memories/upload`, memastikan pengunggahan instan tanpa lag bahkan pada jaringan venue padat.
 - **Antrean Offline & Resiliensi Jaringan:**
@@ -78,7 +78,7 @@ Untuk menjaga ketersediaan kuota foto agar tidak terkuras habis di awal acara:
    Input kuota per sesi di dasbor klien dibatasi otomatis (`Math.min(input, maxAllowed)`) terhadap sisa kuota yang belum terpakai oleh sesi lain. Total seluruh alokasi sesi tidak pernah dapat melampaui `maxTotalPhotos` acara.
 3. **Penyelarasan Cepat 1-Klik:**
    - Tombol *"Bagi Rata Kuota"* untuk membagi total kuota acara ke seluruh sesi secara proporsional.
-   - Tombol *"Pakai Sisa (X)"* di tiap baris sesi untuk langsung mengalokasikan sisa kuota yang tersedia.
+   - Sesi yang mulai paling akhir tidak punya kolom jatah: ia otomatis memakai semua sisa foto acara, termasuk sisa yang tidak terpakai di sesi sebelumnya (sejak 3 Des 2026).
 4. **Validasi Sisi Server (Backend Guard):**
    Endpoint `/api/client/invitations/[id]/memories` memvalidasi dan memotong alokasi sesi berlebih di level basis data, mencegah anomali kuota ganda.
 

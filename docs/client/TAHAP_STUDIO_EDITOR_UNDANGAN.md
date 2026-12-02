@@ -150,7 +150,7 @@ Studio Editor membagi form input menjadi 16 seksi terorganisir untuk kenyamanan 
 - **Jadwal Multi-Sesi & Pembatas Kuota Otomatis (*Smart Quota Boundary Guard*):**
   - Klien dapat mengatur multi-sesi kamera (Akad Nikah, Resepsi, After Party) dengan pembagian kuota foto per sesi.
   - **Pembatas Ketikan Real-Time:** Input kuota per sesi secara otomatis dibatasi (*clamped*) maksimal ke sisa kuota yang belum dialokasikan ke sesi lain, sehingga total alokasi tidak akan pernah bisa melebihi kuota total acara.
-  - **Tombol Pintasan:** Tombol *"Bagi Rata Kuota"* untuk membagi rata total kuota acara ke seluruh sesi dalam 1 klik, serta tombol *"Pakai Sisa (X)"* di tiap baris sesi.
+  - **Tombol Pintasan:** Tombol *"Bagi Rata Kuota"* untuk membagi rata total kuota acara ke seluruh sesi dalam 1 klik. Sesi yang mulai paling akhir tidak punya kolom jatah dan otomatis memakai semua sisa foto (diatur di `/dashboard/moments`).
   - **Validasi Sisi Server (Backend):** Endpoint `/api/client/invitations/[id]/memories` menjamin validasi kuota server-side agar total alokasi sesi tidak pernah melampaui `maxTotalPhotos`.
 
 ### Seksi 15: Pengaturan Teks UI & Label (`SEC15`)
