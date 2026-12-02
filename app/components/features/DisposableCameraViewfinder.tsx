@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import GuestMomentOpening from "./GuestMomentOpening";
 import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
+import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
 
 export interface DisposableCameraViewfinderProps {
   invitationId: string;
@@ -12,7 +13,12 @@ export interface DisposableCameraViewfinderProps {
   galleryUrl: string;
   backUrl: string;
   filterId?: string; // "aura_90s" | "heritage_romance" | "botanical_mist" | "cinema_noir" | "pure_daylight"
-  shotsQuota?: number; // 0 = unlimited
+  shotsQuota?: number; // jatah per tamu untuk setiap sesi
+  // Sisa foto yang masih diterima sesi ini (jatah sesi dan total acara) saat halaman dimuat; null = tidak dibatasi.
+  photosLeft?: number | null;
+  // Id sesi berjalan: penghitung roll di HP dipisah per sesi, sama seperti hitungan server.
+  rollSessionKey?: string | null;
+  followingSession?: FollowingMemoriesSession | null;
   totalEventCap?: number;
   isContributorLimitReached?: boolean;
   dateStampEnabled?: boolean;
@@ -149,6 +155,10 @@ function playWindingSound() {
   }
 }
 
+function rollStorageKey(invitationId: string, token: string, sessionKey: string | null): string {
+  return `lux_shots_taken_${invitationId}_${token}_${sessionKey || "acara"}`;
+}
+
 export default function DisposableCameraViewfinder({
   invitationId,
   coupleName,
@@ -157,6 +167,9 @@ export default function DisposableCameraViewfinder({
   backUrl,
   filterId = "aura_90s",
   shotsQuota = 5,
+  photosLeft = null,
+  rollSessionKey = null,
+  followingSession = null,
   isContributorLimitReached = false,
   dateStampEnabled = true,
   dateFormat = "DD MM 'YY",
@@ -198,6 +211,9 @@ export default function DisposableCameraViewfinder({
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [finishState, setFinishState] = useState<{ messageSent: boolean } | null>(null);
   const [shotsTaken, setShotsTaken] = useState(0);
+  const [shotsAtLoad, setShotsAtLoad] = useState(0);
+  // Sudah pernah memotret di acara ini (sesi mana pun): tamu lama tidak terkena batas kontributor baru.
+  const [hasContributed, setHasContributed] = useState(false);
 
   // Snapping / Uploading / Film Winding Cooldown
   const [isSnapping, setIsSnapping] = useState(false);
@@ -250,22 +266,27 @@ export default function DisposableCameraViewfinder({
     setSenderName(savedName);
     setGuestMessage(savedMsg);
 
-    // Hitung jatah lokal
-    const taken = parseInt(localStorage.getItem(`lux_shots_taken_${invitationId}_${token}`) || "0", 10);
-    setShotsTaken(isNaN(taken) ? 0 : taken);
-  }, [invitationId]);
+    // Hitung jatah lokal sesi ini. Kunci tanpa sesi adalah penghitung lama (seluruh acara): cukup sebagai tanda pernah memotret.
+    const sessionTaken = parseInt(localStorage.getItem(rollStorageKey(invitationId, token, rollSessionKey)) || "0", 10);
+    const taken = isNaN(sessionTaken) ? 0 : sessionTaken;
+    setShotsTaken(taken);
+    setShotsAtLoad(taken);
+    const legacyTaken = parseInt(localStorage.getItem(`lux_shots_taken_${invitationId}_${token}`) || "0", 10);
+    setHasContributed(legacyTaken > 0 || localStorage.getItem(`lux_guest_contributed_${invitationId}`) === "1");
+  }, [invitationId, rollSessionKey]);
 
-  // Hitungan jepretan lokal hanya cermin tampilan; server tetap menghitung foto per token tamu. Mode uji tidak
-  // menulis ke localStorage agar uji coba klien tidak memotong roll aslinya di perangkat yang sama.
+  // Hitungan jepretan lokal hanya cermin tampilan; server tetap menghitung foto per token tamu di sesi berjalan. Mode
+  // uji tidak menulis ke localStorage agar uji coba klien tidak memotong roll aslinya di perangkat yang sama.
   const setShotsTakenPersisted = useCallback((update: (prev: number) => number) => {
     setShotsTaken((prev) => {
       const next = Math.max(0, update(prev));
       if (!isTestMode && guestToken) {
-        localStorage.setItem(`lux_shots_taken_${invitationId}_${guestToken}`, String(next));
+        localStorage.setItem(rollStorageKey(invitationId, guestToken, rollSessionKey), String(next));
+        if (next > 0) localStorage.setItem(`lux_guest_contributed_${invitationId}`, "1");
       }
       return next;
     });
-  }, [invitationId, guestToken, isTestMode]);
+  }, [invitationId, rollSessionKey, guestToken, isTestMode]);
 
   // ── 2. INISIALISASI STREAM WEBRTC KAMERA ──
   const startCamera = useCallback(async () => {
@@ -393,10 +414,8 @@ export default function DisposableCameraViewfinder({
       return;
     }
 
-    // Cek jatah roll jika ada batasan
-    const isUnlimited = shotsQuota <= 0;
-    if (!isUnlimited && shotsTaken >= shotsQuota) {
-      setToastMessage(`Roll film Anda sudah habis (${shotsQuota}/${shotsQuota}). Terima kasih!`);
+    if (!isUnlimited && remainingShots <= 0) {
+      setToastMessage(rollLimitMessage);
       return;
     }
 
@@ -676,7 +695,7 @@ export default function DisposableCameraViewfinder({
 
     // Cek batas kuota film tersisa
     if (!isUnlimited && remainingShots <= 0) {
-      setToastMessage("Roll film Anda telah habis!");
+      setToastMessage(rollLimitMessage);
       e.target.value = "";
       return;
     }
@@ -943,6 +962,9 @@ export default function DisposableCameraViewfinder({
               {isUnlimited ? "Lanjut Memotret" : `Lanjut Memotret (${remainingShots} foto tersisa)`}
             </button>
           )}
+          {!isUnlimited && remainingShots <= 0 && followingSession && (
+            <p className="text-[11px] opacity-70 leading-relaxed">{rollLimitMessage}</p>
+          )}
           <Link href={backUrl} className="block text-[11px] font-semibold opacity-70 hover:opacity-100 underline underline-offset-2 pt-1">
             Kembali ke Undangan
           </Link>
@@ -951,9 +973,17 @@ export default function DisposableCameraViewfinder({
     </div>
   );
 
-  // Perhitungan Sisa Jepretan
+  // Sisa jepretan: jatah tamu di sesi ini, dipotong sisa foto sesi/acara yang tercatat saat halaman dimuat.
   const isUnlimited = shotsQuota <= 0;
-  const remainingShots = Math.max(0, shotsQuota - shotsTaken);
+  const rollShotsLeft = Math.max(0, shotsQuota - shotsTaken);
+  const sessionShotsLeft = photosLeft === null ? Infinity : Math.max(0, photosLeft - (shotsTaken - shotsAtLoad));
+  const remainingShots = Math.min(rollShotsLeft, sessionShotsLeft);
+  const isRollEmpty = rollShotsLeft <= 0;
+  const rollLimitMessage = isRollEmpty
+    ? guestRollEmptyMessage(currentSessionName, followingSession, shotsQuota)
+    : currentSessionName
+      ? sessionPhotosFullMessage(currentSessionName, followingSession)
+      : "Foto untuk acara ini sudah penuh.";
 
   // ── RENDER LAYAR PEMBUKA EDITORIAL (JIKA BELUM MENEKAN MULAI MOTRET) ──
   if (!hasStartedCamera) {
@@ -989,7 +1019,7 @@ export default function DisposableCameraViewfinder({
   }
 
   // ── RENDER LAYAR KUOTA PENUH (UNTUK TAMU BARU) ──
-  if (isContributorLimitReached && shotsTaken === 0) {
+  if (isContributorLimitReached && !hasContributed && shotsTaken === 0) {
     return (
       <div className={`min-h-screen ${themeStyles.bg} flex flex-col items-center justify-center p-6 text-center`}>
         <div className={`max-w-md w-full ${themeStyles.modalBg} border rounded-3xl p-8 shadow-2xl space-y-5`}>
@@ -1206,7 +1236,7 @@ export default function DisposableCameraViewfinder({
             </p>
           ) : !isUnlimited && remainingShots <= 0 ? (
             <div className="flex items-center justify-between w-full px-3 py-0.5 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-600 dark:text-amber-300">
-              <span className="text-[10px] font-medium">Roll Anda Penuh ({shotsQuota}/{shotsQuota})</span>
+              <span className="text-[10px] font-medium">{isRollEmpty ? `Roll Anda Penuh (${shotsQuota}/${shotsQuota})` : "Foto Sesi Ini Penuh"}</span>
               <span className="flex items-center gap-3">
                 <button type="button" onClick={() => setShowMessageModal(true)} className="text-[10px] font-bold underline hover:opacity-80 cursor-pointer">
                   Tulis Pesan

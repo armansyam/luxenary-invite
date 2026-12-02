@@ -7,7 +7,8 @@ import { rateLimitDb } from "@/lib/rateLimit";
 import { exceedsDeclaredBodySize } from "@/lib/requestLimits";
 import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { publishNewMemory } from "@/lib/sseEmitter";
-import { getMemoriesActiveSchedule, calculateSessionCumulativeQuota } from "@/lib/domainUtils";
+import { getMemoriesActiveSchedule, calculateSessionCumulativeQuota, currentMemoriesSessionRange, memoriesFollowingSession } from "@/lib/domainUtils";
+import { guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
 import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
@@ -257,6 +258,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── 1.b VALIDASI ALOKASI KUOTA SESI (dengan Smart Rollover) ──
+    const followingSession = memoriesFollowingSession(schedule);
     let sessionStartDate: Date | null = null;
     if (schedule.currentSession && schedule.currentSession.allocatedQuota && schedule.currentSession.allocatedQuota > 0) {
       const sessionOffset = getEventTimezoneOffset(resolveEventTimezone(schedule.currentSession));
@@ -281,7 +283,7 @@ export async function POST(req: NextRequest) {
             quotaExceeded: true,
             sessionName: schedule.currentSession.name,
             sessionQuota: schedule.currentSession.allocatedQuota,
-            message: `Kuota foto untuk ${schedule.currentSession.name} telah terisi penuh (${schedule.currentSession.allocatedQuota} foto). Kamera akan dibuka kembali pada sesi berikutnya!`,
+            message: sessionPhotosFullMessage(schedule.currentSession.name, followingSession),
           },
           { status: 403 }
         );
@@ -289,17 +291,15 @@ export async function POST(req: NextRequest) {
     }
 
     // ── 2. VALIDASI JATAH ROLL PER TAMU & BATAS KONTRIBUTOR ACARA ──
+    // Jatah roll dihitung per sesi (tamu mendapat roll baru di setiap sesi); status kontributor tetap per acara.
     const shotsQuota = effectiveShotsQuota(fs, planQuota);
     const maxContributors = effectiveMaxContributors(fs, planQuota);
+    const rollRange = currentMemoriesSessionRange(schedule);
+    const guestRollWhere = { invitationId, senderEmail, ...(rollRange ? { createdAt: rollRange } : {}) };
 
     let guestUploadedCount = 0;
     if (senderEmail) {
-      guestUploadedCount = await prisma.guestMemory.count({
-        where: {
-          invitationId,
-          senderEmail,
-        },
-      });
+      guestUploadedCount = await prisma.guestMemory.count({ where: guestRollWhere });
 
       if (guestUploadedCount >= shotsQuota) {
         return NextResponse.json(
@@ -307,13 +307,16 @@ export async function POST(req: NextRequest) {
             quotaExceeded: true,
             shotsQuota,
             guestUploadedCount,
-            message: "Seluruh jepretan roll kamera Anda telah terpakai. Terima kasih telah ikut mengabadikan acara ini!",
+            message: guestRollEmptyMessage(schedule.currentSession?.name ?? null, followingSession, shotsQuota),
           },
           { status: 403 }
         );
       }
 
-      if (guestUploadedCount === 0) {
+      const guestEventCount = rollRange
+        ? await prisma.guestMemory.count({ where: { invitationId, senderEmail } })
+        : guestUploadedCount;
+      if (guestEventCount === 0) {
         const distinctSenders = await prisma.guestMemory.findMany({
           where: { invitationId },
           select: { senderEmail: true },
@@ -399,13 +402,14 @@ export async function POST(req: NextRequest) {
         }
 
         if (senderEmail) {
-          const atomicGuestCount = await tx.guestMemory.count({
-            where: { invitationId, senderEmail },
-          });
+          const atomicGuestCount = await tx.guestMemory.count({ where: guestRollWhere });
           if (atomicGuestCount >= shotsQuota) {
             throw new Error("ERR_GUEST_ROLL_EXCEEDED");
           }
-          if (atomicGuestCount === 0) {
+          const atomicGuestEventCount = rollRange
+            ? await tx.guestMemory.count({ where: { invitationId, senderEmail } })
+            : atomicGuestCount;
+          if (atomicGuestEventCount === 0) {
             const distinctSenders = await tx.guestMemory.findMany({
               where: { invitationId },
               select: { senderEmail: true },
@@ -478,7 +482,7 @@ export async function POST(req: NextRequest) {
             quotaExceeded: true,
             sessionName: schedule.currentSession.name,
             sessionQuota: schedule.currentSession.allocatedQuota,
-            message: `Kuota foto untuk ${schedule.currentSession.name} telah terisi penuh (${schedule.currentSession.allocatedQuota} foto). Kamera akan dibuka kembali pada sesi berikutnya!`,
+            message: sessionPhotosFullMessage(schedule.currentSession.name, followingSession),
           },
           { status: 403 }
         );
@@ -489,7 +493,7 @@ export async function POST(req: NextRequest) {
           {
             quotaExceeded: true,
             shotsQuota,
-            message: "Seluruh jepretan roll kamera Anda telah terpakai. Terima kasih telah ikut mengabadikan acara ini!",
+            message: guestRollEmptyMessage(schedule.currentSession?.name ?? null, followingSession, shotsQuota),
           },
           { status: 403 }
         );

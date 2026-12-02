@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
-import { resolveEffectiveInvitationUrl, getMemoriesActiveSchedule } from "@/lib/domainUtils";
+import { resolveEffectiveInvitationUrl, getMemoriesActiveSchedule, lastMemoriesSessionIndex } from "@/lib/domainUtils";
 import { computeLifecycleDates, getPrimaryEventDateString, lifecycleSettingsFromPublic } from "@/lib/lifecycleDates";
 import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
@@ -341,6 +341,8 @@ export default function MomentsSetupPage() {
   const events: any[] = Array.isArray(invitation?.eventData) ? invitation.eventData : [];
 
   const totalEventQuota = memoriesQuota?.maxTotalPhotos ?? 0;
+  // Sesi yang mulai paling akhir tidak diberi jatah: ia otomatis memakai seluruh sisa foto acara.
+  const lastSessionIndex = lastMemoriesSessionIndex(sessions, invitation?.eventData);
 
   // Simpan sesi ke server secara terisolasi tanpa memicu fetchGuestMemories atau lag pengetikan
   const saveSessionsToServer = async (updatedSessions: any[]) => {
@@ -386,9 +388,6 @@ export default function MomentsSetupPage() {
     const count = events.length;
     const perSession = Math.floor(totalEventQuota / count);
     const synced = events.map((ev: any, idx: number) => {
-      const isLast = idx === count - 1;
-      const allocated = isLast ? (totalEventQuota - perSession * (count - 1)) : perSession;
-
       let cleanDate = ev.date || "";
       if (cleanDate.includes("T")) {
         cleanDate = cleanDate.split("T")[0];
@@ -411,9 +410,11 @@ export default function MomentsSetupPage() {
         startTime: sTime || "08:00",
         endTime: eTime || "22:00",
         timezone: ev.timezone || undefined,
-        allocatedQuota: allocated,
+        allocatedQuota: perSession,
       };
     });
+    const syncedLastIndex = lastMemoriesSessionIndex(synced, invitation?.eventData);
+    if (syncedLastIndex >= 0) synced[syncedLastIndex] = { ...synced[syncedLastIndex], allocatedQuota: 0 };
     setSessions(synced);
     saveSessionsToServer(synced);
     setStatusToast(`Berhasil menarik ${synced.length} sesi acara dari undangan.`);
@@ -439,7 +440,7 @@ export default function MomentsSetupPage() {
     const current = [...sessions];
     if (field === "allocatedQuota") {
       // Pembatas Otomatis: Batasi nilai maksimal sesuai sisa kuota yang belum dialokasikan ke sesi lain
-      const otherAllocated = current.reduce((sum, s, idx) => idx === index ? sum : sum + (Number(s.allocatedQuota) || 0), 0);
+      const otherAllocated = current.reduce((sum, s, idx) => idx === index || idx === lastSessionIndex ? sum : sum + (Number(s.allocatedQuota) || 0), 0);
       const maxAllowed = Math.max(0, totalEventQuota - otherAllocated);
       const rawNum = value === "" ? 0 : parseInt(value);
       const parsed = isNaN(rawNum) ? 0 : Math.max(0, rawNum);
@@ -456,11 +457,7 @@ export default function MomentsSetupPage() {
     if (sessions.length === 0) return;
     const count = sessions.length;
     const perSession = Math.floor(totalEventQuota / count);
-    const updated = sessions.map((s, idx) => {
-      const isLast = idx === count - 1;
-      const allocated = isLast ? (totalEventQuota - perSession * (count - 1)) : perSession;
-      return { ...s, allocatedQuota: allocated };
-    });
+    const updated = sessions.map((s, idx) => ({ ...s, allocatedQuota: idx === lastSessionIndex ? 0 : perSession }));
     setSessions(updated);
     saveSessionsToServer(updated);
     setStatusToast(`Berhasil membagi rata ${totalEventQuota} foto ke ${count} sesi.`);
@@ -480,7 +477,7 @@ export default function MomentsSetupPage() {
     saveSessionsToServer(current);
   };
 
-  const totalAllocated = sessions.reduce((acc: number, s: any) => acc + (Number(s.allocatedQuota) || 0), 0);
+  const totalAllocated = sessions.reduce((acc: number, s: any, idx: number) => idx === lastSessionIndex ? acc : acc + (Number(s.allocatedQuota) || 0), 0);
 
   // Evaluasi jadwal sesi multi-sesi secara real-time berdasarkan data sesi aktif
   const activeSchedule = getMemoriesActiveSchedule(
@@ -590,7 +587,7 @@ export default function MomentsSetupPage() {
   };
 
   const momentsCtx = {
-    activeFilterId, activeOpeningName, activeSchedule, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
+    activeFilterId, activeOpeningName, activeSchedule, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
   };
 
   if (invitation?.status === "ARCHIVED" || invitation?.status === "TAKEN_DOWN") {
@@ -939,10 +936,15 @@ export default function MomentsSetupPage() {
               </svg>
             </div>
             <div className="min-w-0">
-              <span className="block text-[11px] font-medium text-stone-500">Roll Limit per Tamu</span>
+              <span className="block text-[11px] font-medium text-stone-500">Jatah Foto per Tamu</span>
               <span className="block text-sm font-semibold text-stone-800">
-                {memoriesQuota?.shotsQuota ?? 0} Foto / Tamu
+                {memoriesQuota?.shotsQuota ?? 0} foto {activeSchedule.sessions.length > 1 ? "setiap sesi" : "per tamu"}
               </span>
+              {activeSchedule.sessions.length > 1 && (
+                <span className="block text-[11px] text-stone-500 leading-snug mt-0.5">
+                  Tamu yang hadir di beberapa sesi mendapat jatah ini di masing-masing sesi.
+                </span>
+              )}
             </div>
           </div>
           <button

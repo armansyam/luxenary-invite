@@ -83,7 +83,8 @@ Pengantin dapat membuat sesi tanpa batas (misal: Sesi Akad Nikah, Sesi Resepsi S
    Nilai input dibatasi otomatis secara halus menggunakan `Math.min(input, maxAllowed)`. Pengantin secara fisik tidak akan pernah bisa menginput angka yang melampaui sisa kuota yang tersedia.
 2. **Aksi Penyeimbang Cepat (Quick-Balance Tools):**
    - **Tombol "Bagi Rata Kuota":** Membagi total kuota acara ke seluruh sesi yang terdaftar secara proporsional dalam 1 klik.
-   - **Tombol "Pakai Sisa (X)":** Tampil di samping tiap kolom input sesi untuk langsung mengisi kuota sesi tersebut dengan sisa kuota yang belum dialokasikan.
+   - **Sesi terakhir otomatis (sejak 3 Des 2026):** sesi yang mulai paling akhir (menurut jam, bukan urutan baris) tidak punya kolom jatah. Dasbor menulis "Otomatis: semua sisa" beserta angkanya saat ini, dan bar di bawah daftar sesi menunjukkan pembagiannya. Bila sesi awal memakai semua foto, muncul peringatan agar jatahnya dikurangi. Tombol "Pakai Sisa (X)" dihapus.
+   - **Jatah foto per tamu berlaku di setiap sesi:** kartu "Jatah Foto per Tamu" menulis "N foto setiap sesi" bila ada lebih dari satu sesi.
    - **Deteksi Anomali & Tombol Perbaiki:** Jika terdapat anomali data riwayat, sistem menampilkan badge peringatan merah beserta tombol *"Perbaiki & Bagi Rata"* yang menyeimbangkan kuota secara instan.
 3. **Validasi Sisi Server (Backend Enforcement):**
    Handler `PATCH /api/client/invitations/[id]/memories` memeriksa total kuota seluruh sesi terhadap `maxTotalPhotos`. Jika ditemukan kelebihan alokasi, server secara otomatis memotong (*clamp*) nilai sesi terakhir agar tepat bernilai seimbang, menjamin integritas data di level database.

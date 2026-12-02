@@ -47,6 +47,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
   instructionText: string;
   invitation: any;
   isReadyForDownload: boolean;
+  lastSessionIndex: number;
   loadingMemories: boolean;
   openingLayoutId: string;
   sessionSaveStatus: string;
@@ -83,6 +84,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
     instructionText,
     invitation,
     isReadyForDownload,
+    lastSessionIndex,
     loadingMemories,
     openingLayoutId,
     sessionSaveStatus,
@@ -95,6 +97,12 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
     updatingSetting,
     zipDownloadHint,
   } = ctx;
+
+  // Sesi terakhir tidak punya jatah sendiri: ia memakai sisa total setelah jatah sesi-sesi sebelumnya.
+  const lastSessionShare = Math.max(0, totalEventQuota - totalAllocated);
+  const lastSessionName = sessions[lastSessionIndex]?.name || "sesi terakhir";
+  // Label bar mengikuti urutan bar: sesi berjatah dulu, sesi terakhir (sisa) di ujung.
+  const legendOrder = sessions.map((_, i) => i).filter((i) => i !== lastSessionIndex).concat(lastSessionIndex >= 0 ? [lastSessionIndex] : []);
 
   return (
     <>
@@ -477,12 +485,8 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
               <span className="text-xs text-stone-500 font-medium">Multi-Session Schedule</span>
             </div>
             <h2 className="text-sm sm:text-base font-bold text-stone-900">
-              <span className="sm:hidden">Jadwal Sesi &amp; Kuota</span>
-              <span className="hidden sm:inline">Jadwal Sesi Kamera &amp; Alokasi Kuota Foto</span>
+              Jadwal Kamera &amp; Jatah Foto
             </h2>
-            <p className="hidden sm:block text-xs text-stone-500 mt-0.5">
-              Atur sesi acara (misal: Akad &amp; Resepsi) serta alokasikan kuota foto per sesi agar tidak habis di sesi awal.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {sessionSaveStatus === "saving" && (
@@ -516,7 +520,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
                 type="button"
                 onClick={handleAutoBalanceQuota}
                 className="px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                title="Bagi rata total kuota acara ke seluruh sesi yang ada"
+                title="Bagi total foto sama rata ke setiap sesi"
               >
                 <svg className="w-3.5 h-3.5 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -533,6 +537,11 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
             </button>
           </div>
         </div>
+
+        <p className="text-xs text-stone-500 leading-relaxed">
+          Total foto acara Anda: <strong className="text-stone-800">{totalEventQuota} foto</strong>.
+          {sessions.length > 1 && " Isi jatah sesi awal agar foto tidak habis di sesi pertama. Sesi terakhir otomatis memakai semua sisanya."}
+        </p>
 
         {sessions.length > 0 ? (
           <div className="space-y-3">
@@ -598,74 +607,93 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
                       className="w-full p-1.5 bg-white border border-stone-200 rounded-lg text-base sm:text-xs font-mono text-stone-900 focus:outline-none focus:ring-1 focus:ring-amber-700/40"
                     />
                   </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <div className="flex items-center justify-between mb-0.5">
-                      <label className="block text-[10px] font-bold text-stone-500">Alokasi Kuota Foto:</label>
-                      {(() => {
-                        const otherAllocated = sessions.reduce((sum, s, i) => i === idx ? sum : sum + (Number(s.allocatedQuota) || 0), 0);
-                        const maxForThis = Math.max(0, totalEventQuota - otherAllocated);
-                        if (maxForThis > (sess.allocatedQuota || 0)) {
-                          return (
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateSession(idx, "allocatedQuota", maxForThis)}
-                              className="text-[10px] font-bold text-amber-700 hover:text-amber-900 underline cursor-pointer"
-                              title={`Isi otomatis dengan sisa kuota yang tersedia (${maxForThis} foto)`}
-                            >
-                              Pakai Sisa ({maxForThis})
-                            </button>
-                          );
-                        }
-                        return null;
-                      })()}
+                  {idx === lastSessionIndex ? (
+                    <div className="col-span-2 sm:col-span-1">
+                      <span className="block text-[10px] font-bold text-stone-500 mb-0.5">Jatah foto sesi ini:</span>
+                      {sessions.length > 1 ? (
+                        <>
+                          <span className="flex items-center gap-1 text-xs font-bold text-amber-800">
+                            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Otomatis: semua sisa
+                          </span>
+                          <span className="block text-[10px] text-stone-500 leading-snug mt-0.5">
+                            Saat ini {lastSessionShare} foto, bertambah bila sesi sebelumnya tidak habis.
+                          </span>
+                        </>
+                      ) : (
+                        <span className="block text-xs font-bold text-stone-800">Semua {totalEventQuota} foto dipakai untuk sesi ini.</span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        max={totalEventQuota}
-                        value={sess.allocatedQuota || 0}
-                        onChange={(e) => handleUpdateSession(idx, "allocatedQuota", e.target.value)}
-                        onBlur={handleBlurSession}
-                        className="w-full p-1.5 bg-white border border-stone-200 rounded-lg text-base sm:text-xs font-mono font-bold text-stone-900 focus:outline-none focus:ring-1 focus:ring-amber-700/40"
-                      />
-                      <span className="text-[10px] text-stone-400 font-medium shrink-0">Foto</span>
+                  ) : (
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className="block text-[10px] font-bold text-stone-500 mb-0.5">Jatah foto sesi ini:</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={totalEventQuota}
+                          value={sess.allocatedQuota || 0}
+                          onChange={(e) => handleUpdateSession(idx, "allocatedQuota", e.target.value)}
+                          onBlur={handleBlurSession}
+                          className="w-full p-1.5 bg-white border border-stone-200 rounded-lg text-base sm:text-xs font-mono font-bold text-stone-900 focus:outline-none focus:ring-1 focus:ring-amber-700/40"
+                        />
+                        <span className="text-[10px] text-stone-400 font-medium shrink-0">Foto</span>
+                      </div>
+                      {!(Number(sess.allocatedQuota) > 0) && (
+                        <span className="block text-[10px] text-amber-700 leading-snug mt-0.5">
+                          Belum diisi: sesi ini bisa memakai semua foto acara.
+                        </span>
+                      )}
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             ))}
 
-            <div className="p-3 bg-stone-100/80 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-stone-700">
-                Distribusi Kuota Acara: <strong>{totalAllocated}</strong> / {totalEventQuota} Foto
-              </span>
-              {totalAllocated === totalEventQuota ? (
-                <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Kuota Pas Terbagi
-                </span>
-              ) : totalAllocated > totalEventQuota ? (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-rose-600 font-bold text-[11px]">
-                    Alokasi melebihi total kuota (+{totalAllocated - totalEventQuota} foto)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleAutoBalanceQuota}
-                    className="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300/80 rounded font-bold text-[10px] transition cursor-pointer"
-                  >
-                    Perbaiki &amp; Bagi Rata
-                  </button>
+            {sessions.length > 1 && totalEventQuota > 0 && (
+              <div className="p-3 bg-stone-100/80 rounded-xl border border-stone-200 space-y-2 text-xs">
+                <div className="flex h-2.5 rounded-full overflow-hidden bg-stone-200" aria-hidden="true">
+                  {sessions.map((s, i) =>
+                    i === lastSessionIndex ? null : (
+                      <div
+                        key={s.id || i}
+                        className="h-full bg-amber-700 border-r border-white/70 last:border-r-0"
+                        style={{ width: `${Math.min(100, ((Number(s.allocatedQuota) || 0) / totalEventQuota) * 100)}%` }}
+                      />
+                    ),
+                  )}
+                  <div className="h-full bg-amber-300" style={{ width: `${(lastSessionShare / totalEventQuota) * 100}%` }} />
                 </div>
-              ) : (
-                <span className="text-amber-700 font-medium text-[11px]">
-                  Sisa belum teralokasi: {totalEventQuota - totalAllocated} foto
-                </span>
-              )}
-            </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-600">
+                  {legendOrder.map((i) => ({ s: sessions[i], i })).map(({ s, i }) => (
+                    <span key={s.id || i} className="flex items-center gap-1.5">
+                      <span className={`w-1.5 h-1.5 rounded-full ${i === lastSessionIndex ? "bg-amber-300" : "bg-amber-700"}`} />
+                      {s.name || `Sesi ${i + 1}`} · {i === lastSessionIndex ? `sisa ${lastSessionShare}` : Number(s.allocatedQuota) || 0}
+                    </span>
+                  ))}
+                </div>
+                {totalAllocated > totalEventQuota ? (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-rose-600 font-bold text-[11px]">
+                      Jatah sesi melebihi total foto acara (+{totalAllocated - totalEventQuota} foto)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAutoBalanceQuota}
+                      className="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300/80 rounded font-bold text-[10px] transition cursor-pointer"
+                    >
+                      Perbaiki &amp; Bagi Rata
+                    </button>
+                  </div>
+                ) : lastSessionShare === 0 ? (
+                  <p className="text-amber-800 font-medium text-[11px] leading-relaxed">
+                    Jatah sesi sebelumnya memakai semua foto, jadi {lastSessionName} hanya kebagian sisa yang tidak terpakai. Kurangi jatah sesi sebelumnya agar tamu {lastSessionName} tetap bisa memotret.
+                  </p>
+                ) : null}
+              </div>
+            )}
           </div>
         ) : (
           <div className="py-6 text-center border border-dashed border-stone-200 rounded-xl">

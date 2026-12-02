@@ -5,7 +5,7 @@
  * - Production: https://[subdomain].[root_domain]
  */
 
-import { DAY_MS, getEventTimezoneOffset, getPrimaryEventDate, getPrimaryEventTimezone, resolveEventTimezone } from "./lifecycleDates";
+import { DAY_MS, formatDateInEventTimezone, formatTimeInEventTimezone, getEventTimezoneOffset, getPrimaryEventDate, getPrimaryEventTimezone, resolveEventTimezone } from "./lifecycleDates";
 
 /**
  * Subdomain cadangan sistem yang dilindungi dan dilarang digunakan oleh klien.
@@ -347,6 +347,54 @@ export function memoriesSessionIndexAt(at: Date, sessions: MemoriesSession[]): n
 }
 
 /**
+ * Indeks sesi kamera yang mulai paling akhir menurut jam (bukan urutan baris di dasbor), dengan aturan zona waktu dan
+ * jam bawaan yang sama seperti getMemoriesActiveSchedule. Sesi ini tidak punya jatah sendiri: ia memakai seluruh sisa
+ * foto acara (lihat calculateSessionCumulativeQuota). -1 bila tidak ada sesi bertanggal.
+ */
+export function lastMemoriesSessionIndex(sessions: Array<Partial<MemoriesSession> | null | undefined>, eventData: unknown): number {
+  const eventTimezone = getPrimaryEventTimezone(eventData);
+  let lastIndex = -1;
+  let lastStart = -Infinity;
+  sessions.forEach((s, idx) => {
+    if (!s?.date) return;
+    const start = memoriesSessionWindow({
+      id: s.id || "",
+      name: s.name || "",
+      date: s.date,
+      startTime: s.startTime || "08:00",
+      endTime: s.endTime || "22:00",
+      timezone: s.timezone ? resolveEventTimezone(s) : eventTimezone,
+    }).startDate.getTime();
+    // >= meniru sort stabil di getMemoriesActiveSchedule: dari dua sesi berjam sama, baris terakhir yang paling akhir.
+    if (!isNaN(start) && start >= lastStart) {
+      lastStart = start;
+      lastIndex = idx;
+    }
+  });
+  return lastIndex;
+}
+
+/** Rentang jam unggah sesi yang sedang berjalan. Jatah roll tamu dihitung di dalam rentang ini, jadi setiap sesi memberi roll baru. */
+export function currentMemoriesSessionRange(schedule: MemoriesScheduleResult): { gte: Date; lte: Date } | null {
+  if (!schedule.currentSession) return null;
+  const { startDate, graceEndDate } = memoriesSessionWindow(schedule.currentSession);
+  return { gte: startDate, lte: graceEndDate };
+}
+
+/** Sesi sesudah sesi yang sedang berjalan, untuk teks "roll baru saat Resepsi dibuka pukul 11.00 WITA". */
+export function memoriesFollowingSession(schedule: MemoriesScheduleResult): { name: string; opensAt: string } | null {
+  if (schedule.activeSessionIndex < 0) return null;
+  const current = schedule.sessions[schedule.activeSessionIndex];
+  const next = schedule.sessions[schedule.activeSessionIndex + 1];
+  if (!current || !next) return null;
+  const timezone = resolveEventTimezone(next);
+  const { startDate } = memoriesSessionWindow(next);
+  const time = `pukul ${formatTimeInEventTimezone(startDate, timezone)} ${timezone}`;
+  const sameDay = current.date.split("T")[0] === next.date.split("T")[0];
+  return { name: next.name, opensAt: sameDay ? time : `${formatDateInEventTimezone(startDate, timezone)} ${time}` };
+}
+
+/**
  * Menghitung jadwal aktif kamera momen tamu (kapan mulai dibuka dan kapan ditutup).
  * Mendukung Multi-Session Camera Windows (misal: Sesi Akad & Sesi Resepsi) serta Auto-Sync dari eventData.
  */
@@ -488,7 +536,10 @@ export function getMemoriesActiveSchedule(featureSettingsInput: any, eventDataIn
 }
 
 /**
- * Menghitung kuota kumulatif foto yang diizinkan untuk sesi saat ini (dengan Smart Rollover).
+ * Menghitung kuota kumulatif foto yang diizinkan untuk sesi saat ini (dengan Smart Rollover). Jatah sesi hanya menahan
+ * foto agar sesi berikutnya kebagian; sesi terakhir tidak punya sesi sesudahnya, jadi ia memakai seluruh sisa total
+ * acara dan tidak ada foto yang hangus walau jatah sesi-sesi diisi lebih kecil dari total.
+ * `sessions` harus kronologis (MemoriesScheduleResult.sessions).
  */
 export function calculateSessionCumulativeQuota(
   sessions: MemoriesSession[],
@@ -496,7 +547,7 @@ export function calculateSessionCumulativeQuota(
   totalEventQuota: number,
   totalPhotosBeforeCurrentSession: number = 0
 ): number {
-  if (!sessions || sessions.length === 0 || activeIndex < 0 || activeIndex >= sessions.length) {
+  if (!sessions || sessions.length === 0 || activeIndex < 0 || activeIndex >= sessions.length - 1) {
     return totalEventQuota;
   }
 
