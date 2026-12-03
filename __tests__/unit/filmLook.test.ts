@@ -2,7 +2,7 @@
  * Preset filter kamera tamu: satu daftar untuk dasbor, kamera, dan validasi server; olah foto per piksel deterministik.
  */
 import { describe, it, expect } from "vitest";
-import { applyFilmLook } from "@/lib/filmLook";
+import { applyFilmLook, applyHslToPixel, buildCurveLut } from "@/lib/filmLook";
 import { parseCssColorFilter } from "@/lib/cssColorFilter";
 import { MEMORIES_FILTERS, MEMORIES_FILTER_IDS, getMemoriesFilter } from "@/lib/memoriesFilters";
 import { isValidMemoriesFilter } from "@/lib/featureSettings";
@@ -14,9 +14,9 @@ function solid(width: number, height: number, rgb: [number, number, number]) {
 }
 
 describe("daftar preset filter", () => {
-  it("13 preset dengan id unik; 5 preset lama tetap ada", () => {
-    expect(MEMORIES_FILTERS).toHaveLength(13);
-    expect(new Set(MEMORIES_FILTER_IDS).size).toBe(13);
+  it("14 preset dengan id unik; 5 preset lama tetap ada", () => {
+    expect(MEMORIES_FILTERS).toHaveLength(14);
+    expect(new Set(MEMORIES_FILTER_IDS).size).toBe(14);
     for (const id of ["aura_90s", "heritage_romance", "botanical_mist", "cinema_noir", "pure_daylight"]) {
       expect(MEMORIES_FILTER_IDS).toContain(id);
     }
@@ -30,6 +30,32 @@ describe("daftar preset filter", () => {
 
   it("rantai warna setiap preset hanya memakai fungsi yang didukung", () => {
     for (const preset of MEMORIES_FILTERS) expect(() => parseCssColorFilter(preset.color)).not.toThrow();
+  });
+});
+
+describe("kurva nada dan HSL per warna", () => {
+  it("kurva lurus tidak mengubah nilai; kurva S tetap naik monoton dan mengangkat hitam", () => {
+    const identity = buildCurveLut([[0, 0], [255, 255]]);
+    expect(Array.from(identity)).toEqual(Array.from({ length: 256 }, (_, i) => i));
+    const s = buildCurveLut([[0, 10], [64, 52], [128, 128], [192, 205], [255, 250]]);
+    expect(s[0]).toBe(10);
+    expect(s[128]).toBe(128);
+    for (let i = 1; i < 256; i++) expect(s[i]).toBeGreaterThanOrEqual(s[i - 1]);
+  });
+
+  it("geser hue hijau ke arah toska menambah biru pada hijau, tidak menyentuh abu-abu dan merah", () => {
+    const hsl = { green: { hue: -15 } };
+    const [, , b] = applyHslToPixel(40, 200, 40, hsl);
+    expect(b).toBeGreaterThan(40);
+    expect(applyHslToPixel(128, 128, 128, hsl)).toEqual([128, 128, 128]);
+    const red = applyHslToPixel(220, 30, 30, hsl).map(Math.round);
+    expect(red).toEqual([220, 30, 30]);
+  });
+
+  it("kurva kanal biru yang diturunkan menghangatkan sorotan", () => {
+    const data = solid(2, 2, [230, 230, 230]);
+    applyFilmLook(data, 2, 2, { color: "", vignette: 0, curves: { b: [[0, 0], [255, 225]] } });
+    expect(data[0]).toBeGreaterThan(data[2]);
   });
 });
 
