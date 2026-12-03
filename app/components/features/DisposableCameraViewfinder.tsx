@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import Link from "next/link";
 import GuestMomentOpening from "./GuestMomentOpening";
 import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
+import { applyCssColorFilterToCanvas } from "@/lib/cssColorFilter";
 
 export interface DisposableCameraViewfinderProps {
   invitationId: string;
@@ -222,6 +222,8 @@ export default function DisposableCameraViewfinder({
   const [pendingUploads, setPendingUploads] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [lastShot, setLastShot] = useState<{ dataUrl: string; fileName: string } | null>(null);
+  // Foto yang sudah terkirim di kunjungan ini, disiapkan sebagai File agar lembar bagikan bisa langsung dibuka.
+  const [sessionPhotos, setSessionPhotos] = useState<File[]>([]);
 
   // Selected Filter
   const activePreset = FILTER_PRESETS[filterId] || FILTER_PRESETS.aura_90s;
@@ -517,13 +519,8 @@ export default function DisposableCameraViewfinder({
         ? `${activePreset.canvasFilter || ""} brightness(1.14) contrast(1.08)`.trim()
         : activePreset.canvasFilter;
 
-      if (combinedFilter) {
-        ctx.save();
-        ctx.filter = combinedFilter;
-        ctx.globalCompositeOperation = "copy";
-        ctx.drawImage(canvas, 0, 0);
-        ctx.restore();
-      }
+      // Per piksel, bukan ctx.filter: Safari/iPhone mengabaikan ctx.filter sehingga foto tersimpan tanpa warna filter.
+      if (combinedFilter) applyCssColorFilterToCanvas(ctx, targetW, targetH, combinedFilter);
 
       // 3. Lapisan Overlay Tint Warna Tambahan (jika ada di preset)
       if (activePreset.overlayColor && activePreset.overlayBlend) {
@@ -598,6 +595,13 @@ export default function DisposableCameraViewfinder({
     }
   };
 
+  const rememberShot = (dataUrl: string, fileName: string) => {
+    setLastShot({ dataUrl, fileName });
+    if (!canSaveToDevice) return;
+    const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(",") + 1)), (ch) => ch.charCodeAt(0));
+    setSessionPhotos((prev) => [...prev, new File([bytes], fileName, { type: "image/jpeg" })]);
+  };
+
   // ── 5. DISPATCH UPLOAD KE BACKEND ──
   const uploadSnappedPhoto = async (base64File: string) => {
     setPendingUploads((p) => p + 1);
@@ -606,7 +610,7 @@ export default function DisposableCameraViewfinder({
       setTimeout(() => {
         setPendingUploads((p) => Math.max(0, p - 1));
         setToastMessage("Foto tersimpan ke galeri roll!");
-        setLastShot({ dataUrl: base64File, fileName: `momen_${Date.now()}.jpg` });
+        rememberShot(base64File, `momen_${Date.now()}.jpg`);
         if (onPhotoUploaded) {
           onPhotoUploaded({
             id: `demo-${Date.now()}`,
@@ -641,7 +645,7 @@ export default function DisposableCameraViewfinder({
 
       if (res.ok) {
         setToastMessage("Foto tersimpan ke galeri roll!");
-        setLastShot({ dataUrl: base64File, fileName: payload.fileName });
+        rememberShot(base64File, payload.fileName);
         if (onPhotoUploaded) onPhotoUploaded(data.memory);
         if (data.remainingShots === 0) setShowMessageModal(true);
       } else if (res.status === 403 && data.quotaExceeded) {
@@ -663,29 +667,34 @@ export default function DisposableCameraViewfinder({
   };
 
   // Web Share membuka lembar bagikan HP (iOS: "Simpan Gambar"); peramban tanpa share file memakai unduhan biasa.
-  const saveLastShotToDevice = async () => {
-    if (!lastShot) return;
-    const blob = await (await fetch(lastShot.dataUrl)).blob();
-    const file = new File([blob], lastShot.fileName, { type: "image/jpeg" });
+  // Unduhan biasa: di iPhone masuk ke Files > Downloads, bukan Photos; hanya dipakai bila lembar bagikan tidak tersedia.
+  const downloadSessionPhotos = () => {
+    for (const file of sessionPhotos) {
+      const objectUrl = URL.createObjectURL(file);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = file.name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    }
+  };
 
-    if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: coupleName });
-        return;
-      } catch (err) {
+  // Lembar bagikan HP ("Simpan Gambar" memasukkan foto ke Photos). navigator.share dipanggil tanpa await sebelumnya:
+  // Safari menolaknya bila jeda dari ketukan terputus, lalu tamu hanya mendapat unduhan ke Files.
+  const saveSessionPhotosToDevice = () => {
+    if (sessionPhotos.length === 0) return;
+    if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: sessionPhotos })) {
+      navigator.share({ files: sessionPhotos, title: coupleName }).catch((err) => {
         // Tamu menutup lembar bagikan: bukan galat, tidak perlu unduhan cadangan.
         if (err instanceof DOMException && err.name === "AbortError") return;
-      }
+        downloadSessionPhotos();
+        setToastMessage("Lembar bagikan tidak terbuka, foto diunduh ke folder Unduhan.");
+      });
+      return;
     }
-
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl;
-    anchor.download = lastShot.fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    downloadSessionPhotos();
   };
 
   // ── 6. FALLBACK FILE INPUT (NATIVE CAMERA HP) ──
@@ -732,10 +741,7 @@ export default function DisposableCameraViewfinder({
         if (!ctx) return;
 
         ctx.drawImage(img, 0, 0, targetW, targetH);
-        if (activePreset.canvasFilter) {
-          ctx.filter = activePreset.canvasFilter;
-          ctx.drawImage(canvas, 0, 0);
-        }
+        if (activePreset.canvasFilter) applyCssColorFilterToCanvas(ctx, targetW, targetH, activePreset.canvasFilter);
         if (dateStampEnabled) {
           ctx.font = 'bold 28px "Space Mono", monospace';
           ctx.fillStyle = "rgb(232, 135, 90)";
@@ -947,9 +953,23 @@ export default function DisposableCameraViewfinder({
             <p className="text-[11px] opacity-70 leading-relaxed mt-1">Foto Anda sudah tersimpan dan akan tampil bersama foto tamu lain setelah acara.</p>
           </div>
         ) : (
-          <Link href={galleryUrl} className="block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition">
+          <a href={galleryUrl} className="block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition">
             Lihat Galeri Kenangan
-          </Link>
+          </a>
+        )}
+
+        {canSaveToDevice && sessionPhotos.length > 0 && (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={saveSessionPhotosToDevice}
+              className={`flex items-center justify-center gap-1.5 w-full py-2.5 border font-bold rounded-xl text-xs transition cursor-pointer ${isDarkTheme ? "border-white/15 hover:bg-white/5" : "border-stone-300 hover:bg-stone-100"}`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+              Simpan {sessionPhotos.length} Foto ke HP
+            </button>
+            <p className="text-[10px] opacity-60 leading-relaxed">Di iPhone, pilih &ldquo;Simpan Gambar&rdquo; agar foto masuk ke aplikasi Foto.</p>
+          </div>
         )}
 
         <div className="space-y-2">
@@ -965,9 +985,9 @@ export default function DisposableCameraViewfinder({
           {!isUnlimited && remainingShots <= 0 && followingSession && (
             <p className="text-[11px] opacity-70 leading-relaxed">{rollLimitMessage}</p>
           )}
-          <Link href={backUrl} className="block text-[11px] font-semibold opacity-70 hover:opacity-100 underline underline-offset-2 pt-1">
+          <a href={backUrl} className="block text-[11px] font-semibold opacity-70 hover:opacity-100 underline underline-offset-2 pt-1">
             Kembali ke Undangan
-          </Link>
+          </a>
         </div>
       </div>
     </div>
@@ -1036,9 +1056,9 @@ export default function DisposableCameraViewfinder({
             </p>
           </div>
           <div className="space-y-2 pt-2">
-            <Link href={galleryUrl} className="block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition">
+            <a href={galleryUrl} className="block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition">
               Lihat Galeri Kenangan
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => {
@@ -1117,12 +1137,12 @@ export default function DisposableCameraViewfinder({
               {!isUnlimited && remainingShots <= 0 ? (
                 <div className="space-y-2">
                   <p className="text-xs text-amber-400 font-semibold">{isRollEmpty ? "Roll Film Anda Sudah Habis" : "Foto Sesi Ini Penuh"}</p>
-                  <Link
+                  <a
                     href={galleryUrl}
                     className="inline-block px-4 py-2 bg-amber-500 text-stone-950 text-xs font-bold rounded-xl transition"
                   >
                     Buka Galeri Kenangan
-                  </Link>
+                  </a>
                 </div>
               ) : (
                 <button
@@ -1241,9 +1261,9 @@ export default function DisposableCameraViewfinder({
                 <button type="button" onClick={() => setShowMessageModal(true)} className="text-[10px] font-bold underline hover:opacity-80 cursor-pointer">
                   Tulis Pesan
                 </button>
-                <Link href={galleryUrl} className="text-[10px] font-bold underline hover:opacity-80">
+                <a href={galleryUrl} className="text-[10px] font-bold underline hover:opacity-80">
                   Lihat Galeri
-                </Link>
+                </a>
               </span>
             </div>
           ) : isWinding ? (
@@ -1265,21 +1285,11 @@ export default function DisposableCameraViewfinder({
 
         {/* Shutter Bar */}
         <div className="grid grid-cols-3 items-center max-w-sm mx-auto w-full">
-          {/* Foto terakhir (Simpan ke HP) atau badge sisa foto; sisa tetap terbaca di baris atas */}
+          {/* Pratinjau foto terakhir (seperti kamera HP) atau badge sisa foto; menyimpan ke HP ada di layar penutup */}
           {canSaveToDevice && lastShot ? (
-            <button
-              type="button"
-              onClick={saveLastShotToDevice}
-              className={`relative justify-self-start w-14 h-12 rounded-2xl overflow-hidden border cursor-pointer active:scale-95 transition ${themeStyles.sideBtn}`}
-              aria-label="Simpan foto terakhir ke HP"
-              title="Simpan foto terakhir ke HP"
-            >
-              <img src={lastShot.dataUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-              <span className="absolute inset-x-0 bottom-0 bg-stone-950/65 text-white text-[8px] font-mono uppercase tracking-wider py-0.5 flex items-center justify-center gap-0.5">
-                <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                Simpan
-              </span>
-            </button>
+            <div className={`relative justify-self-start w-14 h-12 rounded-2xl overflow-hidden border ${themeStyles.sideBtn}`}>
+              <img src={lastShot.dataUrl} alt="Foto terakhir" className="absolute inset-0 w-full h-full object-cover" />
+            </div>
           ) : (
             <div className={`flex flex-col items-center justify-center justify-self-start w-14 h-12 rounded-2xl ${themeStyles.sideBtn}`}>
               <span className="font-mono text-lg font-bold leading-none">
@@ -1310,14 +1320,14 @@ export default function DisposableCameraViewfinder({
           </div>
 
           {/* Tombol Buka Galeri */}
-          <Link
+          <a
             href={galleryUrl}
             className={`flex flex-col items-center justify-center justify-self-end w-14 h-12 rounded-2xl transition ${themeStyles.sideBtn}`}
             title="Buka Galeri"
           >
             <svg className="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
             <span className="text-[8px] font-mono uppercase opacity-50 mt-0.5">Galeri</span>
-          </Link>
+          </a>
         </div>
       </footer>
 

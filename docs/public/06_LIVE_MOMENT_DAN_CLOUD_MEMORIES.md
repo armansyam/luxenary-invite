@@ -51,7 +51,7 @@ Nilai `memoriesOpeningLayout` yang sah didefinisikan di `OPENING_LAYOUTS` (`comp
 Setelah menekan tombol **"Buka Kamera"**, antarmuka bertransformasi menjadi kamera saku analog (*disposable camera*) yang interaktif (`DisposableCameraViewfinder.tsx`):
 - **Bodi Kamera Fisik Klasik:** Bingkai saku bertekstur grip analog dengan kombinasi aksen emas/perak, tombol rana melingkar bertekstur, dan roda pemutar film virtual.
 - **Simulasi Lampu Kilat (*Realistic Flash Burst*):** Efek layar kilat putih instan disertai suara petikan shutter mekanik via Web Audio API dan haptic vibration pada smartphone.
-- **5 Preset Filter Film Analog:**
+- **5 Preset Filter Film Analog** (sejak 3 Des 2026 warna filter di foto yang disimpan dihitung per piksel oleh `lib/cssColorFilter.ts`, bukan `ctx.filter` yang diabaikan Safari/iPhone; hasilnya sama di iPhone, Android, dan laptop):
   - *Aura '90s:* Nada hangat bernuansa golden hour dan saturasi lembut.
   - *Heritage Romance:* Efek sepia klasik bertema romansa masa lalu.
   - *Botanical Mist:* Nada hijau pastel teduh cocok untuk pernikahan outdoor / garden.
@@ -107,7 +107,8 @@ Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
 - **Informasi Pengirim & Cerita:**
   Setiap kartu menampilkan nama tamu dan tanggal pengambilan. Pesan doa tamu hanya tampil di popup roll saat kartu dibuka (sejak 2 Des 2026).
 - **Pesan doa setelah memotret (sejak 2 Des 2026):** di awal kamera tamu hanya mengisi nama. Setelah foto pertama terkirim muncul tombol "Selesai Memotret"; tombol itu, atau roll yang habis, membuka popup pesan yang bisa dikirim atau dilewati. Pesan disimpan satu per perangkat di `guest_memory_messages` lewat `POST /api/public/memories/message`, bisa diubah lagi, dan tetap ada walau klien menghapus salah satu foto.
-- **Layar penutup (sejak 3 Des 2026):** setelah Kirim atau Lewati, kamera dimatikan dan tamu melihat "Terima kasih, {nama}!" dengan tombol Lihat Galeri Kenangan, Lanjut Memotret (bila jatah tersisa), dan Kembali ke Undangan. Bila Delayed Reveal masih menahan galeri, tombol galeri diganti jadwal buka galeri ("Galeri kenangan dibuka 5 Desember 2026 • 14.00 WITA").
+- **Layar penutup (sejak 3 Des 2026):** setelah Kirim atau Lewati, kamera dimatikan dan tamu melihat "Terima kasih, {nama}!" dengan tombol Lihat Galeri Kenangan, Lanjut Memotret (bila jatah tersisa), dan Kembali ke Undangan. Bila Delayed Reveal masih menahan galeri, tombol galeri diganti jadwal buka galeri ("Galeri kenangan dibuka 5 Desember 2026 • 14.00 WITA"). Bila Delayed Reveal mati, layar penutup juga punya tombol "Simpan N Foto ke HP" (lembar bagikan HP berisi semua foto kunjungan itu).
+- **Tautan kamera ke galeri memuat halaman penuh (sejak 3 Des 2026):** interaksi galeri (popup roll, tab sesi, notifikasi momen baru) dipasang oleh skrip halaman yang menunggu `DOMContentLoaded`. Karena itu tautan di halaman kamera memakai `<a href>` biasa, bukan `next/link`; perpindahan tanpa muat ulang membuat kartu galeri tidak bisa dibuka sampai di-refresh.
 
 ---
 
