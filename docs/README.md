@@ -58,7 +58,7 @@
 |:--|:--|
 | **Semua Karyawan AI (Wajib Dasar)** | 1. [docs/README.md](../docs/README.md) · 2. [README.md](../README.md) · 3. [docs/S-Invitation.md](../docs/S-Invitation.md) |
 | **Customer Support & Operasional Klien** | [ALUR_REGISTRASI_KE_DASHBOARD.md](../docs/ALUR_REGISTRASI_KE_DASHBOARD.md) · `docs/client/*` · `docs/public/*` · [MANAJEMEN_UNDANGAN_DAN_DOMAIN.md](../docs/admin/MANAJEMEN_UNDANGAN_DAN_DOMAIN.md) |
-| **Produk, Desain & Theme Lab** | [MANAJEMEN_TEMA_ADMIN.md](../docs/admin/MANAJEMEN_TEMA_ADMIN.md) · [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) · [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) |
+| **Produk, Desain & Theme Lab** | [MANAJEMEN_TEMA_ADMIN.md](../docs/admin/MANAJEMEN_TEMA_ADMIN.md) · [FITUR_DAN_TAMPILAN.md](../docs/admin/FITUR_DAN_TAMPILAN.md) · [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) · [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) |
 | **Marketing, B2B Mitra & Finance** | [MANAJEMEN_MARKETING_DAN_AFILIASI.md](../docs/admin/MANAJEMEN_MARKETING_DAN_AFILIASI.md) · [MANAJEMEN_TRANSAKSI_DAN_GATEWAY.md](../docs/admin/MANAJEMEN_TRANSAKSI_DAN_GATEWAY.md) · [MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md](../docs/admin/MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md) |
 | **Engineering, QA, Security & DevOps** | [SYSTEM_ARCHITECTURE.md](../docs/SYSTEM_ARCHITECTURE.md) · [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) · [API_REFERENCE.md](../docs/API_REFERENCE.md) · [SECURITY_DAN_PROTEKSI_DATA.md](../docs/SECURITY_DAN_PROTEKSI_DATA.md) · [CRON_DAN_MAINTENANCE_OTOMATIS.md](../docs/admin/CRON_DAN_MAINTENANCE_OTOMATIS.md) · [DEPLOYMENT_VPS_CADDY.md](../docs/admin/DEPLOYMENT_VPS_CADDY.md) |
 
@@ -94,6 +94,7 @@
 | **09** | [MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md](../docs/admin/MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md) | **Finance & Kas Terpusat**: Grafik arus kas SVG, buku kas keluar OPEX, Tutup Buku bulanan, dan rekapitulasi PPh Final 0,5%. |
 | **10** | [MANAJEMEN_MARKETING_DAN_AFILIASI.md](../docs/admin/MANAJEMEN_MARKETING_DAN_AFILIASI.md) | **Marketing, Kupon & Portal Mitra Reseller**: Kupon diskon publik, `PromoHold`, kemitraan potongan harga langsung (*Zero-Debt*) + Portal Mitra (`/partner`) dan tautan aktivasi klien 48 jam. |
 | **11** | [AGENT_HERMES_VPS_MONITORING.md](../docs/admin/AGENT_HERMES_VPS_MONITORING.md) | **Sentinel Monitoring & Watchdog**: 5 pos pengawasan PM2, PostgreSQL, Caddy/Cloudflare, disk/RAM, dan verifikasi backup harian. |
+| **12** | [FITUR_DAN_TAMPILAN.md](../docs/admin/FITUR_DAN_TAMPILAN.md) | **Tab Fitur & Tampilan**: preset filter kamera (HSL, kurva, LUT `.cube`), template Layar Pembuka, Kartu Meja QR, dan Layar Sapa TV (`card_templates`), modul izin `features`, aturan template bawaan dan draf. |
 
 ---
 
@@ -105,8 +106,8 @@
 | **02** | [02_PENGALAMAN_TAMU_UNDANGAN.md](../docs/public/02_PENGALAMAN_TAMU_UNDANGAN.md) | **Guest Journey**: Cover gate, Web Audio autoplay policy, countdown, kalender Google/`.ics`, dan peta navigasi. |
 | **03** | [03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md](../docs/public/03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md) | **RSVP & Buku Doa**: `/api/public/rsvp`, auto-fill `?to=...`, rate limit, cookie anti-timpa `lux_rsvp_*`, dan balasan tuan rumah. |
 | **04** | [04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md](../docs/public/04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md) | **Tanda Kasih & Gift Registry**: Kartu rekening/e-wallet salin 1-klik, QRIS statis, dan klaim kado fisik anti-duplikasi. |
-| **05** | [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../docs/public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md) | **Portal Meja Resepsionis & Layar Sapa TV**: `/receptionist`, `/welcome` (SSE `LISTEN/NOTIFY`), PIN panitia, scanner QR, dan souvenir. |
-| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (14 filter, date stamp lintas zona waktu), galeri real-time `/memories` (SSE), dan standing banner 300 DPI. |
+| **05** | [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../docs/public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md) | **Portal Meja Resepsionis & Layar Sapa TV**: `/receptionist`, `/welcome` (SSE `LISTEN/NOTIFY`, tampilan dari template `WELCOME` pilihan klien), PIN panitia, scanner QR, dan souvenir. |
+| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (preset filter dari database, layar pembuka dari template `OPENING`, date stamp lintas zona waktu), galeri real-time `/memories` (SSE, palet dari template), dan standing banner 300 DPI. |
 
 ---
 

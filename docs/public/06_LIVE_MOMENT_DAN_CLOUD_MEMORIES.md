@@ -33,17 +33,14 @@ flowchart TD
 ## 2. Portal Kamera Momen Tamu (`/[slug]/sharemoment`)
 
 ### A. Layar Pembuka Ramah Tamu (*Guest Moment Opening Screen*)
-Tamu yang mengakses tautan atau memindai QR Code tidak langsung disodori permintaan izin kamera (`getUserMedia`) yang mengejutkan, melainkan disambut oleh kartu sambutan digital (*Welcome Card*) dengan 3 pilihan tata letak yang dapat dipilih pengantin:
-Nilai `memoriesOpeningLayout` yang sah didefinisikan di `OPENING_LAYOUTS` (`components/client/moments/presets.ts`):
-1. **`editorial_showcase` (Editorial Showcase, bawaan):**
-   Layar bersih dengan foto potret lengkung 4:5, tipografi serif, dan tombol kapsul gelap.
-2. **`cinematic_hero` (Cinematic Hero):**
-   Foto pasangan layar penuh dengan gradien sinematik dan kartu *glassmorphism* mengambang.
-3. **`polaroid_nostalgia` (Polaroid Nostalgia):**
-   Bingkai foto polaroid miring dengan stempel tanggal oranye retro.
+Tamu yang mengakses tautan atau memindai QR Code tidak langsung disodori permintaan izin kamera (`getUserMedia`) yang mengejutkan, melainkan disambut oleh layar pembuka sesuai template pilihan pengantin.
+Sejak 4 Des 2026 tampilan ini adalah template di `card_templates` jenis `OPENING` (`lib/openingTemplate/spec.ts`), dibuat admin di tab Fitur & Tampilan ([panduan admin](../admin/FITUR_DAN_TAMPILAN.md)) dan di-resolve server dari `featureSettings.memoriesOpeningLayout` (`resolveCardTemplate`; key kosong atau terhapus memakai `editorial_showcase`). Template mengatur struktur (foto + judul, foto penuh layar, atau bingkai polaroid), warna, font nama, teks, bentuk foto, gambar latar, dan palet kamera/galeri. Template bawaan:
+1. **`editorial_showcase` (Editorial, bawaan):** foto potret membulat 4:5, judul serif, latar ivory terang.
+2. **`cinematic_hero` (Cinematic):** foto layar penuh dengan lapisan gelap dan teks putih.
+3. **`polaroid_nostalgia` (Polaroid):** foto dalam bingkai polaroid miring dengan cap tanggal.
 
 > **Teks Instruksi Kustom (`memoriesCardInstruction`):**
-> Pengantin dapat menyesuaikan pesan sambutan dan petunjuk penggunaan kamera tamu langsung dari dasbor (contoh: *"Abadikan momen candid terbaik Anda di pernikahan kami! Jepretan Anda akan langsung tersimpan di galeri kenangan digital kami."*).
+> Bila pengantin menyimpannya dari dasbor (contoh: *"Abadikan momen candid terbaik Anda di pernikahan kami!"*), kalimat ini tampil di bawah tombol kamera dan menggantikan teks petunjuk template.
 
 ---
 
@@ -51,7 +48,7 @@ Nilai `memoriesOpeningLayout` yang sah didefinisikan di `OPENING_LAYOUTS` (`comp
 Setelah menekan tombol **"Buka Kamera"**, antarmuka bertransformasi menjadi kamera saku analog (*disposable camera*) yang interaktif (`DisposableCameraViewfinder.tsx`):
 - **Bodi Kamera Fisik Klasik:** Bingkai saku bertekstur grip analog dengan kombinasi aksen emas/perak, tombol rana melingkar bertekstur, dan roda pemutar film virtual.
 - **Simulasi Lampu Kilat (*Realistic Flash Burst*):** Efek layar kilat putih instan disertai suara petikan shutter mekanik via Web Audio API dan haptic vibration pada smartphone.
-- **14 Preset Filter Film Analog** (daftar tunggal `MEMORIES_FILTERS` di `lib/memoriesFilters.ts`; foto diolah per piksel oleh `bakeFilmLook` di `lib/filmLook.ts`, bukan `ctx.filter` yang diabaikan Safari/iPhone, jadi hasilnya sama di iPhone, Android, dan laptop). Setiap preset terdiri dari rantai warna, penyesuaian per rentang warna (HSL 6 rentang), kurva nada (utama dan per kanal), tint bayangan dan sorotan, fade, vignette, dan grain. Nama preset tanpa merek film; karakternya terinspirasi stok film analog:
+- **Preset Filter Film Analog** (sejak 3 Des 2026 di tabel `camera_filter_presets`, 14 preset awal, dikelola admin di tab Fitur & Tampilan termasuk LUT `.cube`; `lib/cameraFilters.ts`; foto diolah per piksel oleh `bakeFilmLook` di `lib/filmLook.ts`, bukan `ctx.filter` yang diabaikan Safari/iPhone, jadi hasilnya sama di iPhone, Android, dan laptop). Setiap preset terdiri dari rantai warna, penyesuaian per rentang warna (HSL 6 rentang), kurva nada (utama dan per kanal), tint bayangan dan sorotan, fade, vignette, dan grain. Nama preset tanpa merek film; karakternya terinspirasi stok film analog:
   - *Aura '90s, Heritage Romance, Botanical Mist, Cinema Noir, Pure Daylight* (preset awal).
   - Bernuansa film Jepang: *Negatif Klasik* (bayangan toska, sorotan hangat, kontras tegas), *Hijau Sejuk* (hijau toska, bayangan kehijauan), *Pastel Lembut* (lapang, hijau mint), *Chrome Tenang* (warna diredam, hijau toska kalem).
   - Bernuansa film Amerika: *Potret Hangat* (kulit hangat, hijau zaitun), *Kenangan Emas* (keemasan), *Lanskap Pekat* (film slide pekat).
@@ -95,7 +92,7 @@ Pengantin dapat mengunduh kartu panduan barcode siap cetak (`PrintableQRCardModa
 ## 3. Galeri Kenangan Publik (`/[slug]/memories`)
 
 Seluruh foto yang diunggah dikurasi dalam halaman galeri yang estetis:
-- **Palet mengikuti Layar Pembuka (sejak 2 Des 2026):** warna galeri sama dengan halaman kamera dan ditentukan oleh `featureSettings.memoriesOpeningLayout`: `editorial_showcase` (bawaan) ivory terang, `polaroid_nostalgia` krem, `cinematic_hero` gelap. Nilainya hanya ditulis di `lib/memoriesPalette.ts` sebagai token `--mg-*`; galeri dan kamera (`GuestMomentClient`) memakai token itu. Area foto di lightbox tetap hitam di semua palet.
+- **Palet mengikuti Layar Pembuka:** warna galeri sama dengan halaman kamera dan diambil dari template Layar Pembuka pilihan pengantin (`spec.gallery`, 8 token; sejak 4 Des 2026 disimpan di `card_templates`, dulu di `lib/memoriesPalette.ts`). `memoriesPaletteStyle(spec.gallery)` memasang token `--mg-*`; galeri dan kamera (`GuestMomentClient`) memakai token itu. Area foto di lightbox tetap hitam di semua palet.
 - **Tab per sesi kamera:** bila ada lebih dari satu sesi kamera, galeri menampilkan tab "Semua" dan satu tab per nama sesi. Foto masuk ke sesi menurut jam unggahnya (kamera hanya menerima unggahan selama sesi berjalan + 15 menit), jadi tidak ada kolom sesi di database. Satu sesi: tidak ada tab.
 - **Top Story Circles (Gaya Instagram Story):**
   Menampilkan 10 foto acak paling menarik dalam lingkaran interaktif di bagian atas halaman.

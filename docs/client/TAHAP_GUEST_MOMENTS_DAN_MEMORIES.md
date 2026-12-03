@@ -54,16 +54,16 @@ Panel atas halaman menyajikan 4 metrik operasional terpenting:
 
 Ketika tamu memindai barcode di meja resepsi atau membuka `/sharemoment`, mereka disambut oleh kartu sambutan digital (*Opening Card*) yang ramah tanpa memaksa izin kamera seketika:
 
-- **Pilihan 3 Gaya Tata Letak (`memoriesOpeningLayout`):**
-  Nilai yang sah didefinisikan di `OPENING_LAYOUTS` (`components/client/moments/presets.ts`); bawaannya `editorial_showcase`.
-  1. `editorial_showcase` (*Editorial Showcase*, bawaan): layar bersih dengan foto potret lengkung 4:5, tipografi serif, dan tombol kapsul gelap.
-  2. `cinematic_hero` (*Cinematic Hero*): foto pasangan layar penuh dengan gradien sinematik dan kartu *glassmorphism* mengambang.
-  3. `polaroid_nostalgia` (*Polaroid Nostalgia*): bingkai foto polaroid miring dengan stempel tanggal oranye retro.
+- **Pilihan Layar Pembuka (`memoriesOpeningLayout`, sejak 4 Des 2026 dari database):**
+  Pilihan diambil dari template aktif di tabel `card_templates` jenis `OPENING` (`GET /api/client/invitations/{id}/card-templates?kind=OPENING`). Template dibuat dan diubah admin di tab **Fitur & Tampilan** ([panduan admin](../admin/FITUR_DAN_TAMPILAN.md)). Tiga template bawaan memakai key lama, jadi pilihan lama tetap berlaku:
+  1. `editorial_showcase` (*Editorial*, bawaan): foto potret membulat 4:5, judul serif, latar ivory terang.
+  2. `cinematic_hero` (*Cinematic*): foto layar penuh dengan lapisan gelap dan teks putih.
+  3. `polaroid_nostalgia` (*Polaroid*): foto dalam bingkai polaroid miring dengan cap tanggal.
+  Template juga menentukan gaya layar kamera dan palet galeri tamu. Key yang tidak ada atau masih draf ditolak (`PATCH .../memories` 400; PUT/PATCH undangan mempertahankan nilai lama). Template yang sudah dipilih tetap dipakai walau kemudian dinonaktifkan admin.
+- **Pratinjau asli:** panel dasbor Momen dan modal `GuestOpeningSetupModal.tsx` merender komponen layar pembuka yang sama dengan halaman tamu (`components/openingTemplate/OpeningPreview.tsx`), dalam keadaan *kamera dibuka*, *menunggu sesi*, dan *acara selesai*.
 - **Teks Petunjuk Tamu Kustom (`memoriesCardInstruction`):**
-  Pengantin dapat menuliskan pesan personal bagi para tamu (contoh: *"Abadikan momen candid penuh tawa Anda bersama kami hari ini!"*).
-- **Sinkronisasi Dua Arah:**
-  Pembaruan pada modal `GuestOpeningSetupModal.tsx` secara otomatis tersinkronisasi dua arah dengan basis data melalui endpoint `/api/client/invitations/[id]/memories`.
-- **Pemilih Filter Kamera (sejak 3 Des 2026, `FilterPicker.tsx`):** daftar ringkas 14 preset (`lib/memoriesFilters.ts`) dan satu pratinjau besar dengan slider sebelum/sesudah. Pratinjau memakai foto sampul kamera klien (atau foto contoh bila belum ada) dan diolah dengan fungsi yang sama dengan kamera tamu (`applyFilmLook`), jadi hasilnya sama dengan foto tamu. Foto lintas domain tanpa CORS memakai pendekatan CSS. Memilih preset langsung tersimpan (`memoriesFilter`) tanpa memuat ulang halaman.
+  Pengantin dapat menuliskan pesan personal bagi para tamu (contoh: *"Abadikan momen candid penuh tawa Anda bersama kami hari ini!"*). Setelah disimpan, kalimat ini tampil di bawah tombol kamera dan menggantikan teks petunjuk template; selama belum diisi, layar memakai teks petunjuk template.
+- **Pemilih Filter Kamera (`FilterPicker.tsx`):** daftar preset aktif dari tabel `camera_filter_presets` (dikelola admin, termasuk LUT `.cube`) dan satu pratinjau besar dengan slider sebelum/sesudah. Pratinjau memakai foto sampul kamera klien (atau foto contoh bila belum ada) dan diolah dengan fungsi yang sama dengan kamera tamu (`applyFilmLook`), jadi hasilnya sama dengan foto tamu; data LUT diambil hanya saat preset itu dipratinjau. Foto lintas domain tanpa CORS memakai pendekatan CSS. Memilih preset langsung tersimpan (`memoriesFilter`) tanpa memuat ulang halaman.
 
 ---
 
@@ -109,10 +109,12 @@ Komponen `PrintableQRCardModal.tsx` menyediakan generator materi fisik cetak sia
   - `A4`: Table Standee (di meja penerima tamu / meja VIP).
   - `A5`: Tent Card Lipat Segitiga (di setiap meja makan tamu).
   - `4R`: Mini Akrilik (di samping piring tamu atau meja suvenir).
+- **Pilihan Desain dari Database (sejak 4 Des 2026):**
+  Desain diambil dari template aktif di `card_templates` jenis `TABLE_QR` (`GET /api/client/invitations/{id}/card-templates`), dibuat admin di tab **Fitur & Tampilan**. Empat template bawaan memakai key lama (`warm_editorial`, `modern_minimalist`, `royal_heritage`, `retro_polaroid`). Pilihan disimpan di `featureSettings.memoriesCardLayout`; key yang bukan template aktif tidak disimpan.
 - **Kustomisasi Judul & Deskripsi:**
   Pengantin dapat menyesuaikan judul kartu dan instruksi pemindaian barcode.
 - **Ekspor Resolusi Tinggi 300 DPI:**
-  Tombol *Unduh Kartu Cetak* menghasilkan berkas grafis beresolusi tinggi 300 DPI siap cetak di percetakan tanpa pecah.
+  Tombol *Unduh Kartu Cetak* menghasilkan berkas grafis beresolusi tinggi 300 DPI siap cetak di percetakan tanpa pecah. Pratinjau dan PNG digambar oleh satu penggambar (`lib/tableCard/render.ts`), jadi hasil cetak sama dengan pratinjau.
 
 ---
 

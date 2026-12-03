@@ -68,10 +68,14 @@ Platform menggunakan server web **Caddy** dengan fitur *On-Demand TLS*. Begitu k
 
 ## 4. PIN Keamanan Meja Resepsionis (Staff PIN)
 
-- Klien mengatur PIN rahasia (*Staff PIN*) pada kartu pengaturan. Syaratnya minimal 4 karakter dan hanya dicek di antarmuka (checklist rilis); server tidak memvalidasi panjang maupun isi PIN, dan tidak harus angka. PIN disimpan terenkripsi (AES) dan dapat ditampilkan ke pemilik undangan.
+- Klien mengatur PIN rahasia (*Staff PIN*) pada kartu pengaturan. Server (`PUT /api/client/invitations/{id}/staff-pin`) hanya menerima 4–10 huruf atau angka (`STAFF_PIN_PATTERN` = `^[A-Za-z0-9]{4,10}$`); tidak harus angka. PIN disimpan terenkripsi (AES) dan dapat ditampilkan ke pemilik undangan.
 - Percobaan PIN dibatasi di server: 5 percobaan per IP per undangan dan 30 percobaan per undangan dalam 15 menit; kelebihannya dijawab HTTP 429 (diuji: percobaan ke-6 dari IP yang sama).
 - PIN ini berfungsi sebagai autentikasi bagi petugas penerima tamu di pintu venue acara untuk masuk ke portal pemindaian tiket QR (`/s/[subdomain]/receptionist`).
 - Hal ini mencegah tamu undangan umum atau pihak luar menyalahgunakan portal resepsionis tanpa izin pengantin.
+
+### Tampilan Layar Sapa TV
+- Bila paket punya fitur `qr_checkin`, halaman Pengaturan menampilkan bagian **Tampilan Layar Sapa TV** (`components/client/settings/WelcomeScreenPicker.tsx`): daftar template aktif (`GET /api/client/invitations/{id}/card-templates?kind=WELCOME`) dengan pratinjau layar asli dalam keadaan *menunggu tamu* dan *nama tamu tampil*.
+- Memilih langsung tersimpan lewat PATCH undangan (`featureSettings.welcomeScreenLayout`), juga setelah undangan terbit. Key yang bukan template aktif tidak disimpan; template yang sudah dipilih tetap dipakai walau kemudian dinonaktifkan admin. Penjelasan layar sapa ada di [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md).
 
 ---
 
