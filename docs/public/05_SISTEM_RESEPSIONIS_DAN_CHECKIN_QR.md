@@ -96,3 +96,14 @@ Antarmuka resepsionis dirancang khusus dengan standar **Zero-Scroll Fullscreen K
 4. **Auto-Dismiss 15 Detik & Proteksi Jeda Kamera (Scan Pause):**
    - Kartu check-in tamu otomatis ditutup kembali ke status *"Siaga"* setelah 15 detik.
    - Selama kartu notifikasi aktif, pemindaian kamera dijeda sementara untuk mencegah looping scan barcode yang masih berada di depan lensa.
+
+---
+
+## 7. Layar Sapa TV (`/welcome`)
+
+Layar untuk TV atau proyektor di ruang penerima tamu (`app/components/features/WelcomeScreenClient.tsx`), dibuka dengan PIN panitia yang sama dengan meja resepsionis. Setiap check-in yang tercatat (scan atau manual) dikirim langsung lewat SSE (`/api/sse/checkin`, PostgreSQL `LISTEN/NOTIFY`) dan nama tamu tampil besar beserta kategori dan nomor meja.
+
+- **Tampilan dari template (sejak 4 Des 2026):** tampilan diambil dari template di `card_templates` jenis `WELCOME` (`lib/welcomeTemplate/spec.ts`), dibuat admin di tab Fitur & Tampilan ([panduan admin](../admin/FITUR_DAN_TAMPILAN.md)). Klien memilihnya di `/dashboard/settings` bagian **Tampilan Layar Sapa TV** (muncul bila paket punya fitur `qr_checkin`); pilihan tersimpan di `featureSettings.welcomeScreenLayout` dan tetap bisa diganti setelah undangan terbit. Tanpa pilihan, dipakai template bawaan `stage_dark` (latar gelap, aksen emas).
+- **Yang diatur template:** 7 warna, font nama, 6 teks (label atas, label sapaan, label tempat duduk, sapaan saat menunggu, petunjuk, label kehadiran terbaru), lama nama tamu tampil (3–30 detik, bawaan 8), tampil/sembunyi jumlah hadir, jam, dan daftar kehadiran terbaru (1–10 nama), nada sapa aktif saat layar dibuka, serta gambar latar dari pustaka atau foto sampul undangan.
+- **Loader halaman:** `lib/receptionistPageData.ts` memeriksa fitur paket dan PIN, lalu mengembalikan pilihan template (`welcomeLayout`) dan foto sampul (`memoriesCoverPhoto` atau foto `LANDING_COVER`); halaman me-resolve template di server (`resolveCardTemplate`).
+- **Nada sapa:** peramban bisa menahan suara sampai layar disentuh atau diklik sekali, walau template mengaktifkan nada sapa saat dibuka.

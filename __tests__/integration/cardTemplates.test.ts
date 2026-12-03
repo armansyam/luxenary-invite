@@ -12,6 +12,8 @@ vi.mock("@/auth", () => ({ auth: vi.fn(async () => (session.user ? { user: sessi
 import { prisma, pool } from "@/lib/prisma";
 import { cardTemplateUsage, invalidateCardTemplates, listCardTemplates, resolveCardTemplate } from "@/lib/cardTemplates";
 import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
+import { PATCH as patchInvitation } from "@/app/api/client/invitations/[id]/route";
+import { loadReceptionistInvitation } from "@/lib/receptionistPageData";
 import { mergeFeatureSettingsInput } from "@/lib/featureSettings";
 import { assetUsage } from "@/lib/themeBuilder/server";
 import { GET as listTemplates, POST as createTemplate } from "@/app/api/admin/card-templates/route";
@@ -22,8 +24,9 @@ const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const TAG = `vitest_cardtpl_${Date.now()}`;
 const KEY = `uji_kartu_${Date.now().toString(36)}`;
 const OPENING_KEY = `uji_kartu_buka_${Date.now().toString(36)}`;
+const WELCOME_KEY = `uji_kartu_sapa_${Date.now().toString(36)}`;
 const ASSET = "/assets/ornaments/akademia/cover-crest.webp";
-const ids = { admin: "", support: "", user: "", other: "", order: "", invitation: "", template: "", opening: "" };
+const ids = { admin: "", support: "", user: "", other: "", order: "", invitation: "", template: "", opening: "", welcome: "" };
 
 const json = (method: string, body?: unknown) =>
   new NextRequest("http://localhost/x", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -205,6 +208,48 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(409);
     await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true } } });
     expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(200);
+  });
+
+  it("Layar Sapa TV: bawaan stage_dark, validasi, pilihan klien lewat PATCH undangan terbit, dan loader /welcome", async () => {
+    const welcome = await listCardTemplates("WELCOME");
+    expect(welcome.filter((t) => t.isBuiltin).map((t) => t.key)).toEqual(["stage_dark"]);
+    const base = welcome[0].spec;
+    expect(base.behavior.spotlightSeconds).toBe(8);
+
+    asAdmin();
+    const bad = await createTemplate(json("POST", { kind: "WELCOME", key: WELCOME_KEY, name: "Uji", spec: { ...base, behavior: { ...base.behavior, spotlightSeconds: 99 } } }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/Lama nama tamu tampil/);
+    const ok = await createTemplate(json("POST", { kind: "WELCOME", key: WELCOME_KEY, name: "Uji Terang", spec: { ...base, colors: { ...base.colors, background: "#f5f0e6" } } }));
+    expect(ok.status).toBe(201);
+    ids.welcome = (await ok.json()).id;
+
+    // Undangan uji berstatus PUBLISHED: kunci welcomeScreenLayout harus tetap boleh dikirim setelah terbit.
+    const pick = async (value: string) => {
+      asClient();
+      const res = await patchInvitation(json("PATCH", { featureSettings: { welcomeScreenLayout: value } }), params(ids.invitation));
+      return [res.status, ((await res.json()).featureSettings ?? {}).welcomeScreenLayout] as const;
+    };
+    expect(await pick(WELCOME_KEY)).toEqual([200, undefined]);
+    asAdmin();
+    expect((await updateTemplate(json("PATCH", { isActive: true }), params(ids.welcome))).status).toBe(200);
+    invalidateCardTemplates();
+    expect(await pick(WELCOME_KEY)).toEqual([200, WELCOME_KEY]);
+    expect(await pick("tidak_ada")).toEqual([200, WELCOME_KEY]);
+
+    asClient();
+    const list = await (await clientTemplates(new NextRequest("http://localhost/x?kind=WELCOME"), params(ids.invitation))).json();
+    expect(list.selectedKey).toBe(WELCOME_KEY);
+    // Loader /welcome hanya memeriksa PIN terisi (nilainya terenkripsi), jadi isi tiruan cukup untuk uji ini.
+    await prisma.invitation.update({ where: { id: ids.invitation }, data: { staffPin: "uji" } });
+    const loaded = await loadReceptionistInvitation({ slug: TAG });
+    expect(loaded.kind === "ready" ? loaded.welcomeLayout : loaded.kind).toBe(WELCOME_KEY);
+    expect((await resolveCardTemplate(WELCOME_KEY, "WELCOME")).spec.colors.background).toBe("#f5f0e6");
+
+    asAdmin();
+    expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(409);
+    await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true } } });
+    expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(200);
   });
 
   it("hapus: template yang dipakai ditolak 409, yang tidak terpakai terhapus", async () => {

@@ -171,7 +171,7 @@ export async function mergeFeatureSettingsInput(
   }
   // Template Kartu Meja QR dan Layar Pembuka: hanya template aktif (tab admin Fitur & Tampilan); pilihan lama yang
   // dinonaktifkan tetap tersimpan.
-  for (const [field, kind] of [["memoriesCardLayout", "TABLE_QR"], ["memoriesOpeningLayout", "OPENING"]] as const) {
+  for (const [field, kind] of [["memoriesCardLayout", "TABLE_QR"], ["memoriesOpeningLayout", "OPENING"], ["welcomeScreenLayout", "WELCOME"]] as const) {
     if (kept[field] === undefined || kept[field] === existing[field]) continue;
     const { isSelectableCardTemplate } = await import("@/lib/cardTemplates");
     if (!(await isSelectableCardTemplate(kept[field], kind))) {

@@ -9,7 +9,7 @@
 2. **Angka bertanggal adalah angka lama.** Butir atau seksi yang bertanggal atau berversi (mis. "(19 Nov)", "v6.0.1", "39 tema") menggambarkan keadaan pada saat itu. Angka terkini hanya ada di bagian Kontrak di bawah. Sebelum memakai angka, hitung ulang:
    ```bash
    find app/api -name route.ts | wc -l                                   # rute API (150)
-   ls -d prisma/migrations/*/ | wc -l                                    # migrasi (51)
+   ls -d prisma/migrations/*/ | wc -l                                    # migrasi (52)
    grep -c '^model ' prisma/schema.prisma; grep -c '^enum ' prisma/schema.prisma   # model (33), enum (18)
    find themes -path themes/_blueprints -prune -o -name '*.html' -print | wc -l    # tema master (81)
    ```
@@ -42,7 +42,7 @@
    - Master tulisan tangan (*handcrafted*) berdiri sendiri tanpa `parentTheme`, dilindungi dari overwrite (HTTP 409 di Theme Builder), dapat disunting lewat **Editor Master** (`/admin/master-editor`), atau disalin ke **Theme Builder Unlimited 3.0** (`?from=<id>`).
 5. **Routing, Skema DB Bersih Tanpa Tambalan, Modularisasi v1.1.0, & Ketahanan Runtime:**
    - Edge/Request proxy Next.js 16 berada di [`proxy.ts`](../proxy.ts) (BUKAN `middleware.ts`), menangani custom domain, subdomain `*.luxvite.id`, Strict Subdomain Isolation Guard, dan CSP berbasis nonce.
-   - Database PostgreSQL 17 via Prisma 7 (`prisma/schema.prisma`, **51 migrasi kronologis**): **33 model** (termasuk `McpApiKey`, `GuestMemoryMessage`, `CameraFilterPreset`, dan `CardTemplate`), **18 enum** (termasuk `MediaSlot` 11 nilai dengan `PROFILE_PHOTO` & `EVENT_PHOTO`), 0 kolom warisan (`User.googleId`, `User.avatarUrl`, `Invitation.liveStreamUrl` sudah di-drop via `20261122230000_schema_hardening_and_drop_legacy`), `InvitationDraft.eventType` bertipe enum `EventType`, unique index case-insensitive email mitra, 5 `CHECK` constraint tabel baru, dan indeks query panas.
+   - Database PostgreSQL 17 via Prisma 7 (`prisma/schema.prisma`, **52 migrasi kronologis**): **33 model** (termasuk `McpApiKey`, `GuestMemoryMessage`, `CameraFilterPreset`, dan `CardTemplate`), **18 enum** (termasuk `MediaSlot` 11 nilai dengan `PROFILE_PHOTO` & `EVENT_PHOTO`), 0 kolom warisan (`User.googleId`, `User.avatarUrl`, `Invitation.liveStreamUrl` sudah di-drop via `20261122230000_schema_hardening_and_drop_legacy`), `InvitationDraft.eventType` bertipe enum `EventType`, unique index case-insensitive email mitra, 5 `CHECK` constraint tabel baru, dan indeks query panas.
    - **API, Remote MCP Server & Arsitektur Modular:** **150 route handlers** di `app/api/` (136 memakai `routeError`/`forwardException`; 14 sisanya SSE, health, NextAuth, dan utilitas yang menangani galatnya sendiri), **Remote MCP Server** native di `POST /api/mcp` (Streamable HTTP JSON-RPC 2.0 stateless, Bearer API Key ter-hash SHA-256 dengan 8 scope granular, 15 tools (termasuk kupon tim pemasaran AI dan batas anti-rugi yang ditetapkan Finance di dalam batas keras CEO) + 19 MCP Resources dokumentasi, khusus apex domain via `proxy.ts`, dikelola di Tab Utama **`MCP & AI`** khusus `SUPER_ADMIN`), halaman error native Next.js (`app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`), invalidasi cache L1 lintas worker PM2 via PostgreSQL `LISTEN/NOTIFY` (`cache_invalidate`), rate limit resepsionis sadar Wi-Fi gedung (`300/menit/IP + 300/menit/undangan`), serta modul kode yang telah dipecah rapi (`components/client/{studio,settings,moments,guests}/`, `components/admin/{settings,demoStudio,marketing}/`, `components/partner/`, `lib/themeEngine/`, `lib/renderTemplate/`, `lib/mcp/`).
    - Piring draf undangan disimpan di tabel DB `invitation_drafts`; HTML terbit statis disimpan di disk & Cloudflare R2; Portofolio adalah *full static clone* independen.
 6. **Infrastruktur Produksi VPS & Alerting:**
@@ -58,7 +58,7 @@
 |:--|:--|
 | **Semua Karyawan AI (Wajib Dasar)** | 1. [docs/README.md](../docs/README.md) · 2. [README.md](../README.md) · 3. [docs/S-Invitation.md](../docs/S-Invitation.md) |
 | **Customer Support & Operasional Klien** | [ALUR_REGISTRASI_KE_DASHBOARD.md](../docs/ALUR_REGISTRASI_KE_DASHBOARD.md) · `docs/client/*` · `docs/public/*` · [MANAJEMEN_UNDANGAN_DAN_DOMAIN.md](../docs/admin/MANAJEMEN_UNDANGAN_DAN_DOMAIN.md) |
-| **Produk, Desain & Theme Lab** | [MANAJEMEN_TEMA_ADMIN.md](../docs/admin/MANAJEMEN_TEMA_ADMIN.md) · [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) · [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) |
+| **Produk, Desain & Theme Lab** | [MANAJEMEN_TEMA_ADMIN.md](../docs/admin/MANAJEMEN_TEMA_ADMIN.md) · [FITUR_DAN_TAMPILAN.md](../docs/admin/FITUR_DAN_TAMPILAN.md) · [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) · [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) |
 | **Marketing, B2B Mitra & Finance** | [MANAJEMEN_MARKETING_DAN_AFILIASI.md](../docs/admin/MANAJEMEN_MARKETING_DAN_AFILIASI.md) · [MANAJEMEN_TRANSAKSI_DAN_GATEWAY.md](../docs/admin/MANAJEMEN_TRANSAKSI_DAN_GATEWAY.md) · [MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md](../docs/admin/MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md) |
 | **Engineering, QA, Security & DevOps** | [SYSTEM_ARCHITECTURE.md](../docs/SYSTEM_ARCHITECTURE.md) · [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) · [API_REFERENCE.md](../docs/API_REFERENCE.md) · [SECURITY_DAN_PROTEKSI_DATA.md](../docs/SECURITY_DAN_PROTEKSI_DATA.md) · [CRON_DAN_MAINTENANCE_OTOMATIS.md](../docs/admin/CRON_DAN_MAINTENANCE_OTOMATIS.md) · [DEPLOYMENT_VPS_CADDY.md](../docs/admin/DEPLOYMENT_VPS_CADDY.md) |
 
@@ -94,6 +94,7 @@
 | **09** | [MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md](../docs/admin/MANAJEMEN_FINANCE_DAN_PEMBUKUAN.md) | **Finance & Kas Terpusat**: Grafik arus kas SVG, buku kas keluar OPEX, Tutup Buku bulanan, dan rekapitulasi PPh Final 0,5%. |
 | **10** | [MANAJEMEN_MARKETING_DAN_AFILIASI.md](../docs/admin/MANAJEMEN_MARKETING_DAN_AFILIASI.md) | **Marketing, Kupon & Portal Mitra Reseller**: Kupon diskon publik, `PromoHold`, kemitraan potongan harga langsung (*Zero-Debt*) + Portal Mitra (`/partner`) dan tautan aktivasi klien 48 jam. |
 | **11** | [AGENT_HERMES_VPS_MONITORING.md](../docs/admin/AGENT_HERMES_VPS_MONITORING.md) | **Sentinel Monitoring & Watchdog**: 5 pos pengawasan PM2, PostgreSQL, Caddy/Cloudflare, disk/RAM, dan verifikasi backup harian. |
+| **12** | [FITUR_DAN_TAMPILAN.md](../docs/admin/FITUR_DAN_TAMPILAN.md) | **Tab Fitur & Tampilan**: preset filter kamera (HSL, kurva, LUT `.cube`), template Layar Pembuka, Kartu Meja QR, dan Layar Sapa TV (`card_templates`), modul izin `features`, aturan template bawaan dan draf. |
 
 ---
 
@@ -105,8 +106,8 @@
 | **02** | [02_PENGALAMAN_TAMU_UNDANGAN.md](../docs/public/02_PENGALAMAN_TAMU_UNDANGAN.md) | **Guest Journey**: Cover gate, Web Audio autoplay policy, countdown, kalender Google/`.ics`, dan peta navigasi. |
 | **03** | [03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md](../docs/public/03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md) | **RSVP & Buku Doa**: `/api/public/rsvp`, auto-fill `?to=...`, rate limit, cookie anti-timpa `lux_rsvp_*`, dan balasan tuan rumah. |
 | **04** | [04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md](../docs/public/04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md) | **Tanda Kasih & Gift Registry**: Kartu rekening/e-wallet salin 1-klik, QRIS statis, dan klaim kado fisik anti-duplikasi. |
-| **05** | [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../docs/public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md) | **Portal Meja Resepsionis & Layar Sapa TV**: `/receptionist`, `/welcome` (SSE `LISTEN/NOTIFY`), PIN panitia, scanner QR, dan souvenir. |
-| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (14 filter, date stamp lintas zona waktu), galeri real-time `/memories` (SSE), dan standing banner 300 DPI. |
+| **05** | [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../docs/public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md) | **Portal Meja Resepsionis & Layar Sapa TV**: `/receptionist`, `/welcome` (SSE `LISTEN/NOTIFY`, tampilan dari template `WELCOME` pilihan klien), PIN panitia, scanner QR, dan souvenir. |
+| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (preset filter dari database, layar pembuka dari template `OPENING`, date stamp lintas zona waktu), galeri real-time `/memories` (SSE, palet dari template), dan standing banner 300 DPI. |
 
 ---
 
@@ -114,7 +115,7 @@
 
 | Modul | Dokumen Spesifikasi | Ruang Lingkup & Deskripsi |
 |:---:|---|---|
-| **DB** | [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) | **Kamus Data & Skema PostgreSQL**: ERD, **33 model Prisma**, **18 enum** (`EventType` 3 nilai, `MediaSlot` 11 nilai), 51 migrasi, `McpApiKey`, `GuestMemoryMessage`, CHECK constraints, indeks panas & state machine. |
+| **DB** | [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) | **Kamus Data & Skema PostgreSQL**: ERD, **33 model Prisma**, **18 enum** (`EventType` 3 nilai, `MediaSlot` 11 nilai), 52 migrasi, `McpApiKey`, `GuestMemoryMessage`, CHECK constraints, indeks panas & state machine. |
 | **API** | [API_REFERENCE.md](../docs/API_REFERENCE.md) | **Katalog API & Remote MCP**: Referensi **150 rute** REST/SSE/Webhook/MCP (Auth OTP, Publik, Resepsionis, Klien, Mitra, Pembayaran, Admin, Cron, dan `POST /api/mcp`). |
 | **Theme** | [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) | **Theme Developer Guide**: Struktur 3 mode (`wedding`, `personal`, `event`), kamus token `{{token}}`, `:root` tokenisasi CSS, dan registrasi tema. |
 | **Engine Test** | [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) | **Matriks Pengujian Mesin Tema**: Cakupan pengujian 81 master tema, 3 mode, live edit, dan kontrak audit engine. |

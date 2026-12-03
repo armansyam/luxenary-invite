@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import StaffLockScreen from "@/app/components/features/StaffLockScreen";
 import WelcomeScreenClient from "@/app/components/features/WelcomeScreenClient";
 import { loadReceptionistInvitation } from "@/lib/receptionistPageData";
+import { resolveCardTemplate } from "@/lib/cardTemplates";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ export default async function SlugWelcomePage({ params }: PageProps) {
         platformName={loaded.platformName}
         clientInitials={loaded.clientInitials}
         clientNames={loaded.clientNames}
+        spec={(await resolveCardTemplate(loaded.welcomeLayout, "WELCOME")).spec}
+        coverUrl={loaded.coverUrl}
       />
     </StaffLockScreen>
   );
