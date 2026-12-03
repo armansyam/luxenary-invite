@@ -40,7 +40,7 @@ Luxenary Invite adalah platform SaaS undangan pernikahan digital berbasis model 
    - **Panduan Terdedikasi (`/how-it-works`):** Edukasi alur mandiri dengan bahasa santun & intuitif, anti-jargon, simulasi interaktif dasbor klien 5 tab (Live Canvas, Tema Nusantara, Buku Tamu VIP, RSVP, serta Pre-Publish Audit Launchpad & Sliding Ticker sekuensial), dan FAQ lengkap.
    - Tab "Sistem & Fitur Acara" (Zero-Setup Unified Demo Sandbox):
       - `/demo/receptionist` (Sistem Resepsionis Digital, Generator Tiket QR & Pemindai Live)
-      - `/demo/sharemoment` (Guest Moment Camera: Kamera Analog Retro, 5 Preset Filter Film, Date Stamp & Opening Showcase)
+      - `/demo/sharemoment` (Guest Moment Camera: Kamera Analog Retro, 13 Preset Filter Film, Date Stamp & Opening Showcase)
       - `/demo/memories` (Galeri Kenangan Tamu Roll Stack 1 Card / Tamu, Touch-Swipe Multi-Foto Lightbox & Simulasi Unduh ZIP)
       - *Otomasi Demo:* Seluruh tema showroom (`/demo/[theme]`) otomatis mengarahkan tombol fitur ke rute demo terpadu tanpa perlu setup manual.
    - Halaman Pendukung Dinamis:

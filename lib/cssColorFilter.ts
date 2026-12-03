@@ -100,11 +100,3 @@ export function applyCssColorFilter(data: Uint8ClampedArray, filter: string): vo
     data[i + 2] = b;
   }
 }
-
-/** Menerapkan filter ke seluruh isi kanvas. */
-export function applyCssColorFilterToCanvas(ctx: CanvasRenderingContext2D, width: number, height: number, filter: string): void {
-  if (!filter.trim()) return;
-  const image = ctx.getImageData(0, 0, width, height);
-  applyCssColorFilter(image.data, filter);
-  ctx.putImageData(image, 0, 0);
-}

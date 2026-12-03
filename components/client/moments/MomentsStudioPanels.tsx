@@ -2,6 +2,7 @@
 
 import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
 import { FILTER_PRESETS_LIST, OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import FilterPicker from "@/components/client/moments/FilterPicker";
 
 export interface MomentsSessionItem {
   id?: string;
@@ -367,7 +368,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
         </div>
       </div>
 
-      {/* Grid 5 Pilihan Filter Analog Acara */}
+      {/* Pilihan Filter Analog Acara */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div>
@@ -382,40 +383,13 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
-          {FILTER_PRESETS_LIST.map((flt) => {
-            const isSelected = activeFilterId === flt.id;
-            return (
-              <button
-                key={flt.id}
-                type="button"
-                onClick={() => updateSettingFast("memoriesFilter", flt.id)}
-                disabled={updatingSetting}
-                className={`p-2.5 sm:p-3 rounded-2xl border text-left transition flex flex-col justify-between cursor-pointer ${
-                  isSelected
-                    ? "bg-amber-50/90 border-amber-700 ring-2 ring-amber-700 shadow-xs"
-                    : "bg-white border-stone-200 hover:border-stone-300"
-                }`}
-              >
-                <div className={`h-12 sm:h-16 w-full rounded-xl bg-gradient-to-tr ${flt.previewBg} mb-2 sm:mb-2.5 relative overflow-hidden flex items-end p-2 shadow-inner`}>
-                  <span className="text-[8px] font-mono text-amber-300 font-bold bg-stone-950/70 px-1.5 py-0.5 rounded">
-                    15 09 &apos;26
-                  </span>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className={`text-xs font-bold truncate ${isSelected ? "text-amber-950" : "text-stone-900"}`}>
-                      {flt.name}
-                    </span>
-                  </div>
-                  <p className="hidden sm:block text-[10px] text-stone-500 leading-snug line-clamp-2">
-                    {flt.desc}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <FilterPicker
+          filters={FILTER_PRESETS_LIST}
+          activeId={activeFilterId}
+          photoUrl={coverPhoto || undefined}
+          disabled={updatingSetting}
+          onSelect={(id) => updateSettingFast("memoriesFilter", id)}
+        />
       </div>
 
       {/* Stempel Tanggal LED & Foto Layar Pembuka */}

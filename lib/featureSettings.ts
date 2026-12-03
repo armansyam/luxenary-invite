@@ -4,6 +4,7 @@ import { parseBgPhotoTone, parseBgScrim } from "@/lib/bgPhotoTone";
 import { EDITABLE_TEXT_KEYS, MAX_DECORATIVE_LABEL_LENGTH } from "@/lib/themeBuilder/spec";
 import { sanitizeGiftRegistryItems } from "@/lib/giftRegistry";
 import { normalizeInvitationLocale } from "@/lib/themeEngine/locale";
+import { MEMORIES_FILTER_IDS } from "@/lib/memoriesFilters";
 
 type FeatureSettings = Record<string, any>;
 
@@ -27,11 +28,8 @@ export function parseFeatureSettings(raw: unknown): FeatureSettings {
   }
 }
 
-/** Filter kamera tamu yang dikenali DisposableCameraViewfinder. */
-export const MEMORIES_FILTER_IDS = ["aura_90s", "heritage_romance", "botanical_mist", "cinema_noir", "pure_daylight"] as const;
-
 export const isValidMemoriesFilter = (value: unknown): boolean =>
-  typeof value === "string" && (MEMORIES_FILTER_IDS as readonly string[]).includes(value);
+  typeof value === "string" && MEMORIES_FILTER_IDS.includes(value);
 
 /** Jatah foto per tamu: bilangan bulat 1-30. */
 export const isValidShotsQuota = (value: unknown): boolean =>
