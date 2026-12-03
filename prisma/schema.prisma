@@ -333,7 +333,7 @@ model CameraFilterPreset {
 /// aktif lewat Invitation.featureSettings.memoriesCardLayout (= key).
 model CardTemplate {
   id          String   @id @default(uuid())
-  /// Saat ini hanya TABLE_QR (Kartu Meja QR kamera tamu).
+  /// TABLE_QR (Kartu Meja QR, lib/tableCard/spec.ts) atau OPENING (Layar Pembuka kamera, lib/openingTemplate/spec.ts).
   kind        String   @default("TABLE_QR")
   key         String   @unique
   name        String

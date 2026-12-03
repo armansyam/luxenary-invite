@@ -10,7 +10,8 @@ import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useClientInvitation } from "@/components/client/ClientInvitationContext";
-import { OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import { DEFAULT_OPENING_TEMPLATE_KEY } from "@/lib/openingTemplate/spec";
+import type { ClientOpeningTemplate } from "@/components/openingTemplate/OpeningPreview";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import { MomentsStudioPanels } from "@/components/client/moments/MomentsStudioPanels";
 import { MomentsModals } from "@/components/client/moments/MomentsModals";
@@ -34,6 +35,7 @@ export default function MomentsSetupPage() {
   const [guestMemoriesList, setGuestMemoriesList] = useState<any[]>([]);
   const [guestMessageByToken, setGuestMessageByToken] = useState<Record<string, string>>({});
   const [cameraFilters, setCameraFilters] = useState<MemoriesFilterPreset[]>([]);
+  const [openingTemplates, setOpeningTemplates] = useState<ClientOpeningTemplate[]>([]);
   const [loadingMemories, setLoadingMemories] = useState(false);
   const [memoriesQuota, setMemoriesQuota] = useState<any>(null);
 
@@ -82,6 +84,22 @@ export default function MomentsSetupPage() {
       setLoadingMemories(false);
     }
   }, [invitation?.id]);
+
+  // Template Layar Pembuka aktif (tab admin Fitur & Tampilan) + template undangan ini walau sudah dinonaktifkan.
+  const invitationId: string | undefined = invitation?.id;
+  useEffect(() => {
+    if (!invitationId) return;
+    let alive = true;
+    fetch(`/api/client/invitations/${invitationId}/card-templates?kind=OPENING`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (alive && Array.isArray(data.templates)) setOpeningTemplates(data.templates);
+      })
+      .catch((err) => console.error("Gagal memuat template layar pembuka:", err));
+    return () => {
+      alive = false;
+    };
+  }, [invitationId]);
 
   useEffect(() => {
     fetch("/api/public/settings")
@@ -330,9 +348,11 @@ export default function MomentsSetupPage() {
 
   const hasExtended = extraGalleryDays >= 30;
 
-  const openingLayoutId = getFeatureSetting("memoriesOpeningLayout", "editorial_showcase");
-  const activeOpeningObj = OPENING_LAYOUTS.find((l) => l.id === openingLayoutId) || OPENING_LAYOUTS[0];
-  const activeOpeningName = activeOpeningObj.name;
+  const openingLayoutId = getFeatureSetting("memoriesOpeningLayout", DEFAULT_OPENING_TEMPLATE_KEY);
+  const activeOpening = openingTemplates.find((t) => t.key === openingLayoutId)
+    ?? openingTemplates.find((t) => t.key === DEFAULT_OPENING_TEMPLATE_KEY)
+    ?? null;
+  const activeOpeningName = activeOpening?.name ?? "Memuat...";
 
   const coupleTitle = invitation ? resolveInvitationDisplayName(invitation) : "Undangan";
   const coverPhoto: string = getFeatureSetting("memoriesCoverPhoto", "") || invitation?.media?.find((m: any) => m.mediaSlot === "LANDING_COVER")?.localPath || "";
@@ -600,6 +620,7 @@ export default function MomentsSetupPage() {
   };
 
   const momentsCtx = {
+    openingTemplates, activeOpening,
     activeFilterId, activeOpeningName, activeSchedule, cameraFilters, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, guestMessageByToken, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
   };
 

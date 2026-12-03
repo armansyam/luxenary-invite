@@ -5,43 +5,28 @@ import { useFeedback } from "@/components/ui/Feedback";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { getPrimaryEventDateString } from "@/lib/lifecycleDates";
 import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
+import OpeningPreview, { type ClientOpeningTemplate, type OpeningPreviewState } from "@/components/openingTemplate/OpeningPreview";
+import { DEFAULT_OPENING_TEMPLATE_KEY } from "@/lib/openingTemplate/spec";
 
 export interface GuestOpeningSetupModalProps {
   isOpen: boolean;
   onClose: () => void;
   invitation: any;
   shareMomentUrl: string;
+  /** Template Layar Pembuka aktif (tab admin Fitur & Tampilan), dimuat dasbor Momen. */
+  templates: ClientOpeningTemplate[];
   onInvitationUpdated?: (updatedInv: any) => void;
 }
 
-export type OpeningLayoutStyle = "editorial_showcase" | "cinematic_hero" | "polaroid_nostalgia";
-
-const OPENING_LAYOUTS: { id: OpeningLayoutStyle; name: string; tag: string; desc: string }[] = [
-  {
-    id: "editorial_showcase",
-    name: "Editorial Showcase",
-    tag: "Default",
-    desc: "Layar bersih dengan foto potret lengkung 4:5, tipografi serif anggun, dan tombol kapsul gelap.",
-  },
-  {
-    id: "cinematic_hero",
-    name: "Cinematic Hero",
-    tag: "Mewah",
-    desc: "Foto pasangan fullscreen dengan gradient dramatis sinematik dan floating glassmorphism card.",
-  },
-  {
-    id: "polaroid_nostalgia",
-    name: "Polaroid Nostalgia",
-    tag: "Analog",
-    desc: "Frame kartu foto polaroid instan vintage miring dengan stempel tanggal oranye retro analog.",
-  },
-];
+/** Kalimat contoh di kolom petunjuk; layar tamu baru memakai kalimat klien setelah klien menyimpannya. */
+const DEFAULT_INSTRUCTION = "Pindai kode QR untuk mengabadikan momen istimewa dari sudut pandang Anda.";
 
 export default function GuestOpeningSetupModal({
   isOpen,
   onClose,
   invitation,
   shareMomentUrl,
+  templates,
   onInvitationUpdated,
 }: GuestOpeningSetupModalProps) {
   const feedback = useFeedback();
@@ -50,12 +35,11 @@ export default function GuestOpeningSetupModal({
   // Parse Feature Settings
   const initialFs: Record<string, any> = invitation?.featureSettings ?? {};
 
-  const [selectedOpeningLayout, setSelectedOpeningLayout] = useState<OpeningLayoutStyle>(
-    initialFs?.memoriesOpeningLayout || "editorial_showcase"
+  const [selectedOpeningLayout, setSelectedOpeningLayout] = useState<string>(
+    initialFs?.memoriesOpeningLayout || DEFAULT_OPENING_TEMPLATE_KEY
   );
-  const [instructionText, setInstructionText] = useState(
-    initialFs?.memoriesCardInstruction || "Pindai kode QR untuk mengabadikan momen istimewa dari sudut pandang Anda."
-  );
+  const [previewState, setPreviewState] = useState<OpeningPreviewState>("active");
+  const [instructionText, setInstructionText] = useState(initialFs?.memoriesCardInstruction || DEFAULT_INSTRUCTION);
   const [coverPhoto, setCoverPhoto] = useState<string>(
     initialFs?.memoriesCoverPhoto || invitation?.media?.find((m: any) => m.mediaSlot === "LANDING_COVER")?.localPath || ""
   );
@@ -67,19 +51,9 @@ export default function GuestOpeningSetupModal({
   if (!isOpen) return null;
 
   const coupleTitle = resolveInvitationDisplayName(invitation ?? {});
-
-  // Format Tanggal Acara
-
-  // Format Retro Date Stamp: "02  09  '26"
-  const getRetroDateStamp = () => {
-    const eventDay = getPrimaryEventDateString(invitation?.eventData);
-    if (eventDay && /^\d{4}-\d{2}-\d{2}$/.test(eventDay)) {
-      const [year, month, day] = eventDay.split("-");
-      return `${day}  ${month}  '${year.slice(-2)}`;
-    }
-    const now = new Date();
-    return `${String(now.getDate()).padStart(2, "0")}  ${String(now.getMonth() + 1).padStart(2, "0")}  '${String(now.getFullYear()).slice(-2)}`;
-  };
+  const activeTemplate = templates.find((t) => t.key === selectedOpeningLayout)
+    ?? templates.find((t) => t.key === DEFAULT_OPENING_TEMPLATE_KEY)
+    ?? null;
 
   // Simpan Perubahan Pengaturan ke Database
   const persistFeatureSettings = async (overrides: Record<string, any>) => {
@@ -158,13 +132,13 @@ export default function GuestOpeningSetupModal({
   };
 
   // Pilih Model Layar Opening
-  const handleSelectOpeningLayout = (layoutId: OpeningLayoutStyle) => {
+  const handleSelectOpeningLayout = (layoutId: string) => {
     setSelectedOpeningLayout(layoutId);
     persistFeatureSettings({ memoriesOpeningLayout: layoutId });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-stone-200 flex flex-col max-h-[94vh]">
         {/* Modal Header */}
         <header className="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/80">
@@ -213,139 +187,31 @@ export default function GuestOpeningSetupModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* SISI KIRI: MOCKUP SMARTPHONE HP TAMU (Tanpa Card Wrapper) */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center py-2 select-none">
-            {/* 1. MOCKUP SMARTPHONE IPHONE 16 PRO */}
-            <div
-              className="w-[260px] h-[516px] bg-[#0d0c0b] rounded-[42px] p-2.5 relative flex flex-col justify-between shadow-[0_30px_70px_-15px_rgba(0,0,0,0.28),0_0_0_1px_rgba(0,0,0,0.08),0_0_0_5px_#1c1917,0_0_0_6.5px_rgba(201,162,39,0.35)] shrink-0"
-            >
-              {/* Dynamic Island & Real Status Bar */}
-              <div className={`absolute top-2.5 inset-x-5 flex items-center justify-between z-30 pointer-events-none text-[10px] font-semibold ${selectedOpeningLayout === "cinematic_hero" ? "text-white" : "text-stone-800"}`}>
-                <span className="font-sans pl-1">9:41</span>
-                {/* Dynamic Island */}
-                <div className="w-[74px] h-[19px] bg-black rounded-full flex items-center justify-end pr-2 shadow-xs">
-                  <div className="w-2 h-2 rounded-full bg-[#11131a] ring-1 ring-blue-900/40 flex items-center justify-center">
-                    <div className="w-1 h-1 rounded-full bg-blue-500/30" />
-                  </div>
-                </div>
-                {/* Status Icons: Sinyal, Wifi, Baterai */}
-                <div className="flex items-center gap-1.5 pr-1">
-                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L12 22l7.03-4.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9z"/></svg>
-                  <div className={`w-4 h-2 border ${selectedOpeningLayout === "cinematic_hero" ? "border-white" : "border-stone-800"} rounded-xs p-0.5 flex items-center`}>
-                    <div className={`w-full h-full ${selectedOpeningLayout === "cinematic_hero" ? "bg-white" : "bg-stone-800"} rounded-2xs`} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Specular Glare Sheen Reflection */}
-              <div className="pointer-events-none absolute inset-0 rounded-[38px] z-25 bg-gradient-to-tr from-transparent via-white/[0.04] to-white/[0.12]" />
-
-              {/* Layar Smartphone (Warm Light Canvas #faf8f5) */}
-              <div className="rounded-[34px] overflow-hidden w-full h-full relative text-left text-xs z-10 shadow-inner bg-[#faf8f5]">
-                {/* ──────────────── LAYOUT 1: EDITORIAL SHOWCASE (Sesuai Referensi) ──────────────── */}
-                {selectedOpeningLayout === "editorial_showcase" && (
-                  <div className="absolute inset-0 bg-[#faf8f5] flex flex-col justify-between pt-9 pb-3 px-3.5">
-                    {/* Foto Mempelai / Acara (Rounded Corners 4:5 Sesuai Referensi) */}
-                    <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden shadow-sm border border-stone-200/60 relative shrink-0">
-                      <MomentCoverImage src={coverPhoto} alt={coupleTitle} className="w-full h-full object-cover object-center" />
-                    </div>
-
-                    {/* Tipografi Acara & Tanggal */}
-                    <div className="text-center space-y-1 my-auto py-1">
-                      <h4 className="text-sm font-serif font-bold text-[#23211f] leading-snug tracking-tight">
-                        {coupleTitle}
-                      </h4>
-                      <div className="text-[9.5px] font-mono font-bold text-stone-600 tracking-[0.25em]">
-                        {getRetroDateStamp()}
-                      </div>
-                    </div>
-
-                    {/* Tombol Kapsul Espresso & Footer */}
-                    <div className="space-y-2">
-                      <div className="w-full py-2.5 bg-[#2b2724] text-white font-medium text-[11px] rounded-full text-center shadow-sm flex items-center justify-center gap-1.5">
-                        <span>Mulai motret</span>
-                      </div>
-                      <div className="text-center font-serif font-bold text-[10px] tracking-widest text-stone-400">
-                        GUEST · MOMENTS
-                      </div>
-                      <div className="w-20 h-1 bg-stone-300 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-
-                {/* ──────────────── LAYOUT 2: CINEMATIC HERO (100% Fullscreen, Tanpa Garis Putih) ──────────────── */}
-                {selectedOpeningLayout === "cinematic_hero" && (
-                  <div className="absolute inset-0 flex flex-col justify-between pt-9 pb-3 px-3.5 text-white overflow-hidden">
-                    {/* Background Fullscreen Image with Overlay */}
-                    <div className="absolute inset-0 z-0">
-                      <MomentCoverImage
-                        src={coverPhoto}
-                        alt={coupleTitle}
-                        className="w-full h-full object-cover filter brightness-[0.70]"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-stone-950/70" />
-                    </div>
-
-                    {/* Center Floating Card */}
-                    <div className="relative z-10 my-auto text-center space-y-1 py-1">
-                      <span className="text-[7.5px] font-mono tracking-[0.25em] uppercase text-amber-300 font-bold block">
-                        CINEMATIC MOMENTS
-                      </span>
-                      <h4 className="text-base font-serif font-bold text-white drop-shadow-md">
-                        {coupleTitle}
-                      </h4>
-                      <p className="text-[8px] font-mono tracking-widest text-stone-300">
-                        {getRetroDateStamp()}
-                      </p>
-                    </div>
-
-                    {/* Action Button */}
-                    <div className="relative z-10 space-y-1.5 pb-1">
-                      <div className="w-full py-2 bg-white text-stone-950 font-bold text-[10.5px] rounded-full text-center shadow-xl flex items-center justify-center gap-1">
-                        <span>Mulai Abadikan Momen</span>
-                      </div>
-                      <p className="text-[7.5px] text-stone-300 text-center leading-tight line-clamp-1">
-                        {instructionText}
-                      </p>
-                      <div className="w-20 h-1 bg-white/40 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-
-                {/* ──────────────── LAYOUT 3: POLAROID NOSTALGIA ──────────────── */}
-                {selectedOpeningLayout === "polaroid_nostalgia" && (
-                  <div className="absolute inset-0 bg-[#ede8df] flex flex-col justify-between pt-9 pb-3 px-3.5 text-stone-900">
-                    {/* Polaroid Frame Card */}
-                    <div className="my-auto bg-white p-2 pb-2.5 rounded-xl shadow-xl border border-stone-300/80 -rotate-1 text-center space-y-1">
-                      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-stone-100 shadow-inner">
-                        <MomentCoverImage
-                          src={coverPhoto}
-                          alt={coupleTitle}
-                          className="w-full h-full object-cover filter sepia-[0.15]"
-                        />
-                        <div className="absolute bottom-1 right-1 px-1 py-0.5 bg-black/60 rounded font-mono text-[7px] font-bold text-amber-400">
-                          {getRetroDateStamp()}
-                        </div>
-                      </div>
-                      <h4 className="text-xs font-serif font-bold text-stone-900 truncate">
-                        {coupleTitle}
-                      </h4>
-                      <p className="text-[6.5px] font-mono tracking-widest text-stone-500 uppercase">
-                        DISPOSABLE CAM ARCHIVE
-                      </p>
-                    </div>
-
-                    {/* Action Button */}
-                    <div className="space-y-1 pb-1">
-                      <div className="w-full py-2 bg-stone-900 text-white font-bold text-[10px] rounded-full text-center shadow-md flex items-center justify-center gap-1">
-                        <span>Buka Kamera Retro</span>
-                      </div>
-                      <p className="text-[7px] text-stone-500 text-center leading-tight line-clamp-1">
-                        {instructionText}
-                      </p>
-                      <div className="w-20 h-1 bg-stone-400/40 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-              </div>
+            {activeTemplate ? (
+              <OpeningPreview
+                spec={activeTemplate.spec}
+                coupleName={coupleTitle}
+                coverUrl={coverPhoto || undefined}
+                helperText={initialFs?.memoriesCardInstruction || instructionText !== DEFAULT_INSTRUCTION ? instructionText : null}
+                eventDateLabel={getPrimaryEventDateString(invitation?.eventData)}
+                state={previewState}
+                width={250}
+              />
+            ) : (
+              <div className="w-[262px] h-[553px] rounded-[28px] bg-stone-100 animate-pulse" aria-label="Memuat pratinjau" />
+            )}
+            <div className="mt-3 flex flex-wrap justify-center gap-1" role="group" aria-label="Keadaan pratinjau">
+              {([["active", "Kamera dibuka"], ["pending", "Menunggu sesi"], ["finished", "Acara selesai"]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setPreviewState(value)}
+                  aria-pressed={previewState === value}
+                  className={`px-2.5 py-1 text-[11px] rounded-full border cursor-pointer ${previewState === value ? "bg-stone-900 text-white border-stone-900" : "border-stone-300 text-stone-600 hover:bg-stone-50"}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
           </div>
@@ -358,13 +224,14 @@ export default function GuestOpeningSetupModal({
                 1. Pilih Gaya Visual Layar Pembuka:
               </label>
               <div className="space-y-2">
-                {OPENING_LAYOUTS.map((op) => {
-                  const isSelected = selectedOpeningLayout === op.id;
+                {templates.length === 0 && <p className="text-xs text-stone-500">Memuat pilihan layar pembuka...</p>}
+                {templates.map((op) => {
+                  const isSelected = activeTemplate?.key === op.key;
                   return (
                     <button
-                      key={op.id}
+                      key={op.key}
                       type="button"
-                      onClick={() => handleSelectOpeningLayout(op.id)}
+                      onClick={() => handleSelectOpeningLayout(op.key)}
                       className={`w-full p-3 rounded-xl border text-left transition flex items-start justify-between cursor-pointer ${
                         isSelected
                           ? "border-amber-600 bg-amber-50/70 ring-2 ring-amber-500/20 shadow-xs"
@@ -374,12 +241,14 @@ export default function GuestOpeningSetupModal({
                       <div className="pr-2">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-stone-900">{op.name}</span>
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 uppercase">
-                            {op.tag}
-                          </span>
+                          {op.badge && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 uppercase">
+                              {op.badge}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-stone-500 mt-1 leading-snug">
-                          {op.desc}
+                          {op.description}
                         </p>
                       </div>
                       {isSelected && (

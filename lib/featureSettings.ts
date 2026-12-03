@@ -169,12 +169,14 @@ export async function mergeFeatureSettingsInput(
       else delete kept.memoriesFilter;
     }
   }
-  // Template Kartu Meja QR: hanya template aktif (tab admin Fitur & Tampilan); pilihan lama yang dinonaktifkan tetap tersimpan.
-  if (kept.memoriesCardLayout !== undefined && kept.memoriesCardLayout !== existing.memoriesCardLayout) {
+  // Template Kartu Meja QR dan Layar Pembuka: hanya template aktif (tab admin Fitur & Tampilan); pilihan lama yang
+  // dinonaktifkan tetap tersimpan.
+  for (const [field, kind] of [["memoriesCardLayout", "TABLE_QR"], ["memoriesOpeningLayout", "OPENING"]] as const) {
+    if (kept[field] === undefined || kept[field] === existing[field]) continue;
     const { isSelectableCardTemplate } = await import("@/lib/cardTemplates");
-    if (!(await isSelectableCardTemplate(kept.memoriesCardLayout))) {
-      if (existing.memoriesCardLayout !== undefined) kept.memoriesCardLayout = existing.memoriesCardLayout;
-      else delete kept.memoriesCardLayout;
+    if (!(await isSelectableCardTemplate(kept[field], kind))) {
+      if (existing[field] !== undefined) kept[field] = existing[field];
+      else delete kept[field];
     }
   }
   return { ok: true, value: kept };

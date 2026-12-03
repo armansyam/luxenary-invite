@@ -6,6 +6,7 @@ import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
 import { bakeFilmLook } from "@/lib/filmLook";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
+import type { OpeningSpec } from "@/lib/openingTemplate/spec";
 import FilmLookPreviewLayers from "./FilmLookPreviewLayers";
 
 export interface DisposableCameraViewfinderProps {
@@ -30,7 +31,10 @@ export interface DisposableCameraViewfinderProps {
   startTime?: string | null;
   endTime?: string | null;
   isTestMode?: boolean;
-  openingLayout?: "editorial_showcase" | "cinematic_hero" | "polaroid_nostalgia";
+  /** Template Layar Pembuka (card_templates kind OPENING); strukturnya juga menentukan gaya kamera. */
+  openingSpec: OpeningSpec;
+  /** Kalimat petunjuk dari klien untuk layar pembuka (featureSettings.memoriesCardInstruction). */
+  openingHelperText?: string | null;
   onPhotoUploaded?: (newMemory: any) => void;
   currentSessionName?: string | null;
   nextSessionName?: string | null;
@@ -137,7 +141,8 @@ export default function DisposableCameraViewfinder({
   startTime = null,
   endTime = null,
   isTestMode = false,
-  openingLayout = "editorial_showcase",
+  openingSpec,
+  openingHelperText = null,
   onPhotoUploaded,
   currentSessionName = null,
   nextSessionName = null,
@@ -188,9 +193,9 @@ export default function DisposableCameraViewfinder({
   // Selected Filter
   const activePreset = filter;
 
-  // Theme styling based on openingLayout
-  const isDarkTheme = openingLayout === "cinematic_hero";
-  const isPolaroid = openingLayout === "polaroid_nostalgia";
+  // Gaya kamera mengikuti struktur template Layar Pembuka.
+  const isDarkTheme = openingSpec.structure === "full_bleed";
+  const isPolaroid = openingSpec.structure === "polaroid";
 
   const themeStyles = {
     // Warna latar dari token --mg-bg (lib/memoriesPalette.ts) yang dipasang GuestMomentClient; galeri tamu memakai token yang sama.
@@ -947,7 +952,8 @@ export default function DisposableCameraViewfinder({
           endTime={endTime}
           isTestMode={isTestMode}
           isUploadLocked={isUploadLocked}
-          layoutId={openingLayout}
+          spec={openingSpec}
+          helperText={openingHelperText}
           backUrl={backUrl}
           galleryUrl={galleryUrl}
           currentSessionName={currentSessionName}

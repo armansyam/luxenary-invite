@@ -5,7 +5,7 @@ import { memoriesPaletteStyle } from "@/lib/memoriesPalette";
 
 export default function GuestMomentClient(props: DisposableCameraViewfinderProps) {
   return (
-    <div className="contents" style={memoriesPaletteStyle(props.openingLayout)}>
+    <div className="contents" style={memoriesPaletteStyle(props.openingSpec.gallery)}>
       <DisposableCameraViewfinder {...props} />
     </div>
   );

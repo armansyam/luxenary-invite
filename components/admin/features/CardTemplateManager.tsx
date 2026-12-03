@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TableCardCanvas from "@/components/tableCard/TableCardCanvas";
 import { useFeedback } from "@/components/ui/Feedback";
+import { AssetPicker, ColorField, Slider, Toggle } from "./controls";
 import { loadCardImage, type TableCardContent } from "@/lib/tableCard/render";
 import {
   CARD_FONTS, CARD_SIZES, CARD_TEXT_KEYS, MAX_ORNAMENTS,
@@ -32,47 +33,12 @@ interface Draft {
   spec: TableCardSpec;
 }
 
-interface Library {
-  uploads: Array<{ url: string }>;
-  builtin: Array<{ id: string; label: string; items: string[] }>;
-}
-
 const TEXT_LABELS: Record<CardTextKey, string> = { eyebrow: "Teks atas", title: "Judul (nama)", date: "Tanggal", instruction: "Petunjuk", footer: "Teks bawah" };
 const SAMPLE_QR = `/api/public/qr?size=400&mark=RD&data=${encodeURIComponent("https://luxvite.id")}`;
 
 const toDraft = (t: AdminCardTemplate): Draft => ({
   id: t.id, key: t.key, name: t.name, badge: t.badge, description: t.description, isActive: t.isActive, isBuiltin: t.isBuiltin, spec: t.spec,
 });
-
-function Slider({ label, value, min, max, step, onChange, disabled }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; disabled?: boolean }) {
-  return (
-    <label className="block">
-      <span className="flex justify-between text-[11px] text-stone-600"><span>{label}</span><span className="font-mono">{+value.toFixed(3)}</span></span>
-      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-amber-700 disabled:opacity-40" />
-    </label>
-  );
-}
-
-function ColorField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  return (
-    <label className="flex items-center justify-between gap-2 text-[11px] text-stone-600">
-      <span>{label}</span>
-      <span className="flex items-center gap-1.5">
-        <span className="font-mono">{value}</span>
-        <input type="color" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="w-8 h-7 rounded border border-stone-200 disabled:opacity-40" />
-      </span>
-    </label>
-  );
-}
-
-function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <label className="flex items-center gap-1.5 text-[11px] text-stone-700 cursor-pointer">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="accent-amber-700" />
-      {label}
-    </label>
-  );
-}
 
 /** Builder template Kartu Meja QR di tab "Fitur & Tampilan"; pratinjau memakai penggambar yang sama dengan PNG cetak klien. */
 export default function CardTemplateManager({ showAdminToast }: { showAdminToast: (msg: string, ok?: boolean) => void }) {
@@ -85,9 +51,9 @@ export default function CardTemplateManager({ showAdminToast }: { showAdminToast
   const [size, setSize] = useState<CardSize>("A4");
   const [textKey, setTextKey] = useState<CardTextKey>("title");
   const [qr, setQr] = useState<HTMLImageElement | null>(null);
-  const [library, setLibrary] = useState<Library | null>(null);
   const [picker, setPicker] = useState<null | "background" | "ornament">(null);
-  const [uploading, setUploading] = useState(false);
+  const closePicker = useCallback(() => setPicker(null), []);
+  const pickerError = useCallback((msg: string) => showAdminToast(msg, false), [showAdminToast]);
 
   const load = useCallback(async (selectId?: string | null) => {
     const res = await fetch("/api/admin/card-templates");
@@ -121,31 +87,12 @@ export default function CardTemplateManager({ showAdminToast }: { showAdminToast
   const setOrnament = (i: number, patch: Partial<CardImageLayer>) =>
     setSpec((s) => ({ ...s, ornaments: s.ornaments.map((o, j) => (j === i ? { ...o, ...patch } : o)) }));
 
-  async function openPicker(target: "background" | "ornament") {
-    setPicker(target);
-    if (library) return;
-    const res = await fetch("/api/admin/card-templates/assets");
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showAdminToast(data.error || "Gagal memuat pustaka gambar.", false); setPicker(null); return; }
-    setLibrary({ uploads: data.uploads, builtin: data.builtin });
-  }
+  const openPicker = (target: "background" | "ornament") => setPicker(target);
 
   function pickImage(url: string) {
     if (picker === "background") setSpec((s) => ({ ...s, background: { ...s.background, image: { url, opacity: s.background.image?.opacity ?? 1 } } }));
     else setSpec((s) => ({ ...s, ornaments: [...s.ornaments, { url, x: 0.5, y: 0.12, width: 0.4, opacity: 1 }] }));
     setPicker(null);
-  }
-
-  async function uploadImage(file: File) {
-    setUploading(true);
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/admin/card-templates/assets", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({}));
-    setUploading(false);
-    if (!res.ok) { showAdminToast(data.error || "Gagal mengunggah gambar.", false); return; }
-    setLibrary((lib) => (lib ? { ...lib, uploads: [{ url: data.url }, ...lib.uploads.filter((u) => u.url !== data.url)] } : lib));
-    pickImage(data.url);
   }
 
   function duplicate() {
@@ -360,37 +307,7 @@ export default function CardTemplateManager({ showAdminToast }: { showAdminToast
       )}
 
       {picker && (
-        <div className="fixed inset-0 z-[60] bg-stone-950/60 flex items-center justify-center p-4" onClick={() => setPicker(null)}>
-          <div role="dialog" aria-label="Pustaka gambar" className="bg-white rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-stone-900">{picker === "background" ? "Pilih gambar latar" : "Pilih ornamen"}</h4>
-              <div className="flex items-center gap-2">
-                <label className={`px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 ${uploading ? "opacity-50 cursor-wait" : "cursor-pointer hover:bg-stone-50"}`}>
-                  {uploading ? "Mengunggah..." : "Unggah gambar"}
-                  <input type="file" accept="image/png,image/webp,image/jpeg" disabled={uploading} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadImage(f); }} />
-                </label>
-                <button type="button" onClick={() => setPicker(null)} aria-label="Tutup" className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 cursor-pointer">×</button>
-              </div>
-            </div>
-            {!library ? <p className="text-xs text-stone-500">Memuat pustaka...</p> : (
-              <>
-                {[{ id: "uploads", label: "Unggahan", items: library.uploads.map((u) => u.url) }, ...library.builtin].map((group) => group.items.length > 0 && (
-                  <div key={group.id} className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-stone-600">{group.label}</p>
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                      {group.items.map((url) => (
-                        <button key={url} type="button" onClick={() => pickImage(url)} className="aspect-square rounded-lg border border-stone-200 bg-stone-50 hover:border-amber-600 p-1 cursor-pointer" title={url}>
-                          <img src={url} alt="" loading="lazy" className="w-full h-full object-contain" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-            <p className="text-[10px] text-stone-500">Gambar disimpan di pustaka yang sama dengan Theme Builder (PNG, WebP, JPEG; maks. 6 MB). Pakai gambar yang boleh dipakai komersial.</p>
-          </div>
-        </div>
+        <AssetPicker title={picker === "background" ? "Pilih gambar latar" : "Pilih ornamen"} onPick={pickImage} onClose={closePicker} onError={pickerError} />
       )}
     </div>
   );

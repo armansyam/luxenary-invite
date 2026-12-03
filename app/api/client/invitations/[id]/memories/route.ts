@@ -12,6 +12,7 @@ import { releaseOrderPromoHold } from "@/lib/marketing";
 import { safeMediaUrl } from "@/lib/safeUrl";
 import { lastMemoriesSessionIndex } from "@/lib/domainUtils";
 import { isSelectableCameraFilter, resolveCameraFilter, selectableCameraFilters, toClientPreset, withoutLutData } from "@/lib/cameraFilters";
+import { isSelectableCardTemplate } from "@/lib/cardTemplates";
 
 async function filtersForDashboard(currentKey: unknown) {
   const selectable = await selectableCameraFilters();
@@ -327,6 +328,14 @@ export async function PATCH(
       fieldsToUpdate.openingLayout = incomingSettings.memoriesOpeningLayout;
     } else if (incomingSettings.openingLayout !== undefined) {
       fieldsToUpdate.memoriesOpeningLayout = incomingSettings.openingLayout;
+    }
+    // Hanya template Layar Pembuka aktif (tab admin Fitur & Tampilan); pilihan tersimpan yang sudah dinonaktifkan tetap boleh dikirim ulang.
+    if (
+      fieldsToUpdate.memoriesOpeningLayout !== undefined &&
+      fieldsToUpdate.memoriesOpeningLayout !== currentFs.memoriesOpeningLayout &&
+      !(await isSelectableCardTemplate(fieldsToUpdate.memoriesOpeningLayout, "OPENING"))
+    ) {
+      return NextResponse.json({ error: "Layar pembuka tidak dikenal atau sudah tidak tersedia." }, { status: 400 });
     }
 
     // Validasi Pembatas Otomatis: Pastikan total kuota sesi tidak melebihi kuota total acara

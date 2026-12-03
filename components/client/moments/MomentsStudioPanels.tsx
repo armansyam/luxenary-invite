@@ -1,7 +1,7 @@
 "use client";
 
-import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
-import { OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import OpeningPreview, { type ClientOpeningTemplate } from "@/components/openingTemplate/OpeningPreview";
+import { getPrimaryEventDateString } from "@/lib/lifecycleDates";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import FilterPicker from "@/components/client/moments/FilterPicker";
 import GuestPhotoFeed from "@/components/client/moments/GuestPhotoFeed";
@@ -28,6 +28,8 @@ export interface MomentsPhotoItem {
 }
 
 export function MomentsStudioPanels({ ctx }: { ctx: {
+  openingTemplates: ClientOpeningTemplate[];
+  activeOpening: ClientOpeningTemplate | null;
   activeFilterId: string;
   cameraFilters: MemoriesFilterPreset[];
   activeOpeningName: string;
@@ -67,6 +69,8 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
   zipDownloadHint: string;
 } }) {
   const {
+    openingTemplates,
+    activeOpening,
     activeFilterId,
     cameraFilters,
     activeOpeningName,
@@ -150,160 +154,39 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* KOLOM KIRI: Mobile Phone Mockup Langsung (Murni Tanpa Card Wrapper) */}
           <div className="hidden sm:flex lg:col-span-5 flex-col items-center justify-center py-4 select-none">
-            {/* 1. MOCKUP SMARTPHONE IPHONE 16 PRO */}
-            <div
-              className="w-[268px] h-[536px] bg-[#0d0c0b] rounded-[42px] p-2.5 relative flex flex-col justify-between shadow-[0_25px_60px_-15px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.06),0_0_0_5px_#1c1917,0_0_0_6.5px_rgba(201,162,39,0.35)] shrink-0"
-            >
-              {/* Dynamic Island & Real Status Bar */}
-              <div className={`absolute top-2.5 inset-x-5 flex items-center justify-between z-30 pointer-events-none text-[10px] font-semibold ${openingLayoutId === "cinematic_hero" ? "text-white" : "text-stone-800"}`}>
-                <span className="font-sans pl-1">9:41</span>
-                {/* Dynamic Island */}
-                <div className="w-[74px] h-[19px] bg-black rounded-full flex items-center justify-end pr-2 shadow-xs">
-                  <div className="w-2 h-2 rounded-full bg-[#11131a] ring-1 ring-blue-900/40 flex items-center justify-center">
-                    <div className="w-1 h-1 rounded-full bg-blue-500/30" />
-                  </div>
-                </div>
-                {/* Status Icons: Sinyal, Wifi, Baterai */}
-                <div className="flex items-center gap-1.5 pr-1">
-                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L12 22l7.03-4.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9z"/></svg>
-                  <div className={`w-4 h-2 border ${openingLayoutId === "cinematic_hero" ? "border-white" : "border-stone-800"} rounded-xs p-0.5 flex items-center`}>
-                    <div className={`w-full h-full ${openingLayoutId === "cinematic_hero" ? "bg-white" : "bg-stone-800"} rounded-2xs`} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Specular Glare Sheen Reflection */}
-              <div className="pointer-events-none absolute inset-0 rounded-[38px] z-25 bg-gradient-to-tr from-transparent via-white/[0.04] to-white/[0.12]" />
-
-              {/* Layar Smartphone Pure Edge-to-Edge */}
-              <div className="rounded-[34px] overflow-hidden w-full h-full relative text-left text-xs z-10 shadow-inner bg-[#faf8f5]">
-                {/* ──────────────── LAYOUT 1: EDITORIAL SHOWCASE ──────────────── */}
-                {openingLayoutId === "editorial_showcase" && (
-                  <div className="absolute inset-0 bg-[#faf8f5] flex flex-col justify-between pt-9 pb-3 px-3.5">
-                    {/* Foto Mempelai / Acara (4:5) */}
-                    <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden shadow-sm border border-stone-200/60 relative shrink-0">
-                      <MomentCoverImage src={coverPhoto} alt={coupleTitle} className="w-full h-full object-cover object-center" />
-                    </div>
-
-                    {/* Tipografi Acara & Tanggal */}
-                    <div className="text-center space-y-1 my-auto py-1">
-                      <h4 className="text-sm font-serif font-bold text-[#23211f] leading-snug tracking-tight">
-                        {coupleTitle}
-                      </h4>
-                      <div className="text-[9.5px] font-mono font-bold text-stone-600 tracking-[0.25em]">
-                        {getRetroDateStamp()}
-                      </div>
-                    </div>
-
-                    {/* Tombol Kapsul Espresso & Footer */}
-                    <div className="space-y-2">
-                      <div className="w-full py-2.5 bg-[#2b2724] text-white font-medium text-[11px] rounded-full text-center shadow-sm flex items-center justify-center gap-1.5">
-                        <span>Mulai motret</span>
-                      </div>
-                      <div className="text-center font-serif font-bold text-[10px] tracking-widest text-stone-400">
-                        {coupleTitle ? coupleTitle.toUpperCase() : "GUEST MOMENTS"}
-                      </div>
-                      <div className="w-20 h-1 bg-stone-300 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-
-                {/* ──────────────── LAYOUT 2: CINEMATIC HERO (100% Fullscreen, Tanpa Garis Putih) ──────────────── */}
-                {openingLayoutId === "cinematic_hero" && (
-                  <div className="absolute inset-0 flex flex-col justify-between pt-9 pb-3 px-3.5 text-white overflow-hidden">
-                    {/* Fullscreen Photo & Cinematic Vignette */}
-                    <div className="absolute inset-0 z-0">
-                      <MomentCoverImage
-                        src={coverPhoto}
-                        alt={coupleTitle}
-                        className="w-full h-full object-cover filter brightness-[0.70]"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-stone-950/70" />
-                    </div>
-
-                    {/* Floating Info */}
-                    <div className="relative z-10 my-auto text-center space-y-1 py-1">
-                      <span className="text-[7.5px] font-mono tracking-[0.25em] uppercase text-amber-300 font-bold block">
-                        CINEMATIC MOMENTS
-                      </span>
-                      <h4 className="text-base font-serif font-bold text-white drop-shadow-md">
-                        {coupleTitle}
-                      </h4>
-                      <p className="text-[8px] font-mono tracking-widest text-stone-300">
-                        {getRetroDateStamp()}
-                      </p>
-                    </div>
-
-                    {/* Action Button & Safe Footer */}
-                    <div className="relative z-10 space-y-1.5 pb-1">
-                      <div className="w-full py-2 bg-white text-stone-950 font-bold text-[10.5px] rounded-full text-center shadow-xl flex items-center justify-center gap-1">
-                        <span>Mulai Abadikan Momen</span>
-                      </div>
-                      <p className="text-[7.5px] text-stone-300 text-center leading-tight line-clamp-1">
-                        {instructionText}
-                      </p>
-                      <div className="w-20 h-1 bg-white/40 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-
-                {/* ──────────────── LAYOUT 3: POLAROID NOSTALGIA ──────────────── */}
-                {openingLayoutId === "polaroid_nostalgia" && (
-                  <div className="absolute inset-0 bg-[#ede8df] flex flex-col justify-between pt-9 pb-3 px-3.5 text-stone-900">
-                    {/* Polaroid Frame Card */}
-                    <div className="my-auto bg-white p-2 pb-2.5 rounded-xl shadow-xl border border-stone-300/80 -rotate-1 text-center space-y-1">
-                      <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-stone-100 shadow-inner">
-                        <MomentCoverImage
-                          src={coverPhoto}
-                          alt={coupleTitle}
-                          className="w-full h-full object-cover filter sepia-[0.15]"
-                        />
-                        <div className="absolute bottom-1 right-1 px-1 py-0.5 bg-black/60 rounded font-mono text-[7px] font-bold text-amber-400">
-                          {getRetroDateStamp()}
-                        </div>
-                      </div>
-                      <h4 className="text-xs font-serif font-bold text-stone-900 truncate">
-                        {coupleTitle}
-                      </h4>
-                      <p className="text-[6.5px] font-mono tracking-widest text-stone-500 uppercase">
-                        DISPOSABLE CAM ARCHIVE
-                      </p>
-                    </div>
-
-                    {/* Action Button & Safe Footer */}
-                    <div className="space-y-1 pb-1">
-                      <div className="w-full py-2 bg-stone-900 text-white font-bold text-[10px] rounded-full text-center shadow-md flex items-center justify-center gap-1">
-                        <span>Buka Kamera Retro</span>
-                      </div>
-                      <p className="text-[7px] text-stone-500 text-center leading-tight line-clamp-1">
-                        {instructionText}
-                      </p>
-                      <div className="w-20 h-1 bg-stone-400/40 rounded-full mx-auto mt-1" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            {activeOpening ? (
+              <OpeningPreview
+                spec={activeOpening.spec}
+                coupleName={coupleTitle}
+                coverUrl={coverPhoto || undefined}
+                helperText={getFeatureSetting("memoriesCardInstruction", null)}
+                eventDateLabel={getPrimaryEventDateString(invitation?.eventData)}
+                width={250}
+              />
+            ) : (
+              <div className="w-[262px] h-[553px] rounded-[28px] bg-stone-100 animate-pulse" aria-label="Memuat pratinjau" />
+            )}
 
             <span className="text-xs font-medium text-stone-500 mt-4 block text-center">
               Pratinjau: <strong className="text-stone-800">{activeOpeningName}</strong>
             </span>
           </div>
 
-          {/* KOLOM KANAN: 3 Layout Selector Cards */}
+          {/* KOLOM KANAN: template Layar Pembuka aktif (tab admin Fitur & Tampilan) */}
           <div className="lg:col-span-7 space-y-3.5">
             <span className="hidden sm:block text-xs font-bold text-stone-800">
               Pilih Gaya Tampilan Layar Pembuka:
             </span>
 
             <div className="space-y-2.5">
-              {OPENING_LAYOUTS.map((op) => {
-                const isSelected = openingLayoutId === op.id;
+              {openingTemplates.length === 0 && <p className="text-xs text-stone-500">Memuat pilihan layar pembuka...</p>}
+              {openingTemplates.map((op) => {
+                const isSelected = (activeOpening?.key ?? openingLayoutId) === op.key;
                 return (
                   <button
-                    key={op.id}
+                    key={op.key}
                     type="button"
-                    onClick={() => updateSettingFast("memoriesOpeningLayout", op.id)}
+                    onClick={() => updateSettingFast("memoriesOpeningLayout", op.key)}
                     disabled={updatingSetting}
                     className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left transition flex items-start justify-between cursor-pointer ${
                       isSelected
@@ -314,12 +197,14 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
                     <div className="pr-3">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-bold text-stone-900">{op.name}</span>
-                        <span className="text-[9px] font-bold font-mono px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 uppercase">
-                          {op.tag}
-                        </span>
+                        {op.badge && (
+                          <span className="text-[9px] font-bold font-mono px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 uppercase">
+                            {op.badge}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-stone-500 leading-relaxed">
-                        {op.desc}
+                        {op.description}
                       </p>
                     </div>
                     <div className="shrink-0 mt-0.5">
