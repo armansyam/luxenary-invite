@@ -3,6 +3,7 @@
 import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
 import { FILTER_PRESETS_LIST, OPENING_LAYOUTS } from "@/components/client/moments/presets";
 import FilterPicker from "@/components/client/moments/FilterPicker";
+import GuestPhotoFeed from "@/components/client/moments/GuestPhotoFeed";
 
 export interface MomentsSessionItem {
   id?: string;
@@ -18,6 +19,7 @@ export interface MomentsSessionItem {
 export interface MomentsPhotoItem {
   id: string;
   senderName: string;
+  senderEmail?: string;
   message?: string | null;
   mediaUrl: string;
   thumbnailUrl?: string | null;
@@ -37,6 +39,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
   getFeatureSetting: (key: string, fallback?: any) => any;
   getRetroDateStamp: () => string;
   guestMemoriesList: MomentsPhotoItem[];
+  guestMessageByToken: Record<string, string>;
   handleAddSession: () => void;
   handleAutoBalanceQuota: () => void;
   handleAutoSyncSessions: () => void;
@@ -74,6 +77,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
     getFeatureSetting,
     getRetroDateStamp,
     guestMemoriesList,
+    guestMessageByToken,
     handleAddSession,
     handleAutoBalanceQuota,
     handleAutoSyncSessions,
@@ -785,38 +789,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
             <p className="text-[11px] text-stone-400 mt-0.5">Foto yang dijepret tamu di hari-H akan otomatis muncul di sini.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-3">
-            {guestMemoriesList.map((photo) => (
-              <div key={photo.id} className="group relative rounded-xl overflow-hidden border border-stone-200 bg-stone-100 aspect-square shadow-2xs">
-                <img
-                  src={photo.mediaUrl}
-                  alt={photo.senderName || "Foto Tamu"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1.5 sm:p-2 flex flex-col justify-between">
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePhoto(photo.id)}
-                      className="p-2 sm:p-1 bg-stone-950/55 sm:bg-red-600/90 text-white rounded-md hover:bg-red-700 transition cursor-pointer"
-                      title="Hapus foto ini"
-                      aria-label="Hapus foto ini"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                  </div>
-                  <div className="text-white">
-                    <span className="block text-[11px] font-bold truncate">{photo.senderName || "Tamu Undangan"}</span>
-                    <span className="block text-[9px] text-stone-300 font-mono">
-                      {photo.createdAt ? new Date(photo.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : ""}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <GuestPhotoFeed photos={guestMemoriesList} messageByToken={guestMessageByToken} onDeletePhoto={handleDeletePhoto} />
         )}
       </div>
     </>

@@ -124,6 +124,7 @@ Komponen `PrintableQRCardModal.tsx` menyediakan generator materi fisik cetak sia
   Proses pengunduhan menampilkan persentase progres nyata (*fetching*, *downloading*, *zipping*, *done*) untuk kenyamanan pengantin.
 - **Proteksi Data Berjalan (Early Lock Modal):**
   Jika pengantin mengunduh arsip ZIP saat acara masih berlangsung, sistem menampilkan modal konfirmasi bahwa pengunduhan akan sekaligus menutup izin unggah tamu agar tidak ada foto yang tertinggal pasca-unduh.
+- **Feed Foto per Tamu (sejak 3 Des 2026, `GuestPhotoFeed.tsx`):** foto dikelompokkan per perangkat tamu (token di `senderEmail`, sama dengan kartu roll di galeri tamu). Satu baris per tamu: satu thumbnail (foto terbaru) dengan badge jumlah foto, nama, waktu foto terakhir, dan pesan doa (dari `guest_memory_messages`, atau pesan lama di baris foto). Ketuk baris untuk membuka popup berisi pesan lengkap dan semua foto tamu itu beserta tombol hapus per foto; popup ditutup dengan ×, ketuk di luar, atau Esc. Daftar dimuat 20 tamu sekali tampil ("Tampilkan N tamu lagi") agar tetap ringan saat foto mencapai ratusan.
 
 ---
 

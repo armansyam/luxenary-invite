@@ -31,6 +31,7 @@ export default function MomentsSetupPage() {
 
   // Memories State
   const [guestMemoriesList, setGuestMemoriesList] = useState<any[]>([]);
+  const [guestMessageByToken, setGuestMessageByToken] = useState<Record<string, string>>({});
   const [loadingMemories, setLoadingMemories] = useState(false);
   const [memoriesQuota, setMemoriesQuota] = useState<any>(null);
 
@@ -67,6 +68,9 @@ export default function MomentsSetupPage() {
       const data = await res.json();
       if (data.success) {
         setGuestMemoriesList(data.memories || []);
+        setGuestMessageByToken(
+          Object.fromEntries((data.messages || []).map((m: { senderEmail: string; message: string }) => [m.senderEmail, m.message])),
+        );
         if (data.quota) setMemoriesQuota(data.quota);
       }
     } catch (e) {
@@ -592,7 +596,7 @@ export default function MomentsSetupPage() {
   };
 
   const momentsCtx = {
-    activeFilterId, activeOpeningName, activeSchedule, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
+    activeFilterId, activeOpeningName, activeSchedule, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, guestMessageByToken, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
   };
 
   if (invitation?.status === "ARCHIVED" || invitation?.status === "TAKEN_DOWN") {

@@ -56,6 +56,11 @@ export async function GET(
       where: { invitationId: id },
       orderBy: { createdAt: "desc" },
     });
+    // Pesan doa satu per perangkat tamu; dasbor mengelompokkan foto per perangkat dan menampilkan pesannya.
+    const messages = await prisma.guestMemoryMessage.findMany({
+      where: { invitationId: id },
+      select: { senderEmail: true, message: true },
+    });
 
     // 2. Cek apakah ada pesanan perpanjangan galeri PENDING untuk undangan ini
     const now = new Date();
@@ -125,6 +130,7 @@ export async function GET(
       success: true,
       total: memories.length,
       memories,
+      messages,
       pendingOrder: activePendingOrder,
       quota: {
         planType: invitation.order?.planType || "TIER_1",
