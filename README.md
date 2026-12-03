@@ -326,10 +326,10 @@ Luxenary-Invite/
 │   ├── (public)/
 │   │   ├── [slug]/            # Canonical invitation route (memories, sharemoment, receptionist, welcome)
 │   │   └── s/[subdomain]/     # Sub-routes via subdomain
-│   ├── api/                   # 146 REST/SSE/Webhook/MCP route handlers (132 memakai routeError/forwardException)
-│   │   ├── admin/             # 65 route (overview, orders, themes, master-editor, theme-builder, settings, finance, marketing, portfolio, monitoring, camera-filters + LUT)
+│   ├── api/                   # 150 REST/SSE/Webhook/MCP route handlers (136 memakai routeError/forwardException)
+│   │   ├── admin/             # 68 route (overview, orders, themes, master-editor, theme-builder, settings, finance, marketing, portfolio, monitoring, camera-filters + LUT, card-templates + assets)
 │   │   ├── auth/              # 5 route (nextauth, otp/request, register, reset-password, set-password)
-│   │   ├── client/            # 29 route (invitations, free-draft, guests, rsvps, upload, memories, camera-filters LUT, checkout-bundle, custom-domain)
+│   │   ├── client/            # 30 route (invitations, free-draft, guests, rsvps, upload, memories, card-templates, camera-filters LUT, checkout-bundle, custom-domain)
 │   │   ├── partner/           # 13 route (auth OTP/login, dashboard, clients, orders pay/status/proof)
 │   │   ├── public/            # 14 route (settings, themes, music, qr, rsvp, memories, promo, resolve-custom-domain, version)
 │   │   ├── payments/          # 5 route (checkout, confirm, qris/regenerate, upgrade, status-stream)
@@ -398,7 +398,7 @@ Luxenary-Invite/
 │   └── music/fonts/assets/    # Aset statis sistem (termasuk /assets/ornaments/background/)
 ├── prisma/
 │   ├── schema.prisma          # 29 model, 18 enum (0 kolom warisan Google OAuth / duplikat)
-│   ├── migrations/            # 49 migrasi kronologis (terakhir: 20261203150000_add_camera_filter_presets)
+│   ├── migrations/            # 50 migrasi kronologis (terakhir: 20261204090000_add_card_templates)
 │   ├── defaultSettings.ts     # 124 pengaturan bawaan sistem (termasuk Free Draft dinamis)
 │   └── seed.ts                # Seeder non-destruktif
 ├── prisma.config.ts           # Prisma 7 DB URL configuration

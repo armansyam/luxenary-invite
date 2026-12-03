@@ -1,6 +1,9 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import sharp from "sharp";
+import { fileTypeFromBuffer } from "file-type";
+import { shareFile } from "@/lib/sharedFiles";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { composeInvitationData } from "@/lib/themeEngine";
@@ -22,6 +25,47 @@ import { masterPathOf } from "@/lib/themePaths";
 export const THEME_ASSET_DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "uploads", "theme-assets");
 export const THEME_ASSET_URL_PREFIX = "/uploads/theme-assets/";
 export const BUILTIN_ORNAMENT_DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "assets", "ornaments");
+
+const LIBRARY_MAX_EDGE = 1800;
+const LIBRARY_MAX_INPUT_PIXELS = 50_000_000;
+
+/**
+ * Simpan gambar ke pustaka bersama (Theme Builder dan template Kartu Meja QR). Jenis berkas ditentukan dari isinya (PNG,
+ * WebP, atau JPEG, tanpa SVG yang dapat membawa skrip), diperkecil, dan disimpan sebagai WebP bernama hash isi di
+ * public/uploads/theme-assets/ (di luar git). Nama hash membuat berkas tidak pernah ditimpa, karena undangan klien yang
+ * sudah terbit menautkan URL ini.
+ */
+export async function saveLibraryImage(input: Buffer): Promise<
+  { ok: true; url: string; name: string; size: number; opaque: boolean } | { ok: false; status: number; error: string }
+> {
+  const detected = await fileTypeFromBuffer(input);
+  if (!detected || !["image/png", "image/webp", "image/jpeg"].includes(detected.mime)) {
+    return { ok: false, status: 415, error: "Gambar harus PNG, WebP, atau JPEG." };
+  }
+  // PNG kecil bisa mengembang menjadi ratusan megapiksel saat didekode; di server 2 GB itu cukup untuk mematikan proses.
+  let output: Buffer;
+  try {
+    output = await sharp(input, { limitInputPixels: LIBRARY_MAX_INPUT_PIXELS })
+      .rotate()
+      .resize({ width: LIBRARY_MAX_EDGE, height: LIBRARY_MAX_EDGE, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 90, alphaQuality: 100 })
+      .toBuffer();
+  } catch (err) {
+    if (err instanceof Error && /pixel limit/i.test(err.message)) {
+      return { ok: false, status: 413, error: "Resolusi gambar terlalu besar (maksimal 50 megapiksel, mis. 7000 x 7000)." };
+    }
+    throw err;
+  }
+  const name = `${crypto.createHash("sha256").update(output).digest("hex").slice(0, 24)}.webp`;
+  await fs.promises.mkdir(THEME_ASSET_DIR, { recursive: true });
+  const target = path.join(/*turbopackIgnore: true*/ THEME_ASSET_DIR, name);
+  if (!fs.existsSync(target)) {
+    await fs.promises.writeFile(target, output);
+    await shareFile(target);
+  }
+  const opaque = !(await sharp(output).metadata()).hasAlpha;
+  return { ok: true, url: `${THEME_ASSET_URL_PREFIX}${name}`, name, size: output.length, opaque };
+}
 
 export type BuilderCategory = "minimalist" | "modern" | "traditional";
 export const BUILDER_CATEGORIES: BuilderCategory[] = ["minimalist", "modern", "traditional"];
@@ -254,6 +298,11 @@ export async function assetUsage(url: string): Promise<string[]> {
   });
   for (const t of themes) {
     if (JSON.stringify([t.builderSpec, t.masterOverrides]).includes(url)) usage.push(`tema ${t.id}`);
+  }
+  // Template Kartu Meja QR (tab Fitur & Tampilan) memakai pustaka yang sama untuk latar dan ornamen.
+  const cards = await prisma.cardTemplate.findMany({ select: { key: true, spec: true } });
+  for (const c of cards) {
+    if (JSON.stringify(c.spec).includes(url)) usage.push(`kartu meja ${c.key}`);
   }
   const drafts = await prisma.invitationDraft.findMany({ where: { html: { contains: url } }, select: { invitationId: true }, take: 20 });
   for (const d of drafts) usage.push(`piring undangan ${d.invitationId}`);

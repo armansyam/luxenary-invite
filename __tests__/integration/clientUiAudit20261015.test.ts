@@ -29,7 +29,7 @@ vi.mock("@/lib/cloudflare", async (importOriginal) => ({
 
 import GuestMomentOpening from "@/app/components/features/GuestMomentOpening";
 import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
-import { wrapCanvasText } from "@/components/client/PrintableQRCardModal";
+import { wrapCanvasText } from "@/lib/tableCard/render";
 import { AUDIT_ACTION_OPTIONS } from "@/components/admin/AdminMonitoringTab";
 import { toDateTimeLocalValue } from "@/components/admin/AdminMarketingTab";
 import fs from "fs";
