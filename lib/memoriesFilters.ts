@@ -21,7 +21,17 @@ export interface HslAdjust {
   light?: number;
 }
 
+/** LUT 3D dari berkas `.cube` (lib/cubeLut.ts): `size`³ titik RGB 8-bit, base64, merah tercepat. */
+export interface StoredLut {
+  size: number;
+  data: string;
+  /** Nama berkas asal, untuk ditampilkan di editor admin. */
+  name?: string;
+}
+
 export interface FilmLook {
+  /** LUT 3D, diterapkan sebelum langkah lain; layar bidik tidak bisa menampilkannya (hanya hasil foto). */
+  lut?: StoredLut;
   /** Rantai fungsi filter CSS (lib/cssColorFilter.ts); juga dipakai pratinjau layar bidik. */
   color: string;
   /** Penyesuaian per rentang warna; inti karakter stok film (mis. hijau toska ala film Jepang). */
@@ -47,4 +57,9 @@ export interface MemoriesFilterPreset extends FilmLook {
   subName: string;
   desc: string;
   badge: string;
+  /**
+   * Diisi di daftar (dasbor, admin) sebagai pengganti `lut`: data LUT ±140 KB per preset diambil terpisah hanya saat
+   * preset itu dipratinjau. Halaman kamera menerima `lut` lengkap.
+   */
+  lutInfo?: { size: number; name?: string };
 }

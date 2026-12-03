@@ -4,7 +4,19 @@
  * Tidak memakai `ctx.filter` atau mode campuran kanvas agar hasil sama di iPhone, Android, dan laptop.
  */
 import { applyCssColorFilter } from "./cssColorFilter";
-import type { CurvePoints, FilmLook, HslAdjust, HslBand, Tint } from "./memoriesFilters";
+import { applyLut, decodeLutData, type DecodedLut } from "./cubeLut";
+import type { CurvePoints, FilmLook, HslAdjust, HslBand, StoredLut, Tint } from "./memoriesFilters";
+
+/** LUT base64 diurai sekali per objek preset; kamera memotret berkali-kali dengan preset yang sama. */
+const decodedLuts = new WeakMap<StoredLut, DecodedLut>();
+function decodedLut(lut: StoredLut): DecodedLut {
+  let decoded = decodedLuts.get(lut);
+  if (!decoded) {
+    decoded = { size: lut.size, data: decodeLutData(lut.data) };
+    decodedLuts.set(lut, decoded);
+  }
+  return decoded;
+}
 
 /**
  * Tabel 256 nilai dari titik kurva dengan interpolasi kubik monoton (Fritsch–Carlson): kurva tidak pernah
@@ -216,6 +228,8 @@ export function applyFilmLook(data: Uint8ClampedArray, width: number, height: nu
     softenColorCast(data, stats);
     stretchLevels(data, stats);
   }
+  // LUT dibuat untuk foto yang sudah seimbang, jadi diterapkan setelah penjaga adaptif dan sebelum penyesuaian lain.
+  if (look.lut) applyLut(data, decodedLut(look.lut));
 
   const color = [look.color, options.extraColor].filter(Boolean).join(" ").trim();
   if (color) applyCssColorFilter(data, color);

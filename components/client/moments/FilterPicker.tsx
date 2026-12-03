@@ -21,7 +21,12 @@ export default function FilterPicker({ filters, activeId, photoUrl, disabled, on
   return (
     <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:gap-4">
       <div className="space-y-1.5">
-        <FilmLookCompare look={active} label={active.name} src={photoUrl || SAMPLE_PHOTO} />
+        <FilmLookCompare
+          look={active}
+          label={active.name}
+          src={photoUrl || SAMPLE_PHOTO}
+          lutUrl={active.lutInfo ? `/api/client/camera-filters/${encodeURIComponent(active.id)}/lut` : undefined}
+        />
         <p className="text-[10px] text-stone-500 leading-snug">
           {photoUrl ? "Pratinjau memakai foto sampul kamera Anda." : "Pratinjau memakai foto contoh. Unggah foto sampul kamera untuk melihat filter di foto Anda."}
         </p>

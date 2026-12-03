@@ -11,13 +11,13 @@ import { routeError } from "@/lib/routeError";
 import { releaseOrderPromoHold } from "@/lib/marketing";
 import { safeMediaUrl } from "@/lib/safeUrl";
 import { lastMemoriesSessionIndex } from "@/lib/domainUtils";
-import { isSelectableCameraFilter, resolveCameraFilter, selectableCameraFilters, toClientPreset } from "@/lib/cameraFilters";
+import { isSelectableCameraFilter, resolveCameraFilter, selectableCameraFilters, toClientPreset, withoutLutData } from "@/lib/cameraFilters";
 
-async function filtersForDashboard(planType: string | null | undefined, currentKey: unknown) {
-  const selectable = await selectableCameraFilters(planType);
+async function filtersForDashboard(currentKey: unknown) {
+  const selectable = await selectableCameraFilters();
   const current = await resolveCameraFilter(typeof currentKey === "string" ? currentKey : null);
   const list = selectable.some((f) => f.id === current.id) ? selectable : [current, ...selectable];
-  return list.map(toClientPreset);
+  return list.map((f) => withoutLutData(toClientPreset(f)));
 }
 
 export const dynamic = "force-dynamic";
@@ -140,7 +140,7 @@ export async function GET(
       memories,
       messages,
       // Pilihan filter untuk paket undangan ini, plus preset yang sedang dipakai walau sudah dinonaktifkan admin.
-      filters: await filtersForDashboard(invitation.order?.planType, fs.memoriesFilter),
+      filters: await filtersForDashboard(fs.memoriesFilter),
       pendingOrder: activePendingOrder,
       quota: {
         planType: invitation.order?.planType || "TIER_1",
@@ -263,8 +263,8 @@ export async function PATCH(
 
     let validatedFilter: string | undefined = undefined;
     if (filterId !== undefined) {
-      if (!isValidMemoriesFilter(filterId) || !(await isSelectableCameraFilter(filterId, invitation.order?.planType))) {
-        return NextResponse.json({ error: "Filter kamera tidak dikenal atau tidak tersedia untuk paket ini." }, { status: 400 });
+      if (!isValidMemoriesFilter(filterId) || !(await isSelectableCameraFilter(filterId))) {
+        return NextResponse.json({ error: "Filter kamera tidak dikenal atau sudah tidak tersedia." }, { status: 400 });
       }
       validatedFilter = filterId;
     }

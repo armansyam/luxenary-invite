@@ -29,7 +29,7 @@ export function parseFeatureSettings(raw: unknown): FeatureSettings {
 }
 
 /**
- * Cek bentuk key saja (sinkron). Keberadaan dan izin paket dicek rute PATCH Momen lewat `isSelectableCameraFilter`;
+ * Cek bentuk key saja (sinkron). Keberadaan dan status aktif dicek lewat `isSelectableCameraFilter`;
  * key yang sudah tidak ada memakai preset bawaan di kamera (`resolveCameraFilter`).
  */
 export const isValidMemoriesFilter = (value: unknown): boolean =>
@@ -161,10 +161,10 @@ export async function mergeFeatureSettingsInput(
   if (!labels.ok) return labels;
   if (!isAdmin) merged = await gateFeaturesByPlan(merged, planType);
   const kept = keepValidMemoriesSettings(merged, existing);
-  // Cek bentuk saja tidak cukup: key harus preset yang aktif dan diizinkan paket ini (aturan sama dengan PATCH Momen).
+  // Cek bentuk saja tidak cukup: key harus preset yang ada dan aktif (aturan sama dengan PATCH Momen).
   if (kept.memoriesFilter !== undefined && kept.memoriesFilter !== existing.memoriesFilter) {
     const { isSelectableCameraFilter } = await import("@/lib/cameraFilters");
-    if (!(await isSelectableCameraFilter(kept.memoriesFilter, planType))) {
+    if (!(await isSelectableCameraFilter(kept.memoriesFilter))) {
       if (existing.memoriesFilter !== undefined) kept.memoriesFilter = existing.memoriesFilter;
       else delete kept.memoriesFilter;
     }

@@ -3,7 +3,8 @@
  * kolomnya, bukan dipotong diam-diam, agar admin tahu preset tidak tersimpan seperti yang diketik.
  */
 import { parseCssColorFilter } from "./cssColorFilter";
-import type { CurvePoints, FilmLook, HslAdjust, HslBand, Tint } from "./memoriesFilters";
+import { decodeLutData, MAX_STORED_LUT_SIZE } from "./cubeLut";
+import type { CurvePoints, FilmLook, HslAdjust, HslBand, StoredLut, Tint } from "./memoriesFilters";
 
 export const HSL_BAND_NAMES: readonly HslBand[] = ["red", "yellow", "green", "cyan", "blue", "magenta"];
 export const FILTER_KEY_PATTERN = /^[a-z0-9_]{2,40}$/;
@@ -38,6 +39,20 @@ function curve(value: unknown, field: string): CurvePoints | undefined {
   return points;
 }
 
+/** LUT tersimpan hanya berasal dari unggahan `.cube` yang sudah diurai; di sini cukup dicek ukuran dan panjang datanya. */
+function storedLut(value: unknown): StoredLut | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isObject(value) || typeof value.data !== "string") throw new Error("LUT harus objek { size, data }.");
+  const size = num(value.size, "Ukuran LUT", 2, MAX_STORED_LUT_SIZE);
+  if (!Number.isInteger(size)) throw new Error("Ukuran LUT harus bilangan bulat.");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value.data) || decodeLutData(value.data).length !== size ** 3 * 3) {
+    throw new Error("Data LUT rusak; unggah ulang berkas .cube.");
+  }
+  const lut: StoredLut = { size, data: value.data };
+  if (typeof value.name === "string" && value.name.trim()) lut.name = value.name.trim().slice(0, 120);
+  return lut;
+}
+
 export function parseFilmLook(input: unknown): Result {
   try {
     if (!isObject(input)) throw new Error("Look preset harus objek.");
@@ -46,6 +61,8 @@ export function parseFilmLook(input: unknown): Result {
     parseCssColorFilter(color);
 
     const look: FilmLook = { color, vignette: num(input.vignette ?? 0, "Vignette", 0, 0.6) };
+    const lut = storedLut(input.lut);
+    if (lut) look.lut = lut;
 
     if (input.hsl !== undefined && input.hsl !== null) {
       if (!isObject(input.hsl)) throw new Error("HSL harus objek per warna.");

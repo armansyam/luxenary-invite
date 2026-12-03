@@ -7,8 +7,6 @@ import { Prisma } from "@prisma/client";
 import { FILTER_KEY_PATTERN, parseFilmLook } from "@/lib/filmLookSchema";
 import { DEFAULT_CAMERA_FILTER_KEY } from "@/lib/cameraFilters";
 
-export const PLAN_TYPES = ["TIER_1", "TIER_2", "TIER_3"] as const;
-
 export interface CameraFilterInput {
   key?: string;
   name?: string;
@@ -16,7 +14,6 @@ export interface CameraFilterInput {
   description?: string;
   badge?: string;
   look?: Prisma.InputJsonValue;
-  planTypes?: string[];
   isActive?: boolean;
   sortOrder?: number;
 }
@@ -65,12 +62,6 @@ export function parseCameraFilterInput(body: unknown, creating: boolean): Parsed
       data.look = look.value as unknown as Prisma.InputJsonValue;
     }
 
-    if (input.planTypes !== undefined) {
-      if (!Array.isArray(input.planTypes) || input.planTypes.some((p) => !PLAN_TYPES.includes(p as (typeof PLAN_TYPES)[number]))) {
-        throw new Error("Paket harus salah satu dari TIER_1, TIER_2, TIER_3.");
-      }
-      data.planTypes = [...new Set(input.planTypes as string[])];
-    }
     if (input.isActive !== undefined) {
       if (typeof input.isActive !== "boolean") throw new Error("Status aktif harus ya/tidak.");
       data.isActive = input.isActive;
