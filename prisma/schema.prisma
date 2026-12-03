@@ -318,7 +318,7 @@ model CameraFilterPreset {
   description String   @default("")
   badge       String   @default("")
   look        Json
-  /// Paket yang boleh memilih preset ini; kosong berarti semua paket yang punya Galeri Kenangan.
+  /// Tidak dibaca kode sejak 3 Des 2026 (preset tidak dibatasi per paket); dihapus dengan migrasi di rilis berikutnya.
   planTypes   String[] @default([])
   isActive    Boolean  @default(true)
   sortOrder   Int      @default(0)
@@ -327,6 +327,29 @@ model CameraFilterPreset {
 
   @@index([isActive, sortOrder])
   @@map("camera_filter_presets")
+}
+
+/// Template kartu cetak yang dikelola di tab admin "Fitur & Tampilan" (lib/tableCard/spec.ts). Klien memilih template
+/// aktif lewat Invitation.featureSettings.memoriesCardLayout (= key).
+model CardTemplate {
+  id          String   @id @default(uuid())
+  /// Saat ini hanya TABLE_QR (Kartu Meja QR kamera tamu).
+  kind        String   @default("TABLE_QR")
+  key         String   @unique
+  name        String
+  badge       String   @default("")
+  description String   @default("")
+  spec        Json
+  /// Template bawaan tidak bisa diubah atau dihapus; admin menduplikatnya untuk membuat versi baru.
+  isBuiltin   Boolean  @default(false)
+  /// Nonaktif = draf: tidak tampil di pilihan klien.
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([kind, isActive, sortOrder])
+  @@map("card_templates")
 }
 
 model WebhookLog {

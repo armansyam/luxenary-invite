@@ -169,6 +169,14 @@ export async function mergeFeatureSettingsInput(
       else delete kept.memoriesFilter;
     }
   }
+  // Template Kartu Meja QR: hanya template aktif (tab admin Fitur & Tampilan); pilihan lama yang dinonaktifkan tetap tersimpan.
+  if (kept.memoriesCardLayout !== undefined && kept.memoriesCardLayout !== existing.memoriesCardLayout) {
+    const { isSelectableCardTemplate } = await import("@/lib/cardTemplates");
+    if (!(await isSelectableCardTemplate(kept.memoriesCardLayout))) {
+      if (existing.memoriesCardLayout !== undefined) kept.memoriesCardLayout = existing.memoriesCardLayout;
+      else delete kept.memoriesCardLayout;
+    }
+  }
   return { ok: true, value: kept };
 }
 

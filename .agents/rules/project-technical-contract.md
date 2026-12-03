@@ -6,7 +6,7 @@ trigger: always_on
 
 ## Stack Teknologi
 - **Framework:** Next.js 16.4.6 (App Router, request proxy di `proxy.ts` — BUKAN `middleware.ts`) — baca `node_modules/next/dist/docs/` sebelum menulis kode baru
-- **Database:** PostgreSQL via Prisma ORM 7 (`prisma/schema.prisma`, 32 model, 18 enum, adapter `@prisma/adapter-pg`)
+- **Database:** PostgreSQL via Prisma ORM 7 (`prisma/schema.prisma`, 33 model, 18 enum, adapter `@prisma/adapter-pg`)
 - **Auth:** NextAuth.js v5 (`auth.ts`) — Klien: Email + Kata Sandi (`bcrypt`) + OTP 6-digit SMTP (`/api/auth/register`, `/api/auth/reset-password`); Admin: Credentials (`/admin/login`); Mitra: Email + Kata Sandi + OTP (`/partner`). Google OAuth & `lib/auth.ts` sudah dihapus total.
 - **Storage:** Hybrid — Local (`public/uploads/`) untuk DRAFT, Cloudflare R2/S3 untuk PUBLISHED
 - **CSS:** Vanilla CSS di `app/landing.css` (landing) & Tailwind CSS v4 (dashboard/admin)
