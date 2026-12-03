@@ -42,7 +42,6 @@ export async function POST(req: NextRequest) {
           description: data.description ?? "",
           badge: data.badge ?? "",
           look: data.look!,
-          planTypes: data.planTypes ?? [],
           isActive: data.isActive ?? true,
           sortOrder: data.sortOrder ?? (last._max.sortOrder ?? 0) + 10,
         },

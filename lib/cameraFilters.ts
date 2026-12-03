@@ -12,7 +12,6 @@ export const DEFAULT_CAMERA_FILTER_KEY = "aura_90s";
 
 export interface CameraFilter extends MemoriesFilterPreset {
   dbId: string;
-  planTypes: string[];
   isActive: boolean;
   sortOrder: number;
 }
@@ -26,7 +25,7 @@ export function invalidateCameraFilters(): void {
 
 type PresetRow = {
   id: string; key: string; name: string; subName: string; description: string; badge: string;
-  look: unknown; planTypes: string[]; isActive: boolean; sortOrder: number;
+  look: unknown; isActive: boolean; sortOrder: number;
 };
 
 export function toCameraFilter(row: PresetRow): CameraFilter {
@@ -41,7 +40,6 @@ export function toCameraFilter(row: PresetRow): CameraFilter {
     subName: row.subName,
     desc: row.description,
     badge: row.badge,
-    planTypes: row.planTypes,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
   };
@@ -50,23 +48,27 @@ export function toCameraFilter(row: PresetRow): CameraFilter {
 /** Semua preset, termasuk yang nonaktif, urut sesuai admin. */
 export async function listCameraFilters(): Promise<CameraFilter[]> {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.filters;
-  const rows = await prisma.cameraFilterPreset.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  // Kolom disebut satu per satu: `planTypes` tidak dipakai lagi dan akan dihapus; halaman kamera tidak boleh bergantung padanya.
+  const rows = await prisma.cameraFilterPreset.findMany({
+    select: { id: true, key: true, name: true, subName: true, description: true, badge: true, look: true, isActive: true, sortOrder: true },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
   const filters = rows.map(toCameraFilter);
   cache = { at: Date.now(), filters };
   return filters;
 }
 
-const allowedFor = (filter: CameraFilter, planType: string | null | undefined) =>
-  filter.planTypes.length === 0 || (!!planType && filter.planTypes.includes(planType.toUpperCase()));
-
-/** Preset yang boleh dipilih klien untuk paket undangannya. */
-export async function selectableCameraFilters(planType: string | null | undefined): Promise<CameraFilter[]> {
-  return (await listCameraFilters()).filter((f) => f.isActive && allowedFor(f, planType));
+/**
+ * Preset yang boleh dipilih klien: semua preset aktif. Akses kamera sendiri diatur fitur paket (`guest_memories`),
+ * jadi preset tidak dibatasi per paket.
+ */
+export async function selectableCameraFilters(): Promise<CameraFilter[]> {
+  return (await listCameraFilters()).filter((f) => f.isActive);
 }
 
-export async function isSelectableCameraFilter(key: unknown, planType: string | null | undefined): Promise<boolean> {
+export async function isSelectableCameraFilter(key: unknown): Promise<boolean> {
   if (typeof key !== "string") return false;
-  return (await selectableCameraFilters(planType)).some((f) => f.id === key);
+  return (await selectableCameraFilters()).some((f) => f.id === key);
 }
 
 /**
@@ -82,7 +84,7 @@ export async function resolveCameraFilter(key: string | null | undefined): Promi
 
 /** Bentuk yang dikirim ke komponen klien: tanpa kolom internal database. */
 export function toClientPreset(filter: CameraFilter): MemoriesFilterPreset {
-  const { dbId: _dbId, planTypes: _planTypes, isActive: _isActive, sortOrder: _sortOrder, ...preset } = filter;
+  const { dbId: _dbId, isActive: _isActive, sortOrder: _sortOrder, ...preset } = filter;
   return preset;
 }
 

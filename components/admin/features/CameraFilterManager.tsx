@@ -16,7 +16,6 @@ interface AdminFilter extends FilmLook {
   subName: string;
   desc: string;
   badge: string;
-  planTypes: string[];
   isActive: boolean;
   sortOrder: number;
   lutInfo?: LutInfo;
@@ -31,7 +30,6 @@ interface Draft {
   subName: string;
   description: string;
   badge: string;
-  planTypes: string[];
   isActive: boolean;
   look: FilmLook;
   lutInfo?: LutInfo;
@@ -39,7 +37,6 @@ interface Draft {
   lutSourceDbId?: string;
 }
 
-const PLANS = [["TIER_1", "Tier 1"], ["TIER_2", "Tier 2"], ["TIER_3", "Tier 3"]] as const;
 const BANDS: ReadonlyArray<readonly [HslBand, string]> = [["red", "Merah"], ["yellow", "Kuning"], ["green", "Hijau"], ["cyan", "Cyan"], ["blue", "Biru"], ["magenta", "Magenta"]];
 const CHANNELS = [["all", "Utama"], ["r", "Merah"], ["g", "Hijau"], ["b", "Biru"]] as const;
 const SAMPLES = [
@@ -55,7 +52,7 @@ function lookOf(f: AdminFilter): FilmLook {
 
 const toDraft = (f: AdminFilter): Draft => ({
   dbId: f.dbId, key: f.id, name: f.name, subName: f.subName, description: f.desc, badge: f.badge,
-  planTypes: f.planTypes, isActive: f.isActive, look: lookOf(f), lutInfo: f.lutInfo,
+  isActive: f.isActive, look: lookOf(f), lutInfo: f.lutInfo,
 });
 
 async function fetchLutData(dbId: string): Promise<unknown> {
@@ -65,7 +62,7 @@ async function fetchLutData(dbId: string): Promise<unknown> {
   return data.lut;
 }
 
-const emptyDraft = (): Draft => ({ dbId: null, key: "", name: "", subName: "", description: "", badge: "", planTypes: [], isActive: true, look: EMPTY_LOOK });
+const emptyDraft = (): Draft => ({ dbId: null, key: "", name: "", subName: "", description: "", badge: "", isActive: true, look: EMPTY_LOOK });
 
 function Slider({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
   return (
@@ -142,7 +139,7 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
         return;
       }
     }
-    const body = { name: draft.name, subName: draft.subName, description: draft.description, badge: draft.badge, planTypes: draft.planTypes, isActive: draft.isActive, look: lookBody, ...(draft.dbId ? {} : { key: draft.key }) };
+    const body = { name: draft.name, subName: draft.subName, description: draft.description, badge: draft.badge, isActive: draft.isActive, look: lookBody, ...(draft.dbId ? {} : { key: draft.key }) };
     const res = await fetch(draft.dbId ? `/api/admin/camera-filters/${draft.dbId}` : "/api/admin/camera-filters", {
       method: draft.dbId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -237,7 +234,7 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
                     <span className="text-xs font-bold text-stone-900 truncate">{f.name}</span>
                   </span>
                   <span className="block text-[10px] text-stone-500 font-mono truncate">
-                    {f.id} · {u ? `${u.total} undangan` : "belum dipakai"}{f.planTypes.length ? ` · ${f.planTypes.map((p) => p.replace("TIER_", "T")).join("/")}` : ""}
+                    {f.id} · {u ? `${u.total} undangan` : "belum dipakai"}
                   </span>
                 </button>
                 <span className="flex flex-col">
@@ -275,14 +272,7 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
               <input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} className="accent-amber-700" />
               Aktif (bisa dipilih klien)
             </label>
-            <span className="text-stone-500">Paket:</span>
-            {PLANS.map(([id, label]) => (
-              <label key={id} className="flex items-center gap-1 cursor-pointer">
-                <input type="checkbox" checked={draft.planTypes.includes(id)} onChange={(e) => setDraft({ ...draft, planTypes: e.target.checked ? [...draft.planTypes, id] : draft.planTypes.filter((p) => p !== id) })} className="accent-amber-700" />
-                {label}
-              </label>
-            ))}
-            <span className="text-[11px] text-stone-400">Tidak dicentang = semua paket bergaleri.</span>
+            <span className="text-[11px] text-stone-400">Preset aktif tersedia untuk semua undangan yang paketnya punya fitur kamera tamu.</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">

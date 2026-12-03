@@ -85,7 +85,7 @@ describe.skipIf(!IS_TEST_DB)("preset filter kamera di database", () => {
     const bad = await createFilter(json("/api/admin/camera-filters", "POST", { key: KEY, name: "Uji", look: { ...look, vignette: 2 } }));
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toMatch(/Vignette/);
-    const ok = await createFilter(json("/api/admin/camera-filters", "POST", { key: KEY, name: "Uji Senja", look, planTypes: ["TIER_3"] }));
+    const ok = await createFilter(json("/api/admin/camera-filters", "POST", { key: KEY, name: "Uji Senja", look }));
     expect(ok.status).toBe(201);
     ids.preset = (await ok.json()).id;
     expect((await createFilter(json("/api/admin/camera-filters", "POST", { key: KEY, name: "Dobel", look }))).status).toBe(409);
@@ -135,30 +135,26 @@ describe.skipIf(!IS_TEST_DB)("preset filter kamera di database", () => {
     expect(await prisma.adminAuditLog.count({ where: { adminId: ids.admin, action: { in: ["CAMERA_FILTER_LUT_UPLOAD", "CAMERA_FILTER_LUT_DELETE"] } } })).toBe(2);
   });
 
-  it("klien TIER_2 tidak bisa memilih preset khusus TIER_3; setelah dibuka untuk semua paket bisa", async () => {
+  it("preset aktif bisa dipilih klien tanpa batasan per paket; key preset tidak bisa diubah", async () => {
     session.user = { id: ids.user, email: `${TAG}@t.local`, role: "CLIENT", isAdmin: false };
-    const pick = () => patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesFilter: KEY }), params(ids.invitation));
-    expect((await pick()).status).toBe(400);
+    const pick = await patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesFilter: KEY }), params(ids.invitation));
+    expect(pick.status).toBe(200);
     asAdmin();
-    expect((await updateFilter(json("", "PATCH", { planTypes: [] }), params(ids.preset))).status).toBe(200);
     expect((await updateFilter(json("", "PATCH", { key: "ganti" }), params(ids.preset))).status).toBe(400);
-    session.user = { id: ids.user, email: `${TAG}@t.local`, role: "CLIENT", isAdmin: false };
-    invalidateCameraFilters();
-    expect((await pick()).status).toBe(200);
   });
 
-  it("PUT undangan (Studio) tidak bisa menyimpan key asing atau preset di luar paket; nilai lama dipertahankan", async () => {
-    asAdmin();
-    expect((await updateFilter(json("", "PATCH", { planTypes: ["TIER_3"] }), params(ids.preset))).status).toBe(200);
-    invalidateCameraFilters();
+  it("PUT undangan (Studio) tidak bisa menyimpan key asing atau preset nonaktif; nilai lama dipertahankan", async () => {
     const stored = { memoriesFilter: "cinema_noir" };
-    const outOfPlan = await mergeFeatureSettingsInput(stored, { memoriesFilter: KEY }, "TIER_2", false);
-    expect(outOfPlan.ok && outOfPlan.value.memoriesFilter).toBe("cinema_noir");
+    const allowed = await mergeFeatureSettingsInput(stored, { memoriesFilter: KEY }, "TIER_1", false);
+    expect(allowed.ok && allowed.value.memoriesFilter).toBe(KEY);
     const unknown = await mergeFeatureSettingsInput(stored, { memoriesFilter: "filter_palsu" }, "TIER_2", false);
     expect(unknown.ok && unknown.value.memoriesFilter).toBe("cinema_noir");
-    const allowed = await mergeFeatureSettingsInput(stored, { memoriesFilter: KEY }, "TIER_3", false);
-    expect(allowed.ok && allowed.value.memoriesFilter).toBe(KEY);
-    expect((await updateFilter(json("", "PATCH", { planTypes: [] }), params(ids.preset))).status).toBe(200);
+    asAdmin();
+    expect((await updateFilter(json("", "PATCH", { isActive: false }), params(ids.preset))).status).toBe(200);
+    invalidateCameraFilters();
+    const inactive = await mergeFeatureSettingsInput(stored, { memoriesFilter: KEY }, "TIER_2", false);
+    expect(inactive.ok && inactive.value.memoriesFilter).toBe("cinema_noir");
+    expect((await updateFilter(json("", "PATCH", { isActive: true }), params(ids.preset))).status).toBe(200);
   });
 
   it("preset dinonaktifkan: tidak bisa dipilih lagi, tetapi kamera undangan yang memakainya tetap memakainya", async () => {
