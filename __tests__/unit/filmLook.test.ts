@@ -2,7 +2,7 @@
  * Preset filter kamera tamu: satu daftar untuk dasbor, kamera, dan validasi server; olah foto per piksel deterministik.
  */
 import { describe, it, expect } from "vitest";
-import { applyFilmLook, applyHslToPixel, buildCurveLut } from "@/lib/filmLook";
+import { applyFilmLook, applyHslToPixel, buildCurveLut, measureFrame } from "@/lib/filmLook";
 import { parseCssColorFilter } from "@/lib/cssColorFilter";
 import { MEMORIES_FILTERS, MEMORIES_FILTER_IDS, getMemoriesFilter } from "@/lib/memoriesFilters";
 import { isValidMemoriesFilter } from "@/lib/featureSettings";
@@ -72,7 +72,7 @@ describe("olah foto per piksel", () => {
 
   it("fade mengangkat hitam murni", () => {
     const data = solid(2, 2, [0, 0, 0]);
-    applyFilmLook(data, 2, 2, { color: "", vignette: 0, fade: 0.08 });
+    applyFilmLook(data, 2, 2, { color: "", vignette: 0, fade: 0.08 }, { adaptive: false });
     expect(Array.from(data.slice(0, 3))).toEqual([20, 20, 20]);
   });
 
@@ -87,8 +87,8 @@ describe("olah foto per piksel", () => {
   it("grain deterministik untuk seed yang sama dan tetap monokrom", () => {
     const a = solid(8, 8, [128, 128, 128]);
     const b = solid(8, 8, [128, 128, 128]);
-    applyFilmLook(a, 8, 8, { color: "", vignette: 0, grain: 0.05 }, { seed: 42 });
-    applyFilmLook(b, 8, 8, { color: "", vignette: 0, grain: 0.05 }, { seed: 42 });
+    applyFilmLook(a, 8, 8, { color: "", vignette: 0, grain: 0.05 }, { seed: 42, adaptive: false });
+    applyFilmLook(b, 8, 8, { color: "", vignette: 0, grain: 0.05 }, { seed: 42, adaptive: false });
     expect(Array.from(a)).toEqual(Array.from(b));
     expect(a[0]).toBe(a[1]);
     expect(new Set(Array.from(a).filter((_, i) => i % 4 === 0)).size).toBeGreaterThan(1);
@@ -100,5 +100,43 @@ describe("olah foto per piksel", () => {
     applyFilmLook(plain, 2, 2, { color: "contrast(1)", vignette: 0 });
     applyFilmLook(flash, 2, 2, { color: "contrast(1)", vignette: 0 }, { extraColor: "brightness(1.14)" });
     expect(flash[0]).toBeGreaterThan(plain[0]);
+  });
+});
+
+describe("pengaman adaptif untuk frame kamera tamu", () => {
+  // Gradien datar 70–150 meniru frame video yang kontrasnya rendah.
+  function flatGradient(width: number, height: number) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const v = 70 + Math.round((x / (width - 1)) * 80);
+      data.set([v, v, v, 255], (y * width + x) * 4);
+    }
+    return data;
+  }
+
+  it("rentang nada frame datar diregangkan sebagian", () => {
+    const data = flatGradient(64, 8);
+    const before = measureFrame(data, 64, 8);
+    applyFilmLook(data, 64, 8, { color: "", vignette: 0 });
+    const after = measureFrame(data, 64, 8);
+    expect(after.p99 - after.p1).toBeGreaterThan(before.p99 - before.p1);
+    expect(after.p1).toBeGreaterThan(6);
+  });
+
+  it("fade dan grain dikurangi pada frame datar, utuh bila adaptif dimatikan", () => {
+    const look = { color: "", vignette: 0, fade: 0.1, grain: 0.05 };
+    const adaptive = flatGradient(64, 8);
+    const raw = flatGradient(64, 8);
+    applyFilmLook(adaptive, 64, 8, look, { seed: 3 });
+    applyFilmLook(raw, 64, 8, look, { seed: 3, adaptive: false });
+    expect(adaptive[0]).toBeLessThan(raw[0]);
+  });
+
+  it("frame yang rentangnya sudah lebar tidak diregangkan", () => {
+    const data = new Uint8ClampedArray(64 * 8 * 4);
+    for (let i = 0; i < 64 * 8; i++) { const v = Math.round(((i % 64) / 63) * 255); data.set([v, v, v, 255], i * 4); }
+    const copy = new Uint8ClampedArray(data);
+    applyFilmLook(data, 64, 8, { color: "", vignette: 0 });
+    expect(Array.from(data)).toEqual(Array.from(copy));
   });
 });
