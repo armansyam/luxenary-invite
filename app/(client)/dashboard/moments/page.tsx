@@ -43,6 +43,7 @@ export default function MomentsSetupPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionSaveStatus, setSessionSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const sessionSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const loadedInvitationIdRef = useRef<string | null>(null);
 
   // Modals
   const [isAddonModalOpen, setIsAddonModalOpen] = useState(false);
@@ -89,7 +90,6 @@ export default function MomentsSetupPage() {
       return;
     }
 
-    setLoading(true);
     setInvitation(activeInvitation);
     setSessions(
       Array.isArray(activeInvitation.featureSettings?.memoriesSessions)
@@ -97,6 +97,11 @@ export default function MomentsSetupPage() {
         : [],
     );
 
+    // refreshInvitations() sesudah menyimpan pengaturan memberi objek undangan baru dengan id yang sama; layar muat penuh
+    // di sini membongkar halaman dan melempar klien kembali ke atas.
+    if (loadedInvitationIdRef.current === activeInvitation.id) return;
+    loadedInvitationIdRef.current = activeInvitation.id;
+    setLoading(true);
     void fetchGuestMemories(activeInvitation.id).finally(() => setLoading(false));
   }, [ctxLoading, invitations.length, activeInvitationId, activeInvitation, router, fetchGuestMemories]);
 

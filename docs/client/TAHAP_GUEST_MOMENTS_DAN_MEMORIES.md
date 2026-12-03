@@ -63,6 +63,7 @@ Ketika tamu memindai barcode di meja resepsi atau membuka `/sharemoment`, mereka
   Pengantin dapat menuliskan pesan personal bagi para tamu (contoh: *"Abadikan momen candid penuh tawa Anda bersama kami hari ini!"*).
 - **Sinkronisasi Dua Arah:**
   Pembaruan pada modal `GuestOpeningSetupModal.tsx` secara otomatis tersinkronisasi dua arah dengan basis data melalui endpoint `/api/client/invitations/[id]/memories`.
+- **Pemilih Filter Kamera (sejak 3 Des 2026, `FilterPicker.tsx`):** daftar ringkas 13 preset (`lib/memoriesFilters.ts`) dan satu pratinjau besar dengan slider sebelum/sesudah. Pratinjau memakai foto sampul kamera klien (atau foto contoh bila belum ada) dan diolah dengan fungsi yang sama dengan kamera tamu (`applyFilmLook`), jadi hasilnya sama dengan foto tamu. Foto lintas domain tanpa CORS memakai pendekatan CSS. Memilih preset langsung tersimpan (`memoriesFilter`) tanpa memuat ulang halaman.
 
 ---
 

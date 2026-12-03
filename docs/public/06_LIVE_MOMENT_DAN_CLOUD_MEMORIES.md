@@ -51,12 +51,10 @@ Nilai `memoriesOpeningLayout` yang sah didefinisikan di `OPENING_LAYOUTS` (`comp
 Setelah menekan tombol **"Buka Kamera"**, antarmuka bertransformasi menjadi kamera saku analog (*disposable camera*) yang interaktif (`DisposableCameraViewfinder.tsx`):
 - **Bodi Kamera Fisik Klasik:** Bingkai saku bertekstur grip analog dengan kombinasi aksen emas/perak, tombol rana melingkar bertekstur, dan roda pemutar film virtual.
 - **Simulasi Lampu Kilat (*Realistic Flash Burst*):** Efek layar kilat putih instan disertai suara petikan shutter mekanik via Web Audio API dan haptic vibration pada smartphone.
-- **5 Preset Filter Film Analog** (sejak 3 Des 2026 warna filter di foto yang disimpan dihitung per piksel oleh `lib/cssColorFilter.ts`, bukan `ctx.filter` yang diabaikan Safari/iPhone; hasilnya sama di iPhone, Android, dan laptop):
-  - *Aura '90s:* Nada hangat bernuansa golden hour dan saturasi lembut.
-  - *Heritage Romance:* Efek sepia klasik bertema romansa masa lalu.
-  - *Botanical Mist:* Nada hijau pastel teduh cocok untuk pernikahan outdoor / garden.
-  - *Cinema Noir:* Monokrom kontras tinggi yang mewah dan dramatis.
-  - *Pure Daylight:* Warna asli alami tanpa distorsi, jernih dan tajam.
+- **13 Preset Filter Film Analog** (daftar tunggal `MEMORIES_FILTERS` di `lib/memoriesFilters.ts`; foto diolah per piksel oleh `bakeFilmLook` di `lib/filmLook.ts`, bukan `ctx.filter` yang diabaikan Safari/iPhone, jadi hasilnya sama di iPhone, Android, dan laptop). Setiap preset terdiri dari rantai warna, tint bayangan dan sorotan, fade, vignette, dan grain. Nama preset tanpa merek film; karakternya terinspirasi stok film analog:
+  - *Aura '90s, Heritage Romance, Botanical Mist, Cinema Noir, Pure Daylight* (preset awal).
+  - *Potret Hangat* (film potret: hangat, kulit natural), *Kenangan Emas* (film konsumen keemasan), *Lanskap Pekat* (film slide pekat), *Hijau Sejuk* (bayangan kehijauan), *Pastel Lembut* (terang, kontras rendah), *Chrome Tenang* (warna diredam, editorial), *Malam Lampu* (bayangan biru, lampu hangat, untuk resepsi indoor), *Hitam Putih Lembut* (monokrom lembut dengan grain).
+  - Layar bidik memakai pendekatan CSS (`FilmLookPreviewLayers`); foto tersimpan diolah utuh.
 - **Live Digital Zoom (1x / 2x):**
   Layar bidik dilengkapi toggle zoom digital instan yang menginterpolasi skala video langsung dan menyelaraskan pemotongan frame canvas secara presisi, dengan container viewfinder elastis adaptif viewport mobile (`100dvh`).
 - **Resilient Native Camera Fallback (Tier-2):**

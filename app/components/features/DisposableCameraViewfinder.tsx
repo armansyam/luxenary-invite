@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import GuestMomentOpening from "./GuestMomentOpening";
 import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
-import { applyCssColorFilterToCanvas } from "@/lib/cssColorFilter";
+import { bakeFilmLook } from "@/lib/filmLook";
+import { getMemoriesFilter } from "@/lib/memoriesFilters";
+import FilmLookPreviewLayers from "./FilmLookPreviewLayers";
 
 export interface DisposableCameraViewfinderProps {
   invitationId: string;
@@ -12,7 +14,7 @@ export interface DisposableCameraViewfinderProps {
   coverUrl?: string;
   galleryUrl: string;
   backUrl: string;
-  filterId?: string; // "aura_90s" | "heritage_romance" | "botanical_mist" | "cinema_noir" | "pure_daylight"
+  filterId?: string; // salah satu id di MEMORIES_FILTERS (lib/memoriesFilters.ts)
   shotsQuota?: number; // jatah per tamu untuk setiap sesi
   // Sisa foto yang masih diterima sesi ini (jatah sesi dan total acara) saat halaman dimuat; null = tidak dibatasi.
   photosLeft?: number | null;
@@ -40,49 +42,6 @@ export interface DisposableCameraViewfinderProps {
   // Jadwal buka galeri selama Delayed Reveal menahan foto (lib/lifecycleDates.ts); null bila galeri sudah terbuka.
   galleryOpensLabel?: string | null;
 }
-
-// ── DEFINISI PRESET FILTER ANALOG ──
-const FILTER_PRESETS: Record<string, {
-  name: string;
-  cssFilter: string;
-  canvasFilter: string;
-  overlayColor?: string;
-  overlayBlend?: GlobalCompositeOperation;
-  vignetteStrength: number;
-}> = {
-  aura_90s: {
-    name: "Aura '90s",
-    cssFilter: "contrast(1.15) saturate(1.2) sepia(0.18) brightness(0.97)",
-    canvasFilter: "contrast(1.15) saturate(1.2) sepia(0.18) brightness(0.97)",
-    vignetteStrength: 0.35,
-  },
-  heritage_romance: {
-    name: "Heritage Romance",
-    cssFilter: "sepia(0.38) contrast(1.08) brightness(0.94) saturate(1.1)",
-    canvasFilter: "sepia(0.38) contrast(1.08) brightness(0.94) saturate(1.1)",
-    overlayColor: "rgba(245, 230, 203, 0.12)",
-    overlayBlend: "soft-light",
-    vignetteStrength: 0.45,
-  },
-  botanical_mist: {
-    name: "Botanical Mist",
-    cssFilter: "contrast(1.08) saturate(0.95) hue-rotate(10deg) brightness(1.02)",
-    canvasFilter: "contrast(1.08) saturate(0.95) hue-rotate(10deg) brightness(1.02)",
-    vignetteStrength: 0.25,
-  },
-  cinema_noir: {
-    name: "Cinema Noir",
-    cssFilter: "grayscale(1) contrast(1.3) brightness(0.92)",
-    canvasFilter: "grayscale(1) contrast(1.3) brightness(0.92)",
-    vignetteStrength: 0.5,
-  },
-  pure_daylight: {
-    name: "Pure Daylight",
-    cssFilter: "contrast(1.05) saturate(1.05) brightness(1.0)",
-    canvasFilter: "contrast(1.05) saturate(1.05) brightness(1.0)",
-    vignetteStrength: 0.15,
-  },
-};
 
 // Sintesis suara shutter mekanik via Web Audio API tanpa file audio eksternal
 function playShutterSound() {
@@ -226,7 +185,7 @@ export default function DisposableCameraViewfinder({
   const [sessionPhotos, setSessionPhotos] = useState<File[]>([]);
 
   // Selected Filter
-  const activePreset = FILTER_PRESETS[filterId] || FILTER_PRESETS.aura_90s;
+  const activePreset = getMemoriesFilter(filterId);
 
   // Theme styling based on openingLayout
   const isDarkTheme = openingLayout === "cinematic_hero";
@@ -514,41 +473,12 @@ export default function DisposableCameraViewfinder({
       );
       ctx.restore();
 
-      // 2. Bakar Filter Color Grading (+ Xenon Flash Boost jika flashOn aktif)
-      const combinedFilter = flashOn
-        ? `${activePreset.canvasFilter || ""} brightness(1.14) contrast(1.08)`.trim()
-        : activePreset.canvasFilter;
-
-      // Per piksel, bukan ctx.filter: Safari/iPhone mengabaikan ctx.filter sehingga foto tersimpan tanpa warna filter.
-      if (combinedFilter) applyCssColorFilterToCanvas(ctx, targetW, targetH, combinedFilter);
-
-      // 3. Lapisan Overlay Tint Warna Tambahan (jika ada di preset)
-      if (activePreset.overlayColor && activePreset.overlayBlend) {
-        ctx.save();
-        ctx.globalCompositeOperation = activePreset.overlayBlend;
-        ctx.fillStyle = activePreset.overlayColor;
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.restore();
-      }
-
-      // 4. Lapisan Radial Vignette Lembut (khas lensa kamera disposable)
-      if (activePreset.vignetteStrength > 0) {
-        ctx.save();
-        const radius = Math.max(targetW, targetH) * 0.75;
-        const vignette = ctx.createRadialGradient(
-          targetW / 2,
-          targetH / 2,
-          radius * 0.35,
-          targetW / 2,
-          targetH / 2,
-          radius
-        );
-        vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-        vignette.addColorStop(1, `rgba(0, 0, 0, ${activePreset.vignetteStrength})`);
-        ctx.fillStyle = vignette;
-        ctx.fillRect(0, 0, targetW, targetH);
-        ctx.restore();
-      }
+      // 2. Karakter film per piksel (warna, tint, fade, vignette, grain), + Xenon Flash Boost jika flashOn aktif.
+      // Bukan ctx.filter: Safari/iPhone mengabaikannya sehingga foto tersimpan tanpa warna filter.
+      bakeFilmLook(ctx, targetW, targetH, activePreset, {
+        extraColor: flashOn ? "brightness(1.14) contrast(1.08)" : undefined,
+        seed: Date.now(),
+      });
 
       // 5. Cetak Stempel Tanggal LED Retro Oranye di Pojok Kanan Bawah
       if (dateStampEnabled) {
@@ -741,7 +671,7 @@ export default function DisposableCameraViewfinder({
         if (!ctx) return;
 
         ctx.drawImage(img, 0, 0, targetW, targetH);
-        if (activePreset.canvasFilter) applyCssColorFilterToCanvas(ctx, targetW, targetH, activePreset.canvasFilter);
+        bakeFilmLook(ctx, targetW, targetH, activePreset, { seed: Date.now() });
         if (dateStampEnabled) {
           ctx.font = 'bold 28px "Space Mono", monospace';
           ctx.fillStyle = "rgb(232, 135, 90)";
@@ -1163,11 +1093,12 @@ export default function DisposableCameraViewfinder({
                 muted
                 className="w-full h-full object-cover transition-transform duration-200 ease-out"
                 style={{
-                  filter: activePreset.cssFilter,
+                  filter: activePreset.color,
                   transform: `${facingMode === "user" ? "scaleX(-1)" : ""} scale(${zoomLevel})`,
                   transformOrigin: "center center",
                 }}
               />
+              <FilmLookPreviewLayers look={activePreset} />
 
               {/* Garis Pembingkai & Stempel Tanggal LED */}
               <div className="absolute inset-0 pointer-events-none p-3 flex flex-col justify-between">
