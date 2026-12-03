@@ -5,7 +5,7 @@ import GuestMomentOpening from "./GuestMomentOpening";
 import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
 import { bakeFilmLook } from "@/lib/filmLook";
-import { getMemoriesFilter } from "@/lib/memoriesFilters";
+import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import FilmLookPreviewLayers from "./FilmLookPreviewLayers";
 
 export interface DisposableCameraViewfinderProps {
@@ -14,7 +14,8 @@ export interface DisposableCameraViewfinderProps {
   coverUrl?: string;
   galleryUrl: string;
   backUrl: string;
-  filterId?: string; // salah satu id di MEMORIES_FILTERS (lib/memoriesFilters.ts)
+  // Preset dari database (lib/cameraFilters.ts resolveCameraFilter), sudah ditentukan server.
+  filter: MemoriesFilterPreset;
   shotsQuota?: number; // jatah per tamu untuk setiap sesi
   // Sisa foto yang masih diterima sesi ini (jatah sesi dan total acara) saat halaman dimuat; null = tidak dibatasi.
   photosLeft?: number | null;
@@ -124,7 +125,7 @@ export default function DisposableCameraViewfinder({
   coverUrl,
   galleryUrl,
   backUrl,
-  filterId = "aura_90s",
+  filter,
   shotsQuota = 5,
   photosLeft = null,
   rollSessionKey = null,
@@ -185,7 +186,7 @@ export default function DisposableCameraViewfinder({
   const [sessionPhotos, setSessionPhotos] = useState<File[]>([]);
 
   // Selected Filter
-  const activePreset = getMemoriesFilter(filterId);
+  const activePreset = filter;
 
   // Theme styling based on openingLayout
   const isDarkTheme = openingLayout === "cinematic_hero";

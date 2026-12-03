@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: SKEMA DATABASE & KAMUS DATA
 **Luxenary Invite Platform — PostgreSQL Schema, Entity Relations, & Lifecycle State Machines**
 
-Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **31 model**, **18 enum**, **48 migrasi kronologis** per 2 Desember 2026; model ke-31 `GuestMemoryMessage` ditambah migrasi `20261202230000_add_guest_memory_messages`).
+Dokumen ini membedah arsitektur basis data relasional PostgreSQL 17 pada platform Luxenary Invite yang dikelola melalui ORM Prisma 7 (`prisma/schema.prisma`, **32 model**, **18 enum**, **49 migrasi kronologis** per 3 Desember 2026; model ke-31 `GuestMemoryMessage` ditambah migrasi `20261202230000_add_guest_memory_messages`; model ke-32 `CameraFilterPreset` (tabel `camera_filter_presets`: preset filter kamera tamu, `key` unik dengan `CHECK` pola `^[a-z0-9_]{2,40}$`, `look` JSONB berbentuk FilmLook, `planTypes` kosong = semua paket bergaleri, `isActive`, `sortOrder`) ditambah migrasi `20261203150000_add_camera_filter_presets` beserta 14 preset awal).
 
 ---
 

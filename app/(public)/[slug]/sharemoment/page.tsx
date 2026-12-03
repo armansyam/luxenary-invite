@@ -9,6 +9,7 @@ import { delayedGalleryOpenLabel, getEventTimezoneOffset, resolveEventTimezone }
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
+import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,7 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   });
   const currentContributorsCount = distinctContributors.length;
 
-  const filterId: string = fs.memoriesFilter || "aura_90s";
+  const filter = toClientPreset(await resolveCameraFilter(fs.memoriesFilter));
   const dateStampEnabled: boolean = fs.memoriesDateStamp !== false;
   const dateFormat: string = fs.memoriesDateFormat || "DD MM 'YY";
   // Bawaan mengikuti paket, sama seperti rute unggah dan dasbor klien; angka berbeda membuat kamera tamu berhenti lebih awal.
@@ -127,7 +128,7 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
       isUploadLocked={invitation.memoriesUploadLocked || !planQuota.isConfigured}
       startTime={schedule.startTime ? schedule.startTime.toISOString() : null}
       endTime={schedule.endTime ? schedule.endTime.toISOString() : null}
-      filterId={filterId}
+      filter={filter}
       shotsQuota={configuredShotsQuota}
       photosLeft={photosLeft}
       rollSessionKey={schedule.currentSession?.id ?? null}

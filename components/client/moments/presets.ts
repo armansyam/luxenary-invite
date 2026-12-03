@@ -1,5 +1,3 @@
-export { MEMORIES_FILTERS as FILTER_PRESETS_LIST } from "@/lib/memoriesFilters";
-
 export const OPENING_LAYOUTS = [
   {
     id: "editorial_showcase",

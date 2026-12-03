@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: PANDUAN REFERENSI API (API REFERENCE)
 **Luxenary Invite Platform — Katalog Lengkap REST Endpoints, SSE Stream, & Webhooks**
 
-Dokumen ini memuat katalog **142 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 128 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
+Dokumen ini memuat katalog **144 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 130 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
 
 ---
 
@@ -103,7 +103,7 @@ Memerlukan sesi aktif klien (`role: CLIENT` atau Admin Remote Session):
 | **RSVP** | `GET` | `/api/client/rsvps` | Mengambil data kehadiran dan ucapan dari tamu untuk dimoderasi. |
 | **Domain** | `GET` | `/api/client/subdomain/check` | Memeriksa ketersediaan nama subdomain secara instan. |
 | | `POST` | `/api/client/custom-domain` | Menyimpan, memperbarui, atau melepaskan tautan custom domain pribadi. Klien hanya dapat menyimpan domain yang DNS-nya (domain atau `www.`) sudah mengarah ke `cname_target` (CNAME persis) atau `server_public_ip` (A record); bila belum, HTTP 422 beserta record yang terdeteksi. Admin tidak diperiksa. |
-| **Moments** | `GET` | `/api/client/invitations/{id}/memories` | Mengambil feed kenangan tamu, pesan doa per perangkat (`messages`: `senderEmail`, `message`), status order perpanjangan pending, dan kalkulasi kuota foto (`baseTotalPhotos`, `extraMemoriesQuota`, `usedPhotos`, `remainingPhotos`). |
+| **Moments** | `GET` | `/api/client/invitations/{id}/memories` | Mengambil feed kenangan tamu, pesan doa per perangkat (`messages`: `senderEmail`, `message`), pilihan filter kamera untuk paket undangan (`filters`, ditambah preset yang sedang dipakai walau sudah dinonaktifkan), status order perpanjangan pending, dan kalkulasi kuota foto (`baseTotalPhotos`, `extraMemoriesQuota`, `usedPhotos`, `remainingPhotos`). |
 | | `PATCH` | `/api/client/invitations/{id}/memories` | Mengonfigurasi kamera tamu (`memoriesOpeningLayout`, `memoriesCardInstruction`, `memoriesFilter`, `memoriesDateStamp`, jatah roll, dan jadwal `memoriesSessions` dengan pembatas kuota server-side). Filter tak dikenal atau jatah roll di luar 1-30 ditolak 400. |
 | | `DELETE` | `/api/client/invitations/{id}/memories` | Menghapus satu foto kenangan; `memoryId` dari query string atau body JSON. |
 | | `GET` | `/api/client/memories/download-urls` | Daftar URL foto kenangan tamu; dasbor Momen mengunduh tiap foto dari storage dan menyusun satu berkas `.zip` di peramban (JSZip), lalu memanggil `lock`. |
@@ -170,6 +170,10 @@ Memerlukan autentikasi admin (`role: ADMIN` atau `SUPER_ADMIN`):
 | | `POST` | `/api/admin/finance/recurring/{id}/pay` | Melakukan pelunasan tagihan server/software berkala dalam 1-klik. |
 | | `GET` | `/api/admin/finance/tax` | Menghitung dan merekapitulasi setoran PPh Final 0,5% UMKM (PP 55/2022). |
 | | `POST` | `/api/admin/finance/upload-receipt` | Mengunggah bukti kuitansi fisik pengeluaran operasional. |
+| **Fitur & Tampilan** | `GET` | `/api/admin/camera-filters` | Semua preset filter kamera (termasuk nonaktif) dan jumlah undangan per preset (`usage`: `total`, `live` = PUBLISHED). Modul izin `features`. |
+| | `POST` | `/api/admin/camera-filters` | Membuat preset (`key`, `name`, `look` wajib; `look` divalidasi `parseFilmLook`, nilai di luar rentang ditolak 400 dengan nama kolomnya). Key ganda 409. Tercatat di audit (`CAMERA_FILTER_CREATE`). |
+| | `PATCH` | `/api/admin/camera-filters/{id}` | Mengubah nama, deskripsi, `look`, `planTypes`, `isActive`, atau `sortOrder`. `key` tidak bisa diubah (400). Preset bawaan `aura_90s` tidak bisa dinonaktifkan (409). |
+| | `DELETE` | `/api/admin/camera-filters/{id}` | Menghapus preset yang tidak dipakai undangan mana pun; preset yang dipakai atau preset bawaan ditolak 409 (nonaktifkan sebagai gantinya). |
 | **Tema** | `GET` | `/api/admin/themes` | Daftar seluruh 81 master tema di sistem lintas 3 mode (`WEDDING`, `PERSONAL`, `EVENT`). |
 | | `POST` | `/api/admin/themes` | Unggah tema fisik mandiri baru (`themes/{wedding,personal,event}/{style}/{id}.html`). |
 | | `DELETE` | `/api/admin/themes?id={id}` | Menghapus tema beserta berkas master dan demo-nya. Membalas HTTP 409 bila tema masih dipakai undangan (FK `ON DELETE RESTRICT`); nonaktifkan tema sebagai gantinya. |

@@ -1,10 +1,9 @@
 /**
- * Preset filter kamera tamu: satu daftar untuk dasbor, kamera, dan validasi server; olah foto per piksel deterministik.
+ * Mesin olah foto kamera tamu per piksel (deterministik) dan validasi bentuk preset dari admin.
  */
 import { describe, it, expect } from "vitest";
 import { applyFilmLook, applyHslToPixel, buildCurveLut, measureFrame } from "@/lib/filmLook";
-import { parseCssColorFilter } from "@/lib/cssColorFilter";
-import { MEMORIES_FILTERS, MEMORIES_FILTER_IDS, getMemoriesFilter } from "@/lib/memoriesFilters";
+import { parseFilmLook } from "@/lib/filmLookSchema";
 import { isValidMemoriesFilter } from "@/lib/featureSettings";
 
 function solid(width: number, height: number, rgb: [number, number, number]) {
@@ -13,23 +12,29 @@ function solid(width: number, height: number, rgb: [number, number, number]) {
   return data;
 }
 
-describe("daftar preset filter", () => {
-  it("14 preset dengan id unik; 5 preset lama tetap ada", () => {
-    expect(MEMORIES_FILTERS).toHaveLength(14);
-    expect(new Set(MEMORIES_FILTER_IDS).size).toBe(14);
-    for (const id of ["aura_90s", "heritage_romance", "botanical_mist", "cinema_noir", "pure_daylight"]) {
-      expect(MEMORIES_FILTER_IDS).toContain(id);
-    }
-  });
-
-  it("validasi server menerima preset baru dan menolak id asing; id asing jatuh ke Aura '90s", () => {
+describe("validasi preset dari admin", () => {
+  it("bentuk key: huruf kecil, angka, garis bawah, 2–40 karakter", () => {
     expect(isValidMemoriesFilter("malam_lampu")).toBe(true);
-    expect(isValidMemoriesFilter("kodak_portra")).toBe(false);
-    expect(getMemoriesFilter("tidak-ada").id).toBe("aura_90s");
+    expect(isValidMemoriesFilter("Kodak Portra")).toBe(false);
+    expect(isValidMemoriesFilter("x")).toBe(false);
   });
 
-  it("rantai warna setiap preset hanya memakai fungsi yang didukung", () => {
-    for (const preset of MEMORIES_FILTERS) expect(() => parseCssColorFilter(preset.color)).not.toThrow();
+  it("look lengkap yang sah diterima apa adanya", () => {
+    const look = {
+      color: "saturate(0.95)", vignette: 0.2, fade: 0.02, grain: 0.03,
+      hsl: { green: { hue: -14, sat: -0.15 } },
+      curves: { all: [[0, 10], [128, 128], [255, 250]], b: [[0, 12], [255, 240]] },
+      shadowTint: [20, 110, 90, 0.1],
+    };
+    const parsed = parseFilmLook(look);
+    expect(parsed.ok && parsed.value).toEqual(look);
+  });
+
+  it("nilai di luar rentang atau fungsi asing ditolak dengan nama kolomnya", () => {
+    expect(parseFilmLook({ color: "", vignette: 0.9 })).toEqual({ ok: false, error: "Vignette harus angka 0–0.6." });
+    expect(parseFilmLook({ color: "blur(2px)", vignette: 0 })).toMatchObject({ ok: false, error: expect.stringMatching(/tidak didukung/) });
+    expect(parseFilmLook({ color: "", vignette: 0, hsl: { ungu: { hue: 5 } } })).toMatchObject({ ok: false, error: expect.stringMatching(/ungu/) });
+    expect(parseFilmLook({ color: "", vignette: 0, curves: { all: [[0, 0], [0, 255]] } })).toMatchObject({ ok: false, error: expect.stringMatching(/naik berurutan/) });
   });
 });
 

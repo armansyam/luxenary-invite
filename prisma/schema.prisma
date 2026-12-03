@@ -307,6 +307,28 @@ model GuestMemoryMessage {
   @@map("guest_memory_messages")
 }
 
+/// Preset filter kamera tamu, dikelola di tab admin "Fitur & Tampilan". `key` disimpan di
+/// Invitation.featureSettings.memoriesFilter; `look` berbentuk FilmLook (lib/memoriesFilters.ts) dan diolah lib/filmLook.ts.
+/// Preset nonaktif hilang dari pilihan klien tetapi tetap dipakai undangan yang sudah memilihnya.
+model CameraFilterPreset {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  name        String
+  subName     String   @default("")
+  description String   @default("")
+  badge       String   @default("")
+  look        Json
+  /// Paket yang boleh memilih preset ini; kosong berarti semua paket yang punya Galeri Kenangan.
+  planTypes   String[] @default([])
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("camera_filter_presets")
+}
+
 model WebhookLog {
   id          String           @id @default(uuid())
   source      String

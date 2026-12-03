@@ -1,45 +1,9 @@
-"use client";
+import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
+import DemoShareMomentClient from "./DemoShareMomentClient";
 
-import GuestMomentClient from "@/app/components/features/GuestMomentClient";
+export const dynamic = "force-dynamic";
 
-export default function DemoShareMomentPage() {
-  const coupleName = "Raditya & Alana";
-  const invitationId = "demo-sharemoment";
-  const coverUrl = "/demo/kalandra/cover.webp";
-  const backUrl = "/demo";
-  const galleryUrl = "/demo/memories";
-
-  return (
-    <GuestMomentClient
-      invitationId={invitationId}
-      coupleName={coupleName}
-      coverUrl={coverUrl}
-      galleryUrl={galleryUrl}
-      backUrl={backUrl}
-      isTestMode={true}
-      openingLayout="editorial_showcase"
-      filterId="aura_90s"
-      shotsQuota={5}
-      dateStampEnabled={true}
-      dateFormat="DD MM 'YY"
-      currentSessionName="Resepsi Malam"
-      isSessionActive={true}
-      canSaveToDevice={true}
-      onPhotoUploaded={(newMemory: any) => {
-        try {
-          const saved = JSON.parse(sessionStorage.getItem("demo_guest_moments") || "[]");
-          saved.unshift({
-            id: newMemory?.id || `demo-user-${Date.now()}`,
-            senderName: newMemory?.senderName || "Tamu Undangan (Anda)",
-            senderEmail: "demo-user@session.local",
-            message: newMemory?.caption || newMemory?.message || "Selamat menempuh hidup baru! Bahagia dan berkah selalu ✨",
-            mediaUrl: newMemory?.mediaUrl || "/demo/candani/gallery_01.webp",
-            createdAt: new Date().toISOString(),
-            isUserUploaded: true,
-          });
-          sessionStorage.setItem("demo_guest_moments", JSON.stringify(saved));
-        } catch {}
-      }}
-    />
-  );
+export default async function DemoShareMomentPage() {
+  const filter = toClientPreset(await resolveCameraFilter(null));
+  return <DemoShareMomentClient filter={filter} />;
 }

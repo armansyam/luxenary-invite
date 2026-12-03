@@ -47,8 +47,9 @@ describe("keepValidMemoriesSettings", () => {
     });
   });
   it("nilai tidak sah dikembalikan ke nilai tersimpan sebelumnya", () => {
+    // Pemeriksaan sinkron hanya bentuk key; keberadaan preset dicek mergeFeatureSettingsInput (tes integrasi cameraFilterPresets).
     const existing = { memoriesFilter: "aura_90s", memoriesShotsQuota: 5 };
-    expect(keepValidMemoriesSettings({ memoriesFilter: "filter_palsu", memoriesShotsQuota: 9999 }, existing)).toEqual(existing);
+    expect(keepValidMemoriesSettings({ memoriesFilter: "Filter Palsu!", memoriesShotsQuota: 9999 }, existing)).toEqual(existing);
   });
   it("nilai tidak sah tanpa nilai tersimpan yang sah dibuang", () => {
     expect(keepValidMemoriesSettings({ memoriesFilter: 7, memoriesShotsQuota: 0, showGallery: true }, { memoriesShotsQuota: 9999 })).toEqual({ showGallery: true });

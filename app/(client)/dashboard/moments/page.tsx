@@ -10,7 +10,8 @@ import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useClientInvitation } from "@/components/client/ClientInvitationContext";
-import { FILTER_PRESETS_LIST, OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import { OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import { MomentsStudioPanels } from "@/components/client/moments/MomentsStudioPanels";
 import { MomentsModals } from "@/components/client/moments/MomentsModals";
 
@@ -32,6 +33,7 @@ export default function MomentsSetupPage() {
   // Memories State
   const [guestMemoriesList, setGuestMemoriesList] = useState<any[]>([]);
   const [guestMessageByToken, setGuestMessageByToken] = useState<Record<string, string>>({});
+  const [cameraFilters, setCameraFilters] = useState<MemoriesFilterPreset[]>([]);
   const [loadingMemories, setLoadingMemories] = useState(false);
   const [memoriesQuota, setMemoriesQuota] = useState<any>(null);
 
@@ -71,6 +73,7 @@ export default function MomentsSetupPage() {
         setGuestMessageByToken(
           Object.fromEntries((data.messages || []).map((m: { senderEmail: string; message: string }) => [m.senderEmail, m.message])),
         );
+        if (Array.isArray(data.filters)) setCameraFilters(data.filters);
         if (data.quota) setMemoriesQuota(data.quota);
       }
     } catch (e) {
@@ -308,8 +311,9 @@ export default function MomentsSetupPage() {
     }
   }
 
-  const activeFilterId = getFeatureSetting("memoriesFilter", "aura_90s");
-  const activePreset = FILTER_PRESETS_LIST.find((f) => f.id === activeFilterId) || FILTER_PRESETS_LIST[0];
+  // Daftar dari API (preset aktif untuk paket ini + preset yang sedang dipakai); preset pertama adalah bawaan server.
+  const activeFilterId = getFeatureSetting("memoriesFilter", cameraFilters[0]?.id ?? "");
+  const activePreset = cameraFilters.find((f) => f.id === activeFilterId) ?? cameraFilters[0] ?? null;
   const isEnabled = getFeatureSetting("showGuestMemories", true);
   const lifecycleSettings = lifecycleSettingsFromPublic(platformSettings);
   const baseRetentionDays = lifecycleSettings.galleryRetentionDays;
@@ -596,7 +600,7 @@ export default function MomentsSetupPage() {
   };
 
   const momentsCtx = {
-    activeFilterId, activeOpeningName, activeSchedule, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, guestMessageByToken, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
+    activeFilterId, activeOpeningName, activeSchedule, cameraFilters, coupleTitle, coverPhoto, downloadPhase, downloadProgress, events, fetchGuestMemories, getFeatureSetting, getRetroDateStamp, guestMemoriesList, guestMessageByToken, handleAddSession, handleAutoBalanceQuota, handleAutoSyncSessions, handleBlurSession, handleDeletePhoto, handleRemoveSession, handleStartDownloadZip, handleUpdateSession, instructionText, invitation, isReadyForDownload, lastSessionIndex, loadingMemories, openingLayoutId, sessionSaveStatus, sessions, setIsOpeningModalOpen, setIsPrintQrModalOpen, totalAllocated, totalEventQuota, updateSettingFast, updatingSetting, zipDownloadHint, daysRemaining, handleSaveRollQuota, hasExtended, isAddonModalOpen, isOpeningModalOpen, isPrintQrModalOpen, isRollModalOpen, isSavingRoll, isSyncHelpModalOpen, memoriesQuota, planType, platformSettings, rollModalInput, rollModalMsg, setInvitation, setIsAddonModalOpen, setIsRollModalOpen, setIsSyncHelpModalOpen, setRollModalInput, setStatusToast, sharemomentUrl, testCameraUrl,
   };
 
   if (invitation?.status === "ARCHIVED" || invitation?.status === "TAKEN_DOWN") {
@@ -898,13 +902,15 @@ export default function MomentsSetupPage() {
             <div className="min-w-0">
               <span className="block text-[11px] font-medium text-stone-500">Filter Kamera Analog</span>
               <span className="block text-sm font-semibold text-stone-800">
-                {activePreset.name} ({activePreset.subName})
+                {activePreset ? `${activePreset.name} (${activePreset.subName})` : "Memuat..."}
               </span>
             </div>
           </div>
-          <span className="text-[11px] font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">
-            {activePreset.badge}
-          </span>
+          {activePreset?.badge && (
+            <span className="text-[11px] font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">
+              {activePreset.badge}
+            </span>
+          )}
         </div>
 
         {/* 3. Layar Pembuka Tamu */}
