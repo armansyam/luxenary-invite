@@ -106,7 +106,7 @@
 | **03** | [03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md](../docs/public/03_SISTEM_RSVP_DAN_BUKU_UCAPAN.md) | **RSVP & Buku Doa**: `/api/public/rsvp`, auto-fill `?to=...`, rate limit, cookie anti-timpa `lux_rsvp_*`, dan balasan tuan rumah. |
 | **04** | [04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md](../docs/public/04_AMPLOP_DIGITAL_DAN_HADIAH_PERNIKAHAN.md) | **Tanda Kasih & Gift Registry**: Kartu rekening/e-wallet salin 1-klik, QRIS statis, dan klaim kado fisik anti-duplikasi. |
 | **05** | [05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md](../docs/public/05_SISTEM_RESEPSIONIS_DAN_CHECKIN_QR.md) | **Portal Meja Resepsionis & Layar Sapa TV**: `/receptionist`, `/welcome` (SSE `LISTEN/NOTIFY`), PIN panitia, scanner QR, dan souvenir. |
-| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (13 filter, date stamp lintas zona waktu), galeri real-time `/memories` (SSE), dan standing banner 300 DPI. |
+| **06** | [06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md](../docs/public/06_LIVE_MOMENT_DAN_CLOUD_MEMORIES.md) | **Live Moments & Disposable Camera**: Kamera retro `/sharemoment` (14 filter, date stamp lintas zona waktu), galeri real-time `/memories` (SSE), dan standing banner 300 DPI. |
 
 ---
 
