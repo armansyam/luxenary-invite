@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 
 export type OpeningLayoutType = "editorial_showcase" | "cinematic_hero" | "polaroid_nostalgia";
 
@@ -154,7 +153,7 @@ export default function GuestMomentOpening({
 
         {/* Top Bar Minimalis */}
         <header className="relative z-10 w-full max-w-sm flex items-center justify-between py-2 text-stone-300 text-xs">
-          <Link
+          <a
             href={backUrl}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md text-stone-200 border border-white/10 font-medium transition cursor-pointer"
           >
@@ -162,9 +161,9 @@ export default function GuestMomentOpening({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             <span>Undangan</span>
-          </Link>
+          </a>
 
-          <Link
+          <a
             href={galleryUrl}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md text-stone-200 border border-white/10 font-medium transition cursor-pointer"
           >
@@ -172,7 +171,7 @@ export default function GuestMomentOpening({
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-          </Link>
+          </a>
         </header>
 
         {/* Main Center Floating Card */}
@@ -200,12 +199,12 @@ export default function GuestMomentOpening({
                 <p className="text-[11px] text-stone-400 leading-relaxed">
                   Seluruh momen kebersamaan telah terkumpul di galeri kenangan digital.
                 </p>
-                <Link
+                <a
                   href={galleryUrl}
                   className="block w-full py-3 bg-white hover:bg-stone-100 text-stone-950 font-bold text-xs rounded-full shadow-lg transition"
                 >
                   Lihat Semua Foto di Galeri
-                </Link>
+                </a>
               </div>
             )}
 
@@ -234,12 +233,12 @@ export default function GuestMomentOpening({
                     Simulasi
                   </button>
                 ) : (
-                  <Link
+                  <a
                     href={backUrl}
                     className="px-3 py-1 bg-white/10 hover:bg-white/20 text-stone-200 font-medium text-[11px] rounded-full transition shrink-0"
                   >
                     Undangan
-                  </Link>
+                  </a>
                 )}
               </div>
             )}
@@ -284,7 +283,7 @@ export default function GuestMomentOpening({
       <div className="min-h-screen bg-[#ede8df] text-stone-900 flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden">
         {/* Top Bar Minimalis */}
         <header className="w-full max-w-sm flex items-center justify-between py-2 text-stone-600 text-xs">
-          <Link
+          <a
             href={backUrl}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-300/60 hover:bg-stone-300 text-stone-800 font-medium transition cursor-pointer"
           >
@@ -292,9 +291,9 @@ export default function GuestMomentOpening({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             <span>Undangan</span>
-          </Link>
+          </a>
 
-          <Link
+          <a
             href={galleryUrl}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-300/60 hover:bg-stone-300 text-stone-800 font-medium transition cursor-pointer"
           >
@@ -302,7 +301,7 @@ export default function GuestMomentOpening({
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-          </Link>
+          </a>
         </header>
 
         {/* Polaroid Card */}
@@ -340,12 +339,12 @@ export default function GuestMomentOpening({
                 <p className="text-[11px] text-stone-600">
                   Seluruh momen kebersamaan telah terkumpul di galeri kenangan digital.
                 </p>
-                <Link
+                <a
                   href={galleryUrl}
                   className="inline-block w-full py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-full shadow transition"
                 >
                   Lihat Semua Foto di Galeri
-                </Link>
+                </a>
               </div>
             )}
 
@@ -374,12 +373,12 @@ export default function GuestMomentOpening({
                     Simulasi
                   </button>
                 ) : (
-                  <Link
+                  <a
                     href={backUrl}
                     className="px-3 py-1 bg-white/10 hover:bg-white/20 text-stone-200 font-medium text-[11px] rounded-full transition shrink-0"
                   >
                     Undangan
-                  </Link>
+                  </a>
                 )}
               </div>
             )}
@@ -427,7 +426,7 @@ export default function GuestMomentOpening({
     >
       {/* Top Bar Minimalis */}
       <header className="w-full max-w-sm flex items-center justify-between py-1 text-stone-400 text-xs">
-        <Link
+        <a
           href={backUrl}
           className="inline-flex items-center gap-1 text-stone-500 hover:text-stone-900 transition text-xs font-medium"
         >
@@ -435,9 +434,9 @@ export default function GuestMomentOpening({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
           <span>Undangan</span>
-        </Link>
+        </a>
 
-        <Link
+        <a
           href={galleryUrl}
           className="inline-flex items-center gap-1 text-stone-500 hover:text-stone-900 transition text-xs font-medium"
         >
@@ -445,7 +444,7 @@ export default function GuestMomentOpening({
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-        </Link>
+        </a>
       </header>
 
       {/* Main Content Showcase */}
@@ -481,12 +480,12 @@ export default function GuestMomentOpening({
               <p className="text-[11px] text-stone-500 leading-relaxed">
                 Seluruh momen kebersamaan telah terkumpul di galeri kenangan digital.
               </p>
-              <Link
+              <a
                 href={galleryUrl}
                 className="inline-block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-full shadow transition"
               >
                 Lihat Semua Foto di Galeri
-              </Link>
+              </a>
             </div>
           )}
 
@@ -516,12 +515,12 @@ export default function GuestMomentOpening({
                   Simulasi
                 </button>
               ) : (
-                <Link
+                <a
                   href={backUrl}
                   className="px-3 py-1 bg-white/15 hover:bg-white/25 text-stone-200 font-medium text-[11px] rounded-full transition shrink-0"
                 >
                   Undangan
-                </Link>
+                </a>
               )}
             </div>
           )}
