@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import FilmLookCompare from "@/components/client/moments/FilmLookCompare";
 import { useFeedback } from "@/components/ui/Feedback";
 import type { FilmLook, HslBand } from "@/lib/memoriesFilters";
@@ -81,6 +81,37 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [sample, setSample] = useState<string>(SAMPLES[0][0]);
+  // Foto uji admin hanya dibuka di peramban (blob URL), tidak diunggah ke server.
+  const [ownPhotos, setOwnPhotos] = useState<Array<{ url: string; name: string }>>([]);
+  const ownPhotoUrls = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = ownPhotoUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  function addOwnPhotos(files: FileList | null) {
+    for (const file of Array.from(files ?? [])) {
+      const url = URL.createObjectURL(file);
+      const probe = new Image();
+      probe.onload = () => {
+        ownPhotoUrls.current.add(url);
+        setOwnPhotos((list) => [...list, { url, name: file.name }]);
+        setSample(url);
+      };
+      probe.onerror = () => {
+        URL.revokeObjectURL(url);
+        showAdminToast(`${file.name} tidak bisa dibaca peramban. Pakai JPG, PNG, atau WebP.`, false);
+      };
+      probe.src = url;
+    }
+  }
+
+  function removeOwnPhoto(url: string) {
+    URL.revokeObjectURL(url);
+    ownPhotoUrls.current.delete(url);
+    setOwnPhotos((list) => list.filter((p) => p.url !== url));
+    if (sample === url) setSample(SAMPLES[0][0]);
+  }
   const [band, setBand] = useState<HslBand>("green");
   const [channel, setChannel] = useState<(typeof CHANNELS)[number][0]>("all");
   const [lutBusy, setLutBusy] = useState(false);
@@ -278,10 +309,31 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
             <div className="space-y-2">
               <FilmLookCompare look={look} label={draft.name || "baru"} src={sample} lutUrl={lutPreviewUrl} />
-              <select value={sample} onChange={(e) => setSample(e.target.value)} className="w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5">
-                {SAMPLES.map(([src, label]) => <option key={src} value={src}>{label}</option>)}
-              </select>
-              <p className="text-[10px] text-stone-500 leading-snug">Pratinjau memakai mesin dan pengaman adaptif yang sama dengan kamera tamu.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={sample} onChange={(e) => setSample(e.target.value)} aria-label="Foto pratinjau" className="w-full min-w-0 text-xs border border-stone-200 rounded-lg px-2 py-1.5">
+                  {SAMPLES.map(([src, label]) => <option key={src} value={src}>{label}</option>)}
+                  {ownPhotos.map((p) => <option key={p.url} value={p.url}>Foto saya: {p.name}</option>)}
+                </select>
+                <label className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 cursor-pointer hover:bg-stone-50">
+                  Pakai foto sendiri
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      addOwnPhotos(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {ownPhotos.some((p) => p.url === sample) && (
+                  <button type="button" onClick={() => removeOwnPhoto(sample)} className="shrink-0 px-2 text-xs text-rose-700 hover:underline cursor-pointer">Lepas</button>
+                )}
+              </div>
+              <p className="text-[10px] text-stone-500 leading-snug">
+                Pratinjau memakai mesin dan pengaman adaptif yang sama dengan kamera tamu. Foto sendiri hanya dibuka di peramban ini, tidak diunggah, dan hilang saat halaman ditutup.
+              </p>
 
               <section className="space-y-1.5 border border-stone-200 rounded-xl p-3">
                 <h4 className="text-xs font-bold text-stone-800">LUT (.cube)</h4>
