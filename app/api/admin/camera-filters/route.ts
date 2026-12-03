@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminModule } from "@/lib/adminAuth";
 import { routeError } from "@/lib/routeError";
 import { getClientIp } from "@/lib/rateLimit";
-import { invalidateCameraFilters, listCameraFilters } from "@/lib/cameraFilters";
+import { invalidateCameraFilters, listCameraFilters, withoutLutData } from "@/lib/cameraFilters";
 import { cameraFilterUsage, parseCameraFilterInput } from "@/lib/cameraFilterAdmin";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET() {
     if (!guard.ok) return guard.response;
     invalidateCameraFilters();
     const [filters, usage] = await Promise.all([listCameraFilters(), cameraFilterUsage()]);
-    return NextResponse.json({ success: true, filters, usage });
+    return NextResponse.json({ success: true, filters: filters.map(withoutLutData), usage });
   } catch (error) {
     return routeError("AdminCameraFilters", error, "Gagal memuat preset filter kamera.");
   }

@@ -85,3 +85,10 @@ export function toClientPreset(filter: CameraFilter): MemoriesFilterPreset {
   const { dbId: _dbId, planTypes: _planTypes, isActive: _isActive, sortOrder: _sortOrder, ...preset } = filter;
   return preset;
 }
+
+/** Untuk daftar: data LUT diganti `lutInfo`; pratinjau mengambil datanya lewat rute LUT. */
+export function withoutLutData<T extends MemoriesFilterPreset>(preset: T): T {
+  if (!preset.lut) return preset;
+  const { lut, ...rest } = preset;
+  return { ...rest, lutInfo: lut.name ? { size: lut.size, name: lut.name } : { size: lut.size } } as T;
+}

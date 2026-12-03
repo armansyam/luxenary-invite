@@ -19,7 +19,10 @@ interface AdminFilter extends FilmLook {
   planTypes: string[];
   isActive: boolean;
   sortOrder: number;
+  lutInfo?: LutInfo;
 }
+
+type LutInfo = { size: number; name?: string };
 
 interface Draft {
   dbId: string | null;
@@ -31,6 +34,9 @@ interface Draft {
   planTypes: string[];
   isActive: boolean;
   look: FilmLook;
+  lutInfo?: LutInfo;
+  /** Duplikat preset ber-LUT: LUT diambil dari preset asal dan ikut dikirim saat preset baru dibuat. */
+  lutSourceDbId?: string;
 }
 
 const PLANS = [["TIER_1", "Tier 1"], ["TIER_2", "Tier 2"], ["TIER_3", "Tier 3"]] as const;
@@ -49,8 +55,15 @@ function lookOf(f: AdminFilter): FilmLook {
 
 const toDraft = (f: AdminFilter): Draft => ({
   dbId: f.dbId, key: f.id, name: f.name, subName: f.subName, description: f.desc, badge: f.badge,
-  planTypes: f.planTypes, isActive: f.isActive, look: lookOf(f),
+  planTypes: f.planTypes, isActive: f.isActive, look: lookOf(f), lutInfo: f.lutInfo,
 });
+
+async function fetchLutData(dbId: string): Promise<unknown> {
+  const res = await fetch(`/api/admin/camera-filters/${dbId}/lut`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Gagal memuat LUT preset asal.");
+  return data.lut;
+}
 
 const emptyDraft = (): Draft => ({ dbId: null, key: "", name: "", subName: "", description: "", badge: "", planTypes: [], isActive: true, look: EMPTY_LOOK });
 
@@ -73,6 +86,9 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
   const [sample, setSample] = useState<string>(SAMPLES[0][0]);
   const [band, setBand] = useState<HslBand>("green");
   const [channel, setChannel] = useState<(typeof CHANNELS)[number][0]>("all");
+  const [lutBusy, setLutBusy] = useState(false);
+  // Dinaikkan setiap LUT diganti agar pratinjau tidak memakai LUT lama dari cache permintaan.
+  const [lutVersion, setLutVersion] = useState(0);
 
   const load = useCallback(async (selectDbId?: string | null) => {
     const res = await fetch("/api/admin/camera-filters");
@@ -116,7 +132,17 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
       if (!ok) return;
     }
     setSaving(true);
-    const body = { name: draft.name, subName: draft.subName, description: draft.description, badge: draft.badge, planTypes: draft.planTypes, isActive: draft.isActive, look: draft.look, ...(draft.dbId ? {} : { key: draft.key }) };
+    let lookBody: FilmLook = draft.look;
+    if (!draft.dbId && draft.lutSourceDbId) {
+      try {
+        lookBody = { ...draft.look, lut: (await fetchLutData(draft.lutSourceDbId)) as FilmLook["lut"] };
+      } catch (err) {
+        setSaving(false);
+        showAdminToast((err as Error).message, false);
+        return;
+      }
+    }
+    const body = { name: draft.name, subName: draft.subName, description: draft.description, badge: draft.badge, planTypes: draft.planTypes, isActive: draft.isActive, look: lookBody, ...(draft.dbId ? {} : { key: draft.key }) };
     const res = await fetch(draft.dbId ? `/api/admin/camera-filters/${draft.dbId}` : "/api/admin/camera-filters", {
       method: draft.dbId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -139,6 +165,46 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
     showAdminToast("Preset dihapus.");
     await load(null);
   }
+
+  const applyLutInfo = (dbId: string, lutInfo: LutInfo | undefined) => {
+    setLutVersion((v) => v + 1);
+    setFilters((list) => list.map((f) => (f.dbId === dbId ? { ...f, lutInfo } : f)));
+    setDraft((d) => (d && d.dbId === dbId ? { ...d, lutInfo } : d));
+  };
+
+  async function uploadLut(file: File) {
+    if (!draft?.dbId) return;
+    const dbId = draft.dbId;
+    setLutBusy(true);
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`/api/admin/camera-filters/${dbId}/lut`, { method: "POST", body: form });
+    const data = await res.json().catch(() => ({}));
+    setLutBusy(false);
+    if (!res.ok) { showAdminToast(data.error || "Gagal mengunggah LUT.", false); return; }
+    applyLutInfo(dbId, data.lutInfo);
+    showAdminToast(data.originalSize > data.lutInfo.size ? `LUT tersimpan (${data.originalSize}³ diperkecil ke ${data.lutInfo.size}³).` : "LUT tersimpan.");
+  }
+
+  async function removeLut() {
+    if (!draft?.dbId) return;
+    const dbId = draft.dbId;
+    const ok = await feedback.confirm({ title: "Hapus LUT", message: `Hapus LUT dari preset "${draft.name}"? Pengaturan lain tetap.`, confirmLabel: "Hapus LUT", danger: true });
+    if (!ok) return;
+    setLutBusy(true);
+    const res = await fetch(`/api/admin/camera-filters/${dbId}/lut`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    setLutBusy(false);
+    if (!res.ok) { showAdminToast(data.error || "Gagal menghapus LUT.", false); return; }
+    applyLutInfo(dbId, undefined);
+    showAdminToast("LUT dihapus.");
+  }
+
+  const lutPreviewUrl = draft?.dbId && draft.lutInfo
+    ? `/api/admin/camera-filters/${draft.dbId}/lut?v=${lutVersion}`
+    : draft && !draft.dbId && draft.lutSourceDbId
+      ? `/api/admin/camera-filters/${draft.lutSourceDbId}/lut?v=${lutVersion}`
+      : undefined;
 
   async function move(index: number, dir: -1 | 1) {
     const a = filters[index];
@@ -221,11 +287,46 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
 
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
             <div className="space-y-2">
-              <FilmLookCompare look={look} label={draft.name || "baru"} src={sample} />
+              <FilmLookCompare look={look} label={draft.name || "baru"} src={sample} lutUrl={lutPreviewUrl} />
               <select value={sample} onChange={(e) => setSample(e.target.value)} className="w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5">
                 {SAMPLES.map(([src, label]) => <option key={src} value={src}>{label}</option>)}
               </select>
               <p className="text-[10px] text-stone-500 leading-snug">Pratinjau memakai mesin dan pengaman adaptif yang sama dengan kamera tamu.</p>
+
+              <section className="space-y-1.5 border border-stone-200 rounded-xl p-3">
+                <h4 className="text-xs font-bold text-stone-800">LUT (.cube)</h4>
+                <p className="text-[11px] text-stone-600">
+                  {draft.lutInfo
+                    ? <>Terpasang: <span className="font-mono">{draft.lutInfo.name || "tanpa nama"}</span> ({draft.lutInfo.size}³)</>
+                    : draft.lutSourceDbId ? "LUT preset asal ikut disalin saat preset dibuat." : "Belum ada LUT."}
+                </p>
+                {draft.dbId ? (
+                  <div className="flex flex-wrap gap-2">
+                    <label className={`px-3 py-1.5 text-xs font-bold rounded-xl border border-stone-300 ${lutBusy ? "opacity-50 cursor-wait" : "cursor-pointer hover:bg-stone-50"}`}>
+                      {lutBusy ? "Memproses..." : draft.lutInfo ? "Ganti LUT" : "Unggah LUT"}
+                      <input
+                        type="file"
+                        accept=".cube"
+                        disabled={lutBusy}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) void uploadLut(file);
+                        }}
+                      />
+                    </label>
+                    {draft.lutInfo && (
+                      <button type="button" onClick={removeLut} disabled={lutBusy} className="px-3 py-1.5 text-xs font-bold rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer">Hapus LUT</button>
+                    )}
+                  </div>
+                ) : (
+                  !draft.lutSourceDbId && <p className="text-[10px] text-stone-500">Simpan preset dulu, lalu unggah LUT.</p>
+                )}
+                <p className="text-[10px] text-stone-500 leading-snug">
+                  LUT diterapkan sebelum pengaturan lain. Layar bidik kamera tamu tidak bisa menampilkannya; LUT hanya terlihat di foto hasil. Pakai LUT yang lisensinya mengizinkan penggunaan komersial.
+                </p>
+              </section>
             </div>
 
             <div className="space-y-4">
@@ -284,7 +385,7 @@ export default function CameraFilterManager({ showAdminToast }: { showAdminToast
             {currentUsage && <span className="text-[11px] text-stone-500">Dipakai {currentUsage.total} undangan ({currentUsage.live} sudah terbit).</span>}
             <span className="flex-1" />
             {draft.dbId && (
-              <button type="button" onClick={() => setDraft({ ...draft, dbId: null, key: `${draft.key}_salinan`.slice(0, 40), name: `${draft.name} (salinan)`.slice(0, 60) })} className="px-3 py-1.5 text-xs font-bold rounded-xl border border-stone-300 cursor-pointer">Duplikat</button>
+              <button type="button" onClick={() => setDraft({ ...draft, dbId: null, key: `${draft.key}_salinan`.slice(0, 40), name: `${draft.name} (salinan)`.slice(0, 60), lutSourceDbId: draft.lutInfo ? draft.dbId! : undefined, lutInfo: undefined })} className="px-3 py-1.5 text-xs font-bold rounded-xl border border-stone-300 cursor-pointer">Duplikat</button>
             )}
             {draft.dbId && (
               <button type="button" onClick={remove} className="px-3 py-1.5 text-xs font-bold rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer">Hapus</button>

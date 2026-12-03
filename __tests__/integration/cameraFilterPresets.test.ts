@@ -14,6 +14,8 @@ import { mergeFeatureSettingsInput } from "@/lib/featureSettings";
 import { GET as listFilters, POST as createFilter } from "@/app/api/admin/camera-filters/route";
 import { PATCH as updateFilter, DELETE as deleteFilter } from "@/app/api/admin/camera-filters/[id]/route";
 import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
+import { POST as uploadLut, DELETE as deleteLut } from "@/app/api/admin/camera-filters/[id]/lut/route";
+import { GET as clientLut } from "@/app/api/client/camera-filters/[key]/lut/route";
 
 const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const TAG = `vitest_camfilter_${Date.now()}`;
@@ -88,6 +90,49 @@ describe.skipIf(!IS_TEST_DB)("preset filter kamera di database", () => {
     ids.preset = (await ok.json()).id;
     expect((await createFilter(json("/api/admin/camera-filters", "POST", { key: KEY, name: "Dobel", look }))).status).toBe(409);
     expect(await prisma.adminAuditLog.count({ where: { adminId: ids.admin, action: "CAMERA_FILTER_CREATE" } })).toBe(1);
+  });
+
+  it("LUT .cube: unggah, daftar tanpa data, PATCH look mempertahankan LUT, kamera menerima LUT, hapus", async () => {
+    const lines = ["LUT_3D_SIZE 2"];
+    for (let b = 0; b < 2; b++) for (let g = 0; g < 2; g++) for (let r = 0; r < 2; r++) lines.push(`${b} ${g} ${r}`);
+    const upload = (name: string, text: string) => {
+      const form = new FormData();
+      form.append("file", new File([text], name));
+      return uploadLut(new NextRequest("http://localhost/x", { method: "POST", body: form }), params(ids.preset));
+    };
+
+    asAdmin("SUPPORT");
+    expect((await upload("tukar.cube", lines.join("\n"))).status).toBe(403);
+    asAdmin();
+    expect((await upload("tukar.txt", lines.join("\n"))).status).toBe(400);
+    const broken = await upload("rusak.cube", "LUT_3D_SIZE 2\n0 0 0");
+    expect(broken.status).toBe(400);
+    expect((await broken.json()).error).toMatch(/seharusnya 8/);
+    const ok = await upload("tukar.cube", lines.join("\n"));
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).lutInfo).toEqual({ size: 2, name: "tukar.cube" });
+
+    const listed = (await (await listFilters()).json()).filters.find((f: { id: string }) => f.id === KEY);
+    expect(listed.lut).toBeUndefined();
+    expect(listed.lutInfo).toEqual({ size: 2, name: "tukar.cube" });
+
+    expect((await updateFilter(json("", "PATCH", { look: { ...look, vignette: 0.3 } }), params(ids.preset))).status).toBe(200);
+    invalidateCameraFilters();
+    const camera = await resolveCameraFilter(KEY);
+    expect(camera.vignette).toBe(0.3);
+    expect(camera.lut?.size).toBe(2);
+
+    session.user = null;
+    expect((await clientLut(json("", "GET"), { params: Promise.resolve({ key: KEY }) })).status).toBe(401);
+    session.user = { id: ids.user, email: `${TAG}@t.local`, role: "CLIENT", isAdmin: false };
+    const clientRes = await clientLut(json("", "GET"), { params: Promise.resolve({ key: KEY }) });
+    expect((await clientRes.json()).lut.data).toBe(camera.lut?.data);
+
+    asAdmin();
+    expect((await deleteLut(json("", "DELETE"), params(ids.preset))).status).toBe(200);
+    invalidateCameraFilters();
+    expect((await resolveCameraFilter(KEY)).lut).toBeUndefined();
+    expect(await prisma.adminAuditLog.count({ where: { adminId: ids.admin, action: { in: ["CAMERA_FILTER_LUT_UPLOAD", "CAMERA_FILTER_LUT_DELETE"] } } })).toBe(2);
   });
 
   it("klien TIER_2 tidak bisa memilih preset khusus TIER_3; setelah dibuka untuk semua paket bisa", async () => {

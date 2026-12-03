@@ -11,13 +11,13 @@ import { routeError } from "@/lib/routeError";
 import { releaseOrderPromoHold } from "@/lib/marketing";
 import { safeMediaUrl } from "@/lib/safeUrl";
 import { lastMemoriesSessionIndex } from "@/lib/domainUtils";
-import { isSelectableCameraFilter, resolveCameraFilter, selectableCameraFilters, toClientPreset } from "@/lib/cameraFilters";
+import { isSelectableCameraFilter, resolveCameraFilter, selectableCameraFilters, toClientPreset, withoutLutData } from "@/lib/cameraFilters";
 
 async function filtersForDashboard(planType: string | null | undefined, currentKey: unknown) {
   const selectable = await selectableCameraFilters(planType);
   const current = await resolveCameraFilter(typeof currentKey === "string" ? currentKey : null);
   const list = selectable.some((f) => f.id === current.id) ? selectable : [current, ...selectable];
-  return list.map(toClientPreset);
+  return list.map((f) => withoutLutData(toClientPreset(f)));
 }
 
 export const dynamic = "force-dynamic";

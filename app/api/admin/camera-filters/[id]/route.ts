@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminModule } from "@/lib/adminAuth";
 import { routeError } from "@/lib/routeError";
@@ -23,6 +24,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // Preset bawaan dipakai undangan yang belum memilih filter; menonaktifkannya membuat pilihan bawaan hilang dari dasbor.
     if (current.key === DEFAULT_CAMERA_FILTER_KEY && parsed.data.isActive === false) {
       return NextResponse.json({ error: "Preset bawaan tidak bisa dinonaktifkan." }, { status: 409 });
+    }
+
+    // Editor tidak memegang data LUT (daftar mengirim `lutInfo` saja); LUT diganti atau dihapus lewat rute /lut.
+    if (parsed.data.look !== undefined) {
+      const { lut: _ignored, ...rest } = parsed.data.look as Record<string, Prisma.InputJsonValue>;
+      const storedLut = (current.look as { lut?: Prisma.InputJsonValue } | null)?.lut;
+      parsed.data.look = storedLut ? { ...rest, lut: storedLut } : rest;
     }
 
     const actor = guard.session.user;

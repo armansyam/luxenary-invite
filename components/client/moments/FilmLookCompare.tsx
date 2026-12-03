@@ -1,22 +1,60 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import FilmLookPreviewLayers from "@/app/components/features/FilmLookPreviewLayers";
 import { applyFilmLook } from "@/lib/filmLook";
-import type { FilmLook } from "@/lib/memoriesFilters";
+import type { FilmLook, StoredLut } from "@/lib/memoriesFilters";
 
 const PREVIEW_WIDTH = 720;
+
+/** Satu permintaan per URL selama halaman terbuka; URL admin membawa nomor versi sehingga LUT baru diambil ulang. */
+const lutRequests = new Map<string, Promise<StoredLut | null>>();
+function loadLut(url: string): Promise<StoredLut | null> {
+  let request = lutRequests.get(url);
+  if (!request) {
+    request = fetch(url).then(async (res) => {
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      return (body?.lut ?? null) as StoredLut | null;
+    });
+    request.catch(() => lutRequests.delete(url));
+    lutRequests.set(url, request);
+  }
+  return request;
+}
 
 /**
  * Foto sebelum/sesudah dengan garis geser. Sisi "sesudah" diolah `applyFilmLook`, fungsi yang sama dengan kamera tamu,
  * jadi hasilnya sama dengan foto tamu. Foto lintas domain tanpa CORS tidak bisa dibaca kanvas; untuk itu dipakai
  * pendekatan CSS seperti layar bidik kamera. Dipakai dasbor Momen (FilterPicker) dan editor preset di admin.
  */
-export default function FilmLookCompare({ look, label, src }: { look: FilmLook; label: string; src: string }) {
+export default function FilmLookCompare({ look: baseLook, label, src, lutUrl }: { look: FilmLook; label: string; src: string; lutUrl?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [cssFallback, setCssFallback] = useState(false);
   const [split, setSplit] = useState(50);
+  const [fetchedLut, setFetchedLut] = useState<{ url: string; lut: StoredLut | null; error?: string } | null>(null);
+
+  useEffect(() => {
+    if (!lutUrl) return;
+    let alive = true;
+    loadLut(lutUrl).then(
+      (lut) => alive && setFetchedLut({ url: lutUrl, lut }),
+      (err: Error) => alive && setFetchedLut({ url: lutUrl, lut: null, error: err.message }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [lutUrl]);
+
+  const lutState = !lutUrl ? null : fetchedLut?.url === lutUrl ? fetchedLut : "loading";
+  const lutPending = lutState === "loading";
+  const lutError = lutState && lutState !== "loading" ? lutState.error : undefined;
+  // Objek look harus stabil agar LUT yang sudah diurai (WeakMap di lib/filmLook) dipakai ulang saat slider digeser.
+  const look = useMemo<FilmLook>(
+    () => (lutState && lutState !== "loading" && lutState.lut ? { ...baseLook, lut: lutState.lut } : baseLook),
+    [baseLook, lutState],
+  );
 
   useEffect(() => {
     const img = new Image();
@@ -29,7 +67,7 @@ export default function FilmLookCompare({ look, label, src }: { look: FilmLook; 
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!image || !canvas || cssFallback) return;
+    if (!image || !canvas || cssFallback || lutPending) return;
     const width = Math.min(PREVIEW_WIDTH, image.naturalWidth);
     const height = Math.round((image.naturalHeight * width) / image.naturalWidth);
     canvas.width = width;
@@ -46,7 +84,7 @@ export default function FilmLookCompare({ look, label, src }: { look: FilmLook; 
       if (err instanceof DOMException && err.name === "SecurityError") setCssFallback(true);
       else throw err;
     }
-  }, [image, look, cssFallback]);
+  }, [image, look, cssFallback, lutPending]);
 
   return (
     <div className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden bg-stone-100 border border-stone-200 select-none">
@@ -68,6 +106,11 @@ export default function FilmLookCompare({ look, label, src }: { look: FilmLook; 
       >
         <svg className="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7l-4 5 4 5M16 7l4 5-4 5" /></svg>
       </div>
+      {(lutPending || lutError || (cssFallback && (lutUrl || look.lut))) && (
+        <span className="absolute bottom-2 inset-x-2 text-center text-[10px] font-semibold px-2 py-1 rounded-lg bg-stone-950/70 text-white pointer-events-none">
+          {lutPending ? "Memuat LUT..." : lutError ? `LUT gagal dimuat: ${lutError}` : "Pratinjau tanpa LUT (foto ini tidak bisa diolah peramban)."}
+        </span>
+      )}
       <span className="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-950/60 text-white">Sebelum</span>
       <span className="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-950/60 text-white">Sesudah</span>
       <input
