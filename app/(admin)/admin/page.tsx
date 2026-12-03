@@ -19,6 +19,7 @@ import AdminMonitoringTab from "@/components/admin/AdminMonitoringTab";
 import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
 import AdminDatabaseTab from "@/components/admin/AdminDatabaseTab";
 import AdminMcpTab from "@/components/admin/AdminMcpTab";
+import AdminFeaturesTab from "@/components/admin/features/AdminFeaturesTab";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -84,6 +85,15 @@ const tabs = [
     icon: (
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4 5 5 0 014-5h10a4 4 0 014 4v1a4 4 0 01-4 4H7zM7 7h10M7 11h10" />
+      </svg>
+    ),
+  },
+  {
+    id: "features",
+    label: "Fitur & Tampilan",
+    icon: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
       </svg>
     ),
   },
@@ -1148,6 +1158,8 @@ export default function AdminPage() {
                   onSyncSuccess={() => loadOverviewData()}
                 />
               )}
+
+              {activeTab === "features" && <AdminFeaturesTab showAdminToast={showAdminToast} />}
 
               {activeTab === "portfolio" && (
                 <AdminPortfolioTab />

@@ -4,7 +4,7 @@ import { parseBgPhotoTone, parseBgScrim } from "@/lib/bgPhotoTone";
 import { EDITABLE_TEXT_KEYS, MAX_DECORATIVE_LABEL_LENGTH } from "@/lib/themeBuilder/spec";
 import { sanitizeGiftRegistryItems } from "@/lib/giftRegistry";
 import { normalizeInvitationLocale } from "@/lib/themeEngine/locale";
-import { MEMORIES_FILTER_IDS } from "@/lib/memoriesFilters";
+import { FILTER_KEY_PATTERN } from "@/lib/filmLookSchema";
 
 type FeatureSettings = Record<string, any>;
 
@@ -28,8 +28,12 @@ export function parseFeatureSettings(raw: unknown): FeatureSettings {
   }
 }
 
+/**
+ * Cek bentuk key saja (sinkron). Keberadaan dan izin paket dicek rute PATCH Momen lewat `isSelectableCameraFilter`;
+ * key yang sudah tidak ada memakai preset bawaan di kamera (`resolveCameraFilter`).
+ */
 export const isValidMemoriesFilter = (value: unknown): boolean =>
-  typeof value === "string" && MEMORIES_FILTER_IDS.includes(value);
+  typeof value === "string" && FILTER_KEY_PATTERN.test(value);
 
 /** Jatah foto per tamu: bilangan bulat 1-30. */
 export const isValidShotsQuota = (value: unknown): boolean =>
@@ -156,7 +160,16 @@ export async function mergeFeatureSettingsInput(
   const labels = validateCustomLabels(merged, existing);
   if (!labels.ok) return labels;
   if (!isAdmin) merged = await gateFeaturesByPlan(merged, planType);
-  return { ok: true, value: keepValidMemoriesSettings(merged, existing) };
+  const kept = keepValidMemoriesSettings(merged, existing);
+  // Cek bentuk saja tidak cukup: key harus preset yang aktif dan diizinkan paket ini (aturan sama dengan PATCH Momen).
+  if (kept.memoriesFilter !== undefined && kept.memoriesFilter !== existing.memoriesFilter) {
+    const { isSelectableCameraFilter } = await import("@/lib/cameraFilters");
+    if (!(await isSelectableCameraFilter(kept.memoriesFilter, planType))) {
+      if (existing.memoriesFilter !== undefined) kept.memoriesFilter = existing.memoriesFilter;
+      else delete kept.memoriesFilter;
+    }
+  }
+  return { ok: true, value: kept };
 }
 
 /** Mematikan fitur berbayar yang tidak termasuk kapabilitas paket (tidak bisa dibuka lewat bypass API). */

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { getAdminSetting } from "@/lib/settings";
 import { getDemoThemeData } from "@/lib/demoRegistry";
+import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ export default async function DemoGuestMemoriesStandalonePage({ params }: PagePr
       backUrl={backUrl}
       isTestMode={true}
       canSaveToDevice={true}
+      filter={toClientPreset(await resolveCameraFilter(null))}
     />
   );
 }

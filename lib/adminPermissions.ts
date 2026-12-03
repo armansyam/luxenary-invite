@@ -12,7 +12,7 @@ export interface AdminModuleDefinition {
   isSuperAdminOnly?: boolean;
 }
 
-// 13 Modul Sistem Admin Dashboard
+// 15 Modul Sistem Admin Dashboard
 export const ADMIN_MODULES: AdminModuleDefinition[] = [
   {
     id: "overview",
@@ -54,6 +54,12 @@ export const ADMIN_MODULES: AdminModuleDefinition[] = [
     id: "themes",
     label: "Tema & Musik",
     description: "Manajemen 40 katalog tema, aset demo, thumbnail, dan musik preset.",
+    category: "CREATIVE",
+  },
+  {
+    id: "features",
+    label: "Fitur & Tampilan",
+    description: "Preset filter kamera tamu, tampilan kamera dan galeri kenangan, serta pengaturan fitur lain.",
     category: "CREATIVE",
   },
   {
@@ -105,10 +111,10 @@ export const ADMIN_MODULES: AdminModuleDefinition[] = [
   },
 ];
 
-// Modul yang boleh dikonfigurasi secara dinamis untuk staf biasa (10 Modul)
+// Modul yang boleh dikonfigurasi secara dinamis untuk staf biasa (11 Modul)
 export const CONFIGURABLE_MODULES = ADMIN_MODULES.filter(m => !m.isSuperAdminOnly);
 
-// Modul yang terkunci mutlak khusus Super Admin (3 Modul)
+// Modul yang terkunci mutlak khusus Super Admin (4 Modul)
 export const SUPER_ADMIN_ONLY_MODULE_IDS = ADMIN_MODULES
   .filter(m => m.isSuperAdminOnly)
   .map(m => m.id);
@@ -117,7 +123,7 @@ export const SUPER_ADMIN_ONLY_MODULE_IDS = ADMIN_MODULES
 export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   SUPPORT: ["users", "invitations", "custom_domains"],
   FINANCE: ["overview", "orders", "users", "finance"],
-  ADMIN: ["overview", "orders", "users", "invitations", "portfolio", "custom_domains", "themes"],
+  ADMIN: ["overview", "orders", "users", "invitations", "portfolio", "custom_domains", "themes", "features"],
   SUPER_ADMIN: ADMIN_MODULES.map(m => m.id),
 };
 

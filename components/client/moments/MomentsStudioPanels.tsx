@@ -1,7 +1,8 @@
 "use client";
 
 import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
-import { FILTER_PRESETS_LIST, OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import { OPENING_LAYOUTS } from "@/components/client/moments/presets";
+import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import FilterPicker from "@/components/client/moments/FilterPicker";
 import GuestPhotoFeed from "@/components/client/moments/GuestPhotoFeed";
 
@@ -28,6 +29,7 @@ export interface MomentsPhotoItem {
 
 export function MomentsStudioPanels({ ctx }: { ctx: {
   activeFilterId: string;
+  cameraFilters: MemoriesFilterPreset[];
   activeOpeningName: string;
   activeSchedule: any;
   coupleTitle: string;
@@ -66,6 +68,7 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
 } }) {
   const {
     activeFilterId,
+    cameraFilters,
     activeOpeningName,
     activeSchedule,
     coupleTitle,
@@ -387,13 +390,17 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
           </span>
         </div>
 
-        <FilterPicker
-          filters={FILTER_PRESETS_LIST}
-          activeId={activeFilterId}
-          photoUrl={coverPhoto || undefined}
-          disabled={updatingSetting}
-          onSelect={(id) => updateSettingFast("memoriesFilter", id)}
-        />
+        {cameraFilters.length > 0 ? (
+          <FilterPicker
+            filters={cameraFilters}
+            activeId={activeFilterId}
+            photoUrl={coverPhoto || undefined}
+            disabled={updatingSetting}
+            onSelect={(id) => updateSettingFast("memoriesFilter", id)}
+          />
+        ) : (
+          <p className="text-xs text-stone-500">Memuat daftar filter...</p>
+        )}
       </div>
 
       {/* Stempel Tanggal LED & Foto Layar Pembuka */}
