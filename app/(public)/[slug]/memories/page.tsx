@@ -10,6 +10,7 @@ import { parseFeatureSettings } from "@/lib/featureSettings";
 import { formatDateInEventTimezone, formatTimeInEventTimezone, getPrimaryEventEnd, getPrimaryEventTimezone } from "@/lib/lifecycleDates";
 import { createHash } from "crypto";
 import { memoriesPaletteStyle } from "@/lib/memoriesPalette";
+import { resolveCardTemplate } from "@/lib/cardTemplates";
 import { getMemoriesActiveSchedule, memoriesSessionIndexAt } from "@/lib/domainUtils";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,7 @@ export default async function GuestMemoriesGalleryPage({ params }: PageProps) {
   // ── 1. PARSE FEATURE SETTINGS & DELAYED REVEAL STATUS ──
   const fs = parseFeatureSettings(invitation.featureSettings);
   // Galeri memakai palet yang sama dengan halaman kamera (tata letak Layar Pembuka pilihan klien).
-  const paletteStyle = memoriesPaletteStyle(fs.memoriesOpeningLayout);
+  const paletteStyle = memoriesPaletteStyle((await resolveCardTemplate(fs.memoriesOpeningLayout, "OPENING")).spec.gallery);
 
   const isDelayedReveal = Boolean(fs.memoriesDelayedReveal);
   const eventEndTime = getPrimaryEventEnd(invitation.eventData);

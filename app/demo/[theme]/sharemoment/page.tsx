@@ -4,6 +4,7 @@ import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import { getAdminSetting } from "@/lib/settings";
 import { getDemoThemeData } from "@/lib/demoRegistry";
 import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
+import { resolveCardTemplate } from "@/lib/cardTemplates";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,7 @@ export default async function DemoGuestMemoriesStandalonePage({ params }: PagePr
       isTestMode={true}
       canSaveToDevice={true}
       filter={toClientPreset(await resolveCameraFilter(null))}
+      openingSpec={(await resolveCardTemplate(null, "OPENING")).spec}
     />
   );
 }

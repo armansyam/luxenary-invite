@@ -10,6 +10,7 @@ import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
 import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
+import { resolveCardTemplate } from "@/lib/cardTemplates";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +89,7 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   const currentContributorsCount = distinctContributors.length;
 
   const filter = toClientPreset(await resolveCameraFilter(fs.memoriesFilter));
+  const openingSpec = (await resolveCardTemplate(fs.memoriesOpeningLayout, "OPENING")).spec;
   const dateStampEnabled: boolean = fs.memoriesDateStamp !== false;
   const dateFormat: string = fs.memoriesDateFormat || "DD MM 'YY";
   // Bawaan mengikuti paket, sama seperti rute unggah dan dasbor klien; angka berbeda membuat kamera tamu berhenti lebih awal.
@@ -137,7 +139,8 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
       dateStampEnabled={dateStampEnabled}
       dateFormat={dateFormat}
       isTestMode={isTestMode}
-      openingLayout={fs.memoriesOpeningLayout || "editorial_showcase"}
+      openingSpec={openingSpec}
+      openingHelperText={typeof fs.memoriesCardInstruction === "string" ? fs.memoriesCardInstruction : null}
       currentSessionName={schedule.currentSession?.name || null}
       nextSessionName={schedule.nextSession?.name || null}
       nextSessionStartTime={nextSessionIso}

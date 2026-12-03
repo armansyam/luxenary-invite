@@ -5,8 +5,10 @@ import Link from "next/link";
 import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import PrintableQRCardModal from "@/components/client/PrintableQRCardModal";
 import GuestOpeningSetupModal from "@/components/client/GuestOpeningSetupModal";
+import type { ClientOpeningTemplate } from "@/components/openingTemplate/OpeningPreview";
 
 export function MomentsModals({ ctx }: { ctx: {
+  openingTemplates: ClientOpeningTemplate[];
   daysRemaining: number | null;
   fetchGuestMemories: (invId: string) => Promise<void>;
   handleSaveRollQuota: () => Promise<void>;
@@ -37,6 +39,7 @@ export function MomentsModals({ ctx }: { ctx: {
   const {
     daysRemaining,
     fetchGuestMemories,
+    openingTemplates,
     handleSaveRollQuota,
     hasExtended,
     invitation,
@@ -83,6 +86,7 @@ export function MomentsModals({ ctx }: { ctx: {
           onClose={() => setIsOpeningModalOpen(false)}
           invitation={invitation}
           shareMomentUrl={testCameraUrl}
+          templates={openingTemplates}
           onInvitationUpdated={async (updatedInv) => {
             if (updatedInv) {
               setInvitation(updatedInv);

@@ -10,7 +10,8 @@ const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown>
 vi.mock("@/auth", () => ({ auth: vi.fn(async () => (session.user ? { user: session.user } : null)) }));
 
 import { prisma, pool } from "@/lib/prisma";
-import { invalidateCardTemplates, listCardTemplates } from "@/lib/cardTemplates";
+import { cardTemplateUsage, invalidateCardTemplates, listCardTemplates, resolveCardTemplate } from "@/lib/cardTemplates";
+import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
 import { mergeFeatureSettingsInput } from "@/lib/featureSettings";
 import { assetUsage } from "@/lib/themeBuilder/server";
 import { GET as listTemplates, POST as createTemplate } from "@/app/api/admin/card-templates/route";
@@ -20,8 +21,9 @@ import { GET as clientTemplates } from "@/app/api/client/invitations/[id]/card-t
 const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const TAG = `vitest_cardtpl_${Date.now()}`;
 const KEY = `uji_kartu_${Date.now().toString(36)}`;
+const OPENING_KEY = `uji_kartu_buka_${Date.now().toString(36)}`;
 const ASSET = "/assets/ornaments/akademia/cover-crest.webp";
-const ids = { admin: "", support: "", user: "", other: "", order: "", invitation: "", template: "" };
+const ids = { admin: "", support: "", user: "", other: "", order: "", invitation: "", template: "", opening: "" };
 
 const json = (method: string, body?: unknown) =>
   new NextRequest("http://localhost/x", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -73,11 +75,11 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
   });
 
   it("tanpa sesi 401, SUPPORT tanpa modul features 403, ADMIN bawaan boleh", async () => {
-    expect((await listTemplates()).status).toBe(401);
+    expect((await listTemplates(json("GET"))).status).toBe(401);
     asAdmin("SUPPORT");
-    expect((await listTemplates()).status).toBe(403);
+    expect((await listTemplates(json("GET"))).status).toBe(403);
     asAdmin();
-    const res = await listTemplates();
+    const res = await listTemplates(json("GET"));
     expect(res.status).toBe(200);
     expect((await res.json()).templates.length).toBeGreaterThanOrEqual(4);
   });
@@ -150,7 +152,63 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     expect(await assetUsage(ASSET)).toContain(`kartu meja ${KEY}`);
   });
 
+  it("Layar Pembuka: 3 template bawaan, pembuatan per jenis, validasi spesifikasi, dan bawaan dikunci", async () => {
+    const opening = await listCardTemplates("OPENING");
+    expect(opening.filter((t) => t.isBuiltin).map((t) => t.key)).toEqual(["editorial_showcase", "cinematic_hero", "polaroid_nostalgia"]);
+    expect((await resolveCardTemplate("tidak_ada", "OPENING")).key).toBe("editorial_showcase");
+    expect((await resolveCardTemplate("cinematic_hero", "OPENING")).spec.structure).toBe("full_bleed");
+
+    asAdmin();
+    const listed = await (await listTemplates(new NextRequest("http://localhost/x?kind=OPENING"))).json();
+    expect(listed.templates.every((t: { kind: string }) => t.kind === "OPENING")).toBe(true);
+    expect((await listTemplates(new NextRequest("http://localhost/x?kind=LAIN"))).status).toBe(400);
+
+    const base = opening.find((t) => t.key === "polaroid_nostalgia")!.spec;
+    const bad = await createTemplate(json("POST", { kind: "OPENING", key: OPENING_KEY, name: "Uji", spec: { ...base, colors: { ...base.colors, heading: "hitam" } } }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/Warna judul/);
+    const cardSpecAsOpening = await createTemplate(json("POST", { kind: "OPENING", key: OPENING_KEY, name: "Uji", spec: baseSpec }));
+    expect(cardSpecAsOpening.status).toBe(400);
+    const ok = await createTemplate(json("POST", { kind: "OPENING", key: OPENING_KEY, name: "Uji Senja", spec: { ...base, texts: { ...base.texts, button: "Ayo Foto" } } }));
+    expect(ok.status).toBe(201);
+    ids.opening = (await ok.json()).id;
+    expect((await prisma.cardTemplate.findUniqueOrThrow({ where: { id: ids.opening } })).kind).toBe("OPENING");
+
+    const editorial = await prisma.cardTemplate.findUniqueOrThrow({ where: { key: "editorial_showcase" } });
+    expect((await updateTemplate(json("PATCH", { spec: base }), params(editorial.id))).status).toBe(409);
+    expect((await updateTemplate(json("PATCH", { isActive: false }), params(editorial.id))).status).toBe(409);
+  });
+
+  it("Layar Pembuka: klien hanya bisa memilih template aktif lewat rute Momen dan Studio", async () => {
+    const patchOpening = (value: string) => {
+      asClient();
+      return patchMemories(json("PATCH", { memoriesOpeningLayout: value }), params(ids.invitation));
+    };
+    const draft = await patchOpening(OPENING_KEY);
+    expect(draft.status).toBe(400);
+    expect((await patchOpening("tidak_ada")).status).toBe(400);
+    expect((await patchOpening("polaroid_nostalgia")).status).toBe(200);
+    const stored = await mergeFeatureSettingsInput({ memoriesOpeningLayout: "polaroid_nostalgia" }, { memoriesOpeningLayout: OPENING_KEY }, "TIER_2", false);
+    expect(stored.ok && stored.value.memoriesOpeningLayout).toBe("polaroid_nostalgia");
+
+    asAdmin();
+    expect((await updateTemplate(json("PATCH", { isActive: true }), params(ids.opening))).status).toBe(200);
+    invalidateCardTemplates();
+    expect((await patchOpening(OPENING_KEY)).status).toBe(200);
+    asClient();
+    const list = await (await clientTemplates(new NextRequest(`http://localhost/x?kind=OPENING`), params(ids.invitation))).json();
+    expect(list.selectedKey).toBe(OPENING_KEY);
+    expect(list.templates.map((t: { key: string }) => t.key)).toContain(OPENING_KEY);
+    expect((await cardTemplateUsage("OPENING"))[OPENING_KEY]).toBe(1);
+
+    asAdmin();
+    expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(409);
+    await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true } } });
+    expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(200);
+  });
+
   it("hapus: template yang dipakai ditolak 409, yang tidak terpakai terhapus", async () => {
+    await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true, memoriesCardLayout: KEY } } });
     asAdmin();
     const used = await deleteTemplate(json("DELETE"), params(ids.template));
     expect(used.status).toBe(409);

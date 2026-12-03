@@ -1,16 +1,47 @@
 "use client";
 
-import { useState, useEffect } from "react";
-
-export type OpeningLayoutType = "editorial_showcase" | "cinematic_hero" | "polaroid_nostalgia";
+import { useState, useEffect, type CSSProperties } from "react";
+import type { OpeningSpec } from "@/lib/openingTemplate/spec";
 
 /** Foto sampul layar pembuka; tanpa foto (atau gagal dimuat) tampil bidang polos, bukan foto pasangan lain. */
-export function MomentCoverImage({ src, alt, className }: { src?: string | null; alt: string; className: string }) {
+export function MomentCoverImage({ src, alt, className, style }: { src?: string | null; alt: string; className: string; style?: CSSProperties }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!src || failedSrc === src) {
     return <div className={`${className} bg-stone-300`} aria-hidden="true" />;
   }
-  return <img src={src} alt={alt} className={className} onError={() => setFailedSrc(src)} />;
+  return <img src={src} alt={alt} className={className} style={style} onError={() => setFailedSrc(src)} />;
+}
+
+const GENERIC_FONTS = new Set(["serif", "sans-serif"]);
+
+/** Font judul template; kosong = kelas font bawaan struktur. Font lokal dimuat dari public/fonts/fonts.css. */
+function headingFontStyle(spec: OpeningSpec): CSSProperties | undefined {
+  if (!spec.headingFont) return undefined;
+  return { fontFamily: GENERIC_FONTS.has(spec.headingFont) ? spec.headingFont : `"${spec.headingFont}", serif` };
+}
+
+/**
+ * Latar halaman: warna template, ditambah gambar latar (cover) yang diredam ke arah warna latar sesuai transparansinya.
+ */
+function pageBackground(spec: OpeningSpec): CSSProperties {
+  const style: CSSProperties = { backgroundColor: spec.colors.background };
+  if (spec.backgroundImage) {
+    const veil = `color-mix(in srgb, ${spec.colors.background} ${Math.round((1 - spec.backgroundImage.opacity) * 100)}%, transparent)`;
+    style.backgroundImage = `linear-gradient(${veil}, ${veil}), url("${spec.backgroundImage.url}")`;
+    style.backgroundSize = "cover";
+    style.backgroundPosition = "center";
+  }
+  return style;
+}
+
+/** Filter foto dengan urutan yang sama dengan utilitas filter Tailwind (brightness, contrast, sepia). */
+function photoFilter(spec: OpeningSpec, contrast?: number): string | undefined {
+  const parts = [
+    spec.photo.brightness !== 1 ? `brightness(${spec.photo.brightness})` : "",
+    contrast ? `contrast(${contrast})` : "",
+    spec.photo.sepia > 0 ? `sepia(${spec.photo.sepia})` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ") : undefined;
 }
 
 export interface GuestMomentOpeningProps {
@@ -20,7 +51,8 @@ export interface GuestMomentOpeningProps {
   endTime?: string | null;
   isTestMode?: boolean;
   isUploadLocked?: boolean;
-  layoutId?: OpeningLayoutType;
+  /** Template Layar Pembuka (card_templates kind OPENING), sudah di-resolve server. */
+  spec: OpeningSpec;
   backUrl: string;
   galleryUrl: string;
   onStartCamera: () => void;
@@ -30,6 +62,10 @@ export interface GuestMomentOpeningProps {
   eventDateLabel?: string | null;
   isSessionActive?: boolean;
   isAllFinished?: boolean;
+  /** Kalimat petunjuk dari klien (`featureSettings.memoriesCardInstruction`); menggantikan teks petunjuk template bila diisi. */
+  helperText?: string | null;
+  /** Tinggi bingkai pratinjau (dasbor/admin); di halaman tamu tingginya setinggi layar. */
+  previewHeight?: number;
 }
 
 export default function GuestMomentOpening({
@@ -39,7 +75,7 @@ export default function GuestMomentOpening({
   endTime,
   isTestMode = false,
   isUploadLocked = false,
-  layoutId = "editorial_showcase",
+  spec,
   backUrl,
   galleryUrl,
   onStartCamera,
@@ -49,6 +85,8 @@ export default function GuestMomentOpening({
   eventDateLabel = null,
   isSessionActive = true,
   isAllFinished = false,
+  helperText = null,
+  previewHeight,
 }: GuestMomentOpeningProps) {
   const [timeLeft, setTimeLeft] = useState<{
     days: number;
@@ -58,6 +96,21 @@ export default function GuestMomentOpening({
     isPast: boolean;
   } | null>(null);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
+  const { colors, photo } = spec;
+  const texts = helperText?.trim() ? { ...spec.texts, helper: helperText.trim() } : spec.texts;
+  const frameHeight: CSSProperties | undefined = previewHeight ? { minHeight: previewHeight } : undefined;
+  const headingFont = headingFontStyle(spec);
+  const buttonStyle: CSSProperties = { backgroundColor: colors.button, color: colors.buttonText };
+
+  // Font judul lokal harus dimuat; halaman kamera tidak memuat public/fonts/fonts.css secara bawaan.
+  useEffect(() => {
+    if (!spec.headingFont || GENERIC_FONTS.has(spec.headingFont)) return;
+    if (document.querySelector('link[href^="/fonts/fonts.css"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/fonts/fonts.css";
+    document.head.appendChild(link);
+  }, [spec.headingFont]);
 
   const parsedStartTime = startTime ? new Date(startTime) : null;
   const parsedEndTime = endTime ? new Date(endTime) : null;
@@ -135,18 +188,17 @@ export default function GuestMomentOpening({
     return `${day}  ${month}  '${yearShort}`;
   };
 
-  // ─────────────────────────────────────────────────────────────
-  // MODEL 2: CINEMATIC HERO (Full Bleed Background & Glassmorphism)
-  // ─────────────────────────────────────────────────────────────
-  if (layoutId === "cinematic_hero") {
+  // Struktur "full_bleed": foto penuh layar dengan lapisan gelap (template bawaan Cinematic).
+  if (spec.structure === "full_bleed") {
     return (
-      <div className="relative min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden text-white">
+      <div className="relative min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden text-white" style={frameHeight}>
         {/* Background Fullscreen Image with Overlay */}
         <div className="fixed inset-0 z-0">
           <MomentCoverImage
             src={coverUrl}
             alt={coupleName}
-            className="w-full h-full object-cover object-center filter brightness-[0.75]"
+            className="w-full h-full object-cover object-center"
+            style={{ filter: photoFilter(spec) }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-stone-950/70" />
         </div>
@@ -178,13 +230,20 @@ export default function GuestMomentOpening({
         <main className="relative z-10 w-full max-w-sm my-auto py-6 flex flex-col items-center text-center space-y-4">
 
           <div className="space-y-1">
-            <span className="text-[10px] font-mono tracking-[0.3em] uppercase text-amber-300 font-bold">
-              CINEMATIC GUEST MOMENT
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white drop-shadow-md">
+            {texts.eyebrow && (
+              <span className="text-[10px] font-mono tracking-[0.3em] uppercase font-bold" style={{ color: colors.accent }}>
+                {texts.eyebrow}
+              </span>
+            )}
+            <h1 className="text-3xl sm:text-4xl font-serif font-bold drop-shadow-md" style={{ color: colors.heading, ...headingFont }}>
               {coupleName}
             </h1>
-            <p className="text-xs font-mono tracking-[0.25em] text-stone-300 pt-1">
+            {texts.subtitle && (
+              <p className="text-sm" style={{ color: colors.subtitle }}>
+                {texts.subtitle}
+              </p>
+            )}
+            <p className="text-xs font-mono tracking-[0.25em] pt-1" style={{ color: colors.subtitle }}>
               {getRetroDateStamp()}
             </p>
           </div>
@@ -201,7 +260,8 @@ export default function GuestMomentOpening({
                 </p>
                 <a
                   href={galleryUrl}
-                  className="block w-full py-3 bg-white hover:bg-stone-100 text-stone-950 font-bold text-xs rounded-full shadow-lg transition"
+                  className="block w-full py-3 hover:opacity-90 font-bold text-xs rounded-full shadow-lg transition"
+                  style={buttonStyle}
                 >
                   Lihat Semua Foto di Galeri
                 </a>
@@ -254,33 +314,36 @@ export default function GuestMomentOpening({
                 <button
                   type="button"
                   onClick={onStartCamera}
-                  className="w-full py-4 bg-white hover:bg-stone-100 text-stone-950 font-bold text-sm rounded-full shadow-2xl transition-transform active:scale-[0.98] flex items-center justify-center gap-2 group cursor-pointer"
+                  className="w-full py-4 hover:opacity-90 font-bold text-sm rounded-full shadow-2xl transition-transform active:scale-[0.98] flex items-center justify-center gap-2 group cursor-pointer"
+                  style={buttonStyle}
                 >
-                  <span>Mulai Abadikan Momen</span>
+                  <span>{texts.button}</span>
                 </button>
-                <p className="text-[11px] text-stone-300">
-                  Abadikan momen kebersamaan dengan kamera tamu retro.
-                </p>
+                {texts.helper && (
+                  <p className="text-[11px] text-stone-300">
+                    {texts.helper}
+                  </p>
+                )}
               </div>
             )}
           </div>
         </main>
 
         <footer className="relative z-10 w-full max-w-sm text-center py-2">
-          <span className="text-[10px] font-serif tracking-widest text-stone-400 uppercase">
-            CINEMATIC MOMENTS
-          </span>
+          {texts.footer && (
+            <span className="text-[10px] font-serif tracking-widest text-stone-400 uppercase">
+              {texts.footer}
+            </span>
+          )}
         </footer>
       </div>
     );
   }
 
-  // ─────────────────────────────────────────────────────────────
-  // MODEL 3: POLAROID NOSTALGIA (Vintage Film Frame)
-  // ─────────────────────────────────────────────────────────────
-  if (layoutId === "polaroid_nostalgia") {
+  // Struktur "polaroid": foto dalam bingkai polaroid miring (template bawaan Polaroid).
+  if (spec.structure === "polaroid") {
     return (
-      <div className="min-h-screen bg-[#ede8df] text-stone-900 flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden">
+      <div className="min-h-screen text-stone-900 flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden" style={{ ...pageBackground(spec), ...frameHeight }}>
         {/* Top Bar Minimalis */}
         <header className="w-full max-w-sm flex items-center justify-between py-2 text-stone-600 text-xs">
           <a
@@ -306,28 +369,42 @@ export default function GuestMomentOpening({
 
         {/* Polaroid Card */}
         <main className="w-full max-w-sm my-auto py-4 flex flex-col items-center">
-          <div className="w-full bg-white p-4 pb-6 rounded-2xl shadow-2xl border border-stone-300/80 -rotate-1 hover:rotate-0 transition-transform duration-300">
+          <div
+            className="w-full p-4 pb-6 rounded-2xl shadow-2xl border border-stone-300/80 rotate-[var(--op-tilt)] hover:rotate-0 transition-transform duration-300"
+            style={{ backgroundColor: colors.surface, "--op-tilt": `${photo.tilt}deg` } as CSSProperties}
+          >
             {/* Foto Polaroid */}
-            <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-stone-100 shadow-inner">
+            <div
+              className="relative w-full overflow-hidden bg-stone-100 shadow-inner"
+              style={{ aspectRatio: photo.aspect, borderRadius: `${photo.radius}px` }}
+            >
               <MomentCoverImage
                 src={coverUrl}
                 alt={coupleName}
-                className="w-full h-full object-cover object-center filter sepia-[0.15] contrast-[1.05]"
+                className="w-full h-full object-cover object-center"
+                style={{ filter: photoFilter(spec, 1.05) }}
               />
               {/* Retro Film Date Stamp di sudut foto */}
-              <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/60 rounded font-mono text-[9px] font-bold text-amber-400 tracking-wider">
+              <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/60 rounded font-mono text-[9px] font-bold tracking-wider" style={{ color: colors.accent }}>
                 {getRetroDateStamp()}
               </div>
             </div>
 
             {/* Label Polaroid Tulisan Bawah */}
             <div className="pt-4 text-center space-y-1">
-              <h2 className="text-xl font-serif font-bold text-stone-900 tracking-wide">
+              {texts.eyebrow && (
+                <p className="text-[10px] font-mono uppercase tracking-[0.2em] font-bold" style={{ color: colors.accent }}>
+                  {texts.eyebrow}
+                </p>
+              )}
+              <h2 className="text-xl font-serif font-bold tracking-wide" style={{ color: colors.heading, ...headingFont }}>
                 {coupleName}
               </h2>
-              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-500">
-                DISPOSABLE CAM ARCHIVE
-              </p>
+              {texts.subtitle && (
+                <p className="text-[10px] font-mono uppercase tracking-[0.2em]" style={{ color: colors.subtitle }}>
+                  {texts.subtitle}
+                </p>
+              )}
             </div>
           </div>
 
@@ -341,7 +418,8 @@ export default function GuestMomentOpening({
                 </p>
                 <a
                   href={galleryUrl}
-                  className="inline-block w-full py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-full shadow transition"
+                  className="inline-block w-full py-2.5 hover:opacity-90 font-medium text-xs rounded-full shadow transition"
+                  style={buttonStyle}
                 >
                   Lihat Semua Foto di Galeri
                 </a>
@@ -394,32 +472,40 @@ export default function GuestMomentOpening({
                 <button
                   type="button"
                   onClick={onStartCamera}
-                  className="w-full py-4 bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white font-bold text-sm rounded-full shadow-xl transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                  className="w-full py-4 hover:opacity-90 active:scale-[0.98] font-bold text-sm rounded-full shadow-xl transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                  style={buttonStyle}
                 >
-                  <span>Buka Kamera Retro</span>
+                  <span>{texts.button}</span>
                 </button>
+                {texts.helper && (
+                  <p className="text-[11px] text-stone-500 text-center pt-1">
+                    {texts.helper}
+                  </p>
+                )}
               </div>
             )}
           </div>
         </main>
 
         <footer className="w-full max-w-sm text-center py-2">
-          <span className="text-[10px] font-mono tracking-widest text-stone-500 uppercase">
-            ANALOG POLAROID
-          </span>
+          {texts.footer && (
+            <span className="text-[10px] font-mono tracking-widest text-stone-500 uppercase">
+              {texts.footer}
+            </span>
+          )}
         </footer>
       </div>
     );
   }
 
-  // ─────────────────────────────────────────────────────────────
-  // MODEL 1: EDITORIAL SHOWCASE (Default / Mockup Morements)
-  // ─────────────────────────────────────────────────────────────
+  // Struktur "photo_card": foto besar membulat dan judul di bawahnya (template bawaan Editorial).
+  const [footerLead, ...footerRest] = texts.footer.split("·");
   return (
     <div
       className="min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden"
       style={{
-        backgroundColor: "var(--bg-canvas, #fbf9f5)",
+        ...pageBackground(spec),
+        ...frameHeight,
         color: "var(--text-primary, #2d2824)",
         fontFamily: "var(--font-sans, system-ui, -apple-system, sans-serif)",
       }}
@@ -450,22 +536,32 @@ export default function GuestMomentOpening({
       {/* Main Content Showcase */}
       <main className="w-full max-w-sm flex flex-col items-center my-auto py-2 space-y-5">
         {/* Foto Mempelai Murni (Tanpa Frame Card / Tanpa Border Putih) */}
-        <div className="relative w-full aspect-[4/5] rounded-[24px] overflow-hidden shadow-md">
-          <MomentCoverImage src={coverUrl} alt={coupleName} className="w-full h-full object-cover object-center" />
+        <div
+          className="relative w-full overflow-hidden shadow-md"
+          style={{ aspectRatio: photo.aspect, borderRadius: `${photo.radius}px`, rotate: photo.tilt ? `${photo.tilt}deg` : undefined }}
+        >
+          <MomentCoverImage src={coverUrl} alt={coupleName} className="w-full h-full object-cover object-center" style={{ filter: photoFilter(spec) }} />
         </div>
 
         {/* Typographic Header & Retro Date */}
         <div className="text-center space-y-1.5 px-2">
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight text-stone-900 leading-tight">
+          {texts.eyebrow && (
+            <p className="text-[10px] font-mono uppercase tracking-[0.3em] font-bold" style={{ color: colors.accent }}>
+              {texts.eyebrow}
+            </p>
+          )}
+          <h1 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight leading-tight" style={{ color: colors.heading, ...headingFont }}>
             {coupleName}
-            <span className="block text-base sm:text-lg font-normal font-sans text-stone-600 mt-0.5">
-              Guest Moments Showcase
-            </span>
+            {texts.subtitle && (
+              <span className="block text-base sm:text-lg font-normal font-sans mt-0.5" style={{ color: colors.subtitle }}>
+                {texts.subtitle}
+              </span>
+            )}
           </h1>
 
           {/* Retro Analog Date Stamp */}
           <div className="pt-1.5 flex items-center justify-center gap-2">
-            <span className="inline-block px-3 py-1 bg-stone-200/70 rounded-md font-mono text-xs font-bold text-stone-700 tracking-[0.25em]">
+            <span className="inline-block px-3 py-1 bg-stone-200/70 rounded-md font-mono text-xs font-bold tracking-[0.25em]" style={{ color: colors.accent }}>
               {getRetroDateStamp()}
             </span>
           </div>
@@ -482,7 +578,8 @@ export default function GuestMomentOpening({
               </p>
               <a
                 href={galleryUrl}
-                className="inline-block w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-full shadow transition"
+                className="inline-block w-full py-3 hover:opacity-90 font-medium text-xs rounded-full shadow transition"
+                style={buttonStyle}
               >
                 Lihat Semua Foto di Galeri
               </a>
@@ -537,25 +634,32 @@ export default function GuestMomentOpening({
               <button
                 type="button"
                 onClick={onStartCamera}
-                className="w-full py-4 bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white font-bold text-sm rounded-full shadow-xl hover:shadow-2xl transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer"
+                className="w-full py-4 hover:opacity-90 active:scale-[0.98] font-bold text-sm rounded-full shadow-xl hover:shadow-2xl transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer"
+                style={buttonStyle}
               >
-                <span>Mulai Abadikan Momen</span>
+                <span>{texts.button}</span>
               </button>
 
-              <p className="text-[11px] text-stone-400 text-center">
-                Pindai kode QR untuk mengabadikan momen istimewa dari sudut pandang Anda.
-              </p>
+              {texts.helper && (
+                <p className="text-[11px] text-stone-400 text-center">
+                  {texts.helper}
+                </p>
+              )}
             </>
           )}
         </div>
       </main>
 
-      {/* Footer Minimalist Branding */}
+      {/* Teks bawah: bagian sebelum "·" tebal, sisanya kecil (mis. "GUEST · Moments"). */}
       <footer className="w-full max-w-sm text-center py-2">
-        <div className="inline-flex items-center gap-1.5 text-stone-400 hover:text-stone-600 transition text-xs font-serif tracking-widest uppercase">
-          <span className="font-bold text-stone-600">GUEST</span>
-          <span className="text-[9px] tracking-normal font-sans font-medium text-stone-400">· Moments</span>
-        </div>
+        {texts.footer && (
+          <div className="inline-flex items-center gap-1.5 text-stone-400 hover:text-stone-600 transition text-xs font-serif tracking-widest uppercase">
+            <span className="font-bold text-stone-600">{footerLead.trim()}</span>
+            {footerRest.length > 0 && (
+              <span className="text-[9px] tracking-normal font-sans font-medium text-stone-400">· {footerRest.join("·").trim()}</span>
+            )}
+          </div>
+        )}
       </footer>
     </div>
   );

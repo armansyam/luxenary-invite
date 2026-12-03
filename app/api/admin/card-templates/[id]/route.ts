@@ -3,8 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminModule } from "@/lib/adminAuth";
 import { routeError } from "@/lib/routeError";
 import { getClientIp } from "@/lib/rateLimit";
-import { cardTemplateUsage, invalidateCardTemplates, parseCardTemplateInput } from "@/lib/cardTemplates";
-import { DEFAULT_CARD_TEMPLATE_KEY } from "@/lib/tableCard/spec";
+import { cardTemplateUsage, defaultTemplateKey, invalidateCardTemplates, isTemplateKind, parseCardTemplateInput } from "@/lib/cardTemplates";
 
 export const dynamic = "force-dynamic";
 
@@ -15,17 +14,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const guard = await requireAdminModule("features");
     if (!guard.ok) return guard.response;
     const { id } = await params;
-    const parsed = parseCardTemplateInput(await req.json().catch(() => null), false);
+    const current = await prisma.cardTemplate.findUnique({ where: { id }, select: { key: true, kind: true, isBuiltin: true } });
+    if (!current || !isTemplateKind(current.kind)) return NextResponse.json({ error: "Template tidak ditemukan." }, { status: 404 });
+    const parsed = parseCardTemplateInput(await req.json().catch(() => null), false, current.kind);
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
-
-    const current = await prisma.cardTemplate.findUnique({ where: { id }, select: { key: true, isBuiltin: true } });
-    if (!current) return NextResponse.json({ error: "Template tidak ditemukan." }, { status: 404 });
     // Template bawaan adalah desain asli yang dipakai klien lama; perubahannya lewat duplikat, seperti master tema.
     const editsDesign = ["name", "badge", "description", "spec"].some((k) => k in parsed.data);
     if (current.isBuiltin && editsDesign) {
       return NextResponse.json({ error: "Template bawaan tidak bisa diubah. Duplikat dulu, lalu ubah salinannya." }, { status: 409 });
     }
-    if (current.key === DEFAULT_CARD_TEMPLATE_KEY && parsed.data.isActive === false) {
+    if (current.key === defaultTemplateKey(current.kind) && parsed.data.isActive === false) {
       return NextResponse.json({ error: "Template bawaan utama tidak bisa dinonaktifkan." }, { status: 409 });
     }
 
@@ -54,10 +52,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const guard = await requireAdminModule("features");
     if (!guard.ok) return guard.response;
     const { id } = await params;
-    const current = await prisma.cardTemplate.findUnique({ where: { id }, select: { key: true, name: true, isBuiltin: true } });
-    if (!current) return NextResponse.json({ error: "Template tidak ditemukan." }, { status: 404 });
+    const current = await prisma.cardTemplate.findUnique({ where: { id }, select: { key: true, kind: true, name: true, isBuiltin: true } });
+    if (!current || !isTemplateKind(current.kind)) return NextResponse.json({ error: "Template tidak ditemukan." }, { status: 404 });
     if (current.isBuiltin) return NextResponse.json({ error: "Template bawaan tidak bisa dihapus." }, { status: 409 });
-    const used = (await cardTemplateUsage())[current.key] ?? 0;
+    const used = (await cardTemplateUsage(current.kind))[current.key] ?? 0;
     if (used > 0) {
       return NextResponse.json({ error: `Template dipakai ${used} undangan. Nonaktifkan saja agar tidak bisa dipilih lagi.` }, { status: 409 });
     }

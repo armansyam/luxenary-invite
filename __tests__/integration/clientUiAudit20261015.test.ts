@@ -28,6 +28,7 @@ vi.mock("@/lib/cloudflare", async (importOriginal) => ({
 }));
 
 import GuestMomentOpening from "@/app/components/features/GuestMomentOpening";
+import { OPENING_STRUCTURES, type OpeningSpec, type OpeningStructure } from "@/lib/openingTemplate/spec";
 import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { wrapCanvasText } from "@/lib/tableCard/render";
 import { AUDIT_ACTION_OPTIONS } from "@/components/admin/AdminMonitoringTab";
@@ -45,11 +46,22 @@ const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const RUN = `vitest_clientui_${Date.now()}`;
 const created = { userId: "", orderId: "", invitationId: "" };
 
+const openingSpec = (structure: OpeningStructure): OpeningSpec => ({
+  version: 1,
+  structure,
+  colors: { background: "#fbf9f5", heading: "#1c1917", subtitle: "#57534d", accent: "#44403b", surface: "#ffffff", button: "#1c1917", buttonText: "#ffffff" },
+  headingFont: "",
+  texts: { eyebrow: "", subtitle: "Guest Moments Showcase", button: "Mulai Abadikan Momen", helper: "", footer: "GUEST · Moments" },
+  photo: { aspect: "4/5", radius: 24, tilt: 0, sepia: 0, brightness: 1 },
+  backgroundImage: null,
+  gallery: { bg: "#f9f6f0", surface: "#ffffff", surfaceMuted: "#f1ece2", border: "#e7e0d3", text: "#1c1917", textMuted: "#57534e", textSubtle: "#6f6862", accent: "#92400e" },
+});
+
 describe("layar pembuka kamera tamu", () => {
-  it("tanpa foto sampul tidak menampilkan foto pasangan demo di ketiga gaya", () => {
-    for (const layoutId of ["editorial_showcase", "cinematic_hero", "polaroid_nostalgia"] as const) {
+  it("tanpa foto sampul tidak menampilkan foto pasangan demo di ketiga struktur", () => {
+    for (const structure of OPENING_STRUCTURES) {
       const html = renderToStaticMarkup(
-        createElement(GuestMomentOpening, { coupleName: "Raka & Sinta", layoutId, backUrl: "/raka", galleryUrl: "/raka/memories", onStartCamera: () => {} }),
+        createElement(GuestMomentOpening, { coupleName: "Raka & Sinta", spec: openingSpec(structure), backUrl: "/raka", galleryUrl: "/raka/memories", onStartCamera: () => {} }),
       );
       expect(html).not.toContain("/demo/");
       expect(html).not.toContain("<img");
@@ -58,9 +70,20 @@ describe("layar pembuka kamera tamu", () => {
 
   it("foto sampul klien tetap ditampilkan", () => {
     const html = renderToStaticMarkup(
-      createElement(GuestMomentOpening, { coupleName: "Raka & Sinta", coverUrl: "/uploads/raka/cover.webp", backUrl: "/raka", galleryUrl: "/raka/memories", onStartCamera: () => {} }),
+      createElement(GuestMomentOpening, { coupleName: "Raka & Sinta", coverUrl: "/uploads/raka/cover.webp", spec: openingSpec("photo_card"), backUrl: "/raka", galleryUrl: "/raka/memories", onStartCamera: () => {} }),
     );
     expect(html).toContain('src="/uploads/raka/cover.webp"');
+  });
+
+  it("teks template tampil dan teks kosong tidak dirender", () => {
+    const spec = openingSpec("polaroid");
+    spec.texts = { ...spec.texts, eyebrow: "KAMERA TAMU", button: "Ayo Foto", helper: "", footer: "" };
+    const html = renderToStaticMarkup(
+      createElement(GuestMomentOpening, { coupleName: "Raka & Sinta", spec, backUrl: "/raka", galleryUrl: "/raka/memories", onStartCamera: () => {}, isTestMode: true }),
+    );
+    expect(html).toContain("KAMERA TAMU");
+    expect(html).toContain("Ayo Foto");
+    expect(html).not.toContain("<footer class=\"w-full max-w-sm text-center py-2\"><span");
   });
 });
 

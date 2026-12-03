@@ -2,8 +2,9 @@
 
 import GuestMomentClient from "@/app/components/features/GuestMomentClient";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
+import type { OpeningSpec } from "@/lib/openingTemplate/spec";
 
-export default function DemoShareMomentClient({ filter }: { filter: MemoriesFilterPreset }) {
+export default function DemoShareMomentClient({ filter, openingSpec }: { filter: MemoriesFilterPreset; openingSpec: OpeningSpec }) {
   const coupleName = "Raditya & Alana";
   const invitationId = "demo-sharemoment";
   const coverUrl = "/demo/kalandra/cover.webp";
@@ -18,7 +19,7 @@ export default function DemoShareMomentClient({ filter }: { filter: MemoriesFilt
       galleryUrl={galleryUrl}
       backUrl={backUrl}
       isTestMode={true}
-      openingLayout="editorial_showcase"
+      openingSpec={openingSpec}
       filter={filter}
       shotsQuota={5}
       dateStampEnabled={true}
