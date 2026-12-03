@@ -4,13 +4,13 @@ import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { routeError } from "@/lib/routeError";
 import { parseFeatureSettings } from "@/lib/featureSettings";
-import { cardTemplatesForClient, isTemplateKind } from "@/lib/cardTemplates";
+import { cardTemplatesForClient, isTemplateKind, TEMPLATE_FIELD } from "@/lib/cardTemplates";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Template yang bisa dipilih untuk undangan ini: Kartu Meja QR (studio cetak, bawaan) atau Layar Pembuka kamera
- * (`?kind=OPENING`).
+ * Template yang bisa dipilih untuk undangan ini: Kartu Meja QR (studio cetak, bawaan), Layar Pembuka kamera
+ * (`?kind=OPENING`), atau Layar Sapa TV (`?kind=WELCOME`).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
     }
     const fs = parseFeatureSettings(invitation.featureSettings);
-    const { templates, selectedKey } = await cardTemplatesForClient<typeof kind>(kind === "OPENING" ? fs.memoriesOpeningLayout : fs.memoriesCardLayout, kind);
+    const { templates, selectedKey } = await cardTemplatesForClient<typeof kind>(fs[TEMPLATE_FIELD[kind]], kind);
     return NextResponse.json({
       success: true,
       selectedKey,

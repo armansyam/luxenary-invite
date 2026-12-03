@@ -3,6 +3,8 @@ import { isSubdomainExpired } from "@/lib/domainUtils";
 import { getLifecycleSettings } from "@/lib/lifecycleSettings";
 import { getAdminSetting, hasPlanCapability } from "@/lib/settings";
 import { participantNames } from "@/lib/participantUtils";
+import { parseFeatureSettings } from "@/lib/featureSettings";
+import { safeMediaUrl } from "@/lib/safeUrl";
 
 export type ReceptionistPageLoadResult =
   | { kind: "not_found" }
@@ -15,6 +17,10 @@ export type ReceptionistPageLoadResult =
       clientInitials: string;
       clientNames: string;
       eventType: string;
+      /** Pilihan template Layar Sapa TV (`featureSettings.welcomeScreenLayout`). */
+      welcomeLayout: string | null;
+      /** Foto sampul kamera/undangan, untuk template layar sapa yang memakai foto sampul. */
+      coverUrl: string | null;
     };
 
 export async function loadReceptionistInvitation(query: {
@@ -33,7 +39,9 @@ export async function loadReceptionistInvitation(query: {
     eventType: true,
     eventData: true,
     participantsJson: true,
+    featureSettings: true,
     order: { select: { planType: true } },
+    media: { where: { mediaSlot: "LANDING_COVER" }, select: { localPath: true }, orderBy: { displayOrder: "asc" }, take: 1 },
   } as const;
 
   const [primary, platformName, lifecycleSettings] = await Promise.all([
@@ -89,6 +97,8 @@ export async function loadReceptionistInvitation(query: {
   const clientNames =
     groomFirst && brideFirst ? `${groomFirst} & ${brideFirst}` : groomFirst || brideFirst || "";
 
+  const fs = parseFeatureSettings(invitation.featureSettings);
+  const cover = safeMediaUrl(typeof fs.memoriesCoverPhoto === "string" && fs.memoriesCoverPhoto ? fs.memoriesCoverPhoto : invitation.media[0]?.localPath ?? "");
   return {
     kind: "ready",
     invitationId: invitation.id,
@@ -96,5 +106,7 @@ export async function loadReceptionistInvitation(query: {
     clientInitials,
     clientNames,
     eventType: invitation.eventType,
+    welcomeLayout: typeof fs.welcomeScreenLayout === "string" ? fs.welcomeScreenLayout : null,
+    coverUrl: cover || null,
   };
 }

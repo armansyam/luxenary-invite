@@ -1086,7 +1086,7 @@ export async function PATCH(
           ? (body.featureSettings as Record<string, unknown>)
           : null;
         // Harus memuat semua kunci yang dikirim UI setelah terbit: template WA (/dashboard/guests), GuestOpeningSetupModal,
-        // dan PrintableQRCardModal.
+        // PrintableQRCardModal, dan pemilih Layar Sapa TV (/dashboard/settings).
         const POST_PUBLISH_PATCH_KEYS = new Set([
           "waTemplate",
           "showGuestMemories",
@@ -1102,6 +1102,7 @@ export async function PATCH(
           "memoriesCardLayout",
           "memoriesCardEyebrow",
           "memoriesCardInstruction",
+          "welcomeScreenLayout",
         ]);
         if (!rawFs || Object.keys(rawFs).some((k) => !POST_PUBLISH_PATCH_KEYS.has(k))) {
           return NextResponse.json(

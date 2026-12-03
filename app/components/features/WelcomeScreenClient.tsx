@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
 import { useStaffAuth } from "./StaffLockScreen";
 import { BrandLogo } from "@/components/BrandLogo";
+import type { WelcomeSpec } from "@/lib/welcomeTemplate/spec";
 
-interface CheckinArrival {
+export interface CheckinArrival {
   guestId: string;
   invitationId: string;
   name: string;
@@ -22,28 +23,85 @@ function tableLabel(tableNumber?: string | null): string {
   return /^meja\b/i.test(value) ? value : `Meja ${value}`;
 }
 
+/** Data contoh untuk pratinjau (builder admin, pemilih klien): tanpa PIN, tanpa koneksi langsung. */
+export interface WelcomePreviewData {
+  activeGuest: CheckinArrival | null;
+  recentArrivals: CheckinArrival[];
+  checkedInCount: number;
+  totalGuestsCount: number;
+}
+
+const FONT_GENERIC = new Set(["serif", "sans-serif"]);
+
 export default function WelcomeScreenClient({
   invitationId,
   platformName,
   clientInitials,
   clientNames,
   onLock,
+  spec,
+  coverUrl,
+  preview,
 }: {
   invitationId: string;
   platformName?: string;
   clientInitials?: string;
   clientNames?: string;
   onLock?: () => void;
+  /** Template Layar Sapa TV (card_templates kind WELCOME), sudah di-resolve server. */
+  spec: WelcomeSpec;
+  /** Foto sampul undangan, dipakai bila template mengaktifkan `useCoverPhoto`. */
+  coverUrl?: string | null;
+  preview?: WelcomePreviewData;
 }) {
   const staffAuth = useStaffAuth();
-  const [connStatus, setConnStatus] = useState<"CONNECTING" | "LIVE" | "RECONNECTING">("CONNECTING");
-  const [activeGuest, setActiveGuest] = useState<CheckinArrival | null>(null);
-  const [recentArrivals, setRecentArrivals] = useState<CheckinArrival[]>([]);
-  const [checkedInCount, setCheckedInCount] = useState<number>(0);
-  const [totalGuestsCount, setTotalGuestsCount] = useState<number>(0);
+  const { colors, texts, behavior } = spec;
+  const [connStatus, setConnStatus] = useState<"CONNECTING" | "LIVE" | "RECONNECTING">(preview ? "LIVE" : "CONNECTING");
+  const [activeGuest, setActiveGuest] = useState<CheckinArrival | null>(preview?.activeGuest ?? null);
+  const [recentArrivals, setRecentArrivals] = useState<CheckinArrival[]>(preview?.recentArrivals ?? []);
+  const [checkedInCount, setCheckedInCount] = useState<number>(preview?.checkedInCount ?? 0);
+  const [totalGuestsCount, setTotalGuestsCount] = useState<number>(preview?.totalGuestsCount ?? 0);
   const [currentTime, setCurrentTime] = useState<string>("");
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(behavior.chimeOnStart);
+  const spotlightMs = behavior.spotlightSeconds * 1000;
+  const recentCount = behavior.recentCount;
+
+  // Pratinjau mengikuti data contoh terbaru (pemilih keadaan di builder).
+  useEffect(() => {
+    if (!preview) return;
+    setActiveGuest(preview.activeGuest);
+    setRecentArrivals(preview.recentArrivals);
+    setCheckedInCount(preview.checkedInCount);
+    setTotalGuestsCount(preview.totalGuestsCount);
+  }, [preview]);
+
+  const backdrop = spec.useCoverPhoto && coverUrl ? coverUrl : spec.backgroundImage?.url;
+  const rootStyle = {
+    colorScheme: "dark",
+    // Pratinjau dirender di bingkai bertinggi tetap, bukan setinggi layar peramban.
+    ...(preview ? { minHeight: "100%" } : {}),
+    "--w-bg": colors.background,
+    "--w-panel": colors.panel,
+    "--w-border": colors.border,
+    "--w-accent": colors.accent,
+    "--w-heading": colors.heading,
+    "--w-glow": colors.glow,
+    "--w-glow-deep": colors.glowDeep,
+  } as CSSProperties;
+  const headingFont: CSSProperties | undefined = spec.headingFont
+    ? { fontFamily: FONT_GENERIC.has(spec.headingFont) ? spec.headingFont : `"${spec.headingFont}", serif` }
+    : undefined;
+
+  // Font nama lokal harus dimuat; halaman layar sapa tidak memuat public/fonts/fonts.css secara bawaan.
+  useEffect(() => {
+    if (!spec.headingFont || FONT_GENERIC.has(spec.headingFont)) return;
+    if (document.querySelector('link[href^="/fonts/fonts.css"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/fonts/fonts.css";
+    document.head.appendChild(link);
+  }, [spec.headingFont]);
 
   const spotlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenGuestIdsRef = useRef<Set<string>>(new Set());
@@ -98,6 +156,7 @@ export default function WelcomeScreenClient({
   }, []);
 
   useEffect(() => {
+    if (preview) return;
     let active = true;
     const token = localStorage.getItem(`staff_auth_token_${invitationId}`) || "";
     if (!token) {
@@ -146,7 +205,7 @@ export default function WelcomeScreenClient({
         setActiveGuest(parsed);
         setRecentArrivals((prev) => {
           const filtered = prev.filter((item) => item.guestId !== parsed.guestId);
-          return [parsed, ...filtered].slice(0, 5);
+          return [parsed, ...filtered].slice(0, recentCount);
         });
 
         if (soundEnabled) playWelcomeChime();
@@ -154,7 +213,7 @@ export default function WelcomeScreenClient({
         if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
         spotlightTimerRef.current = setTimeout(() => {
           if (active) setActiveGuest(null);
-        }, 8000);
+        }, spotlightMs);
       } catch {
         // Payload non-JSON / heartbeat diabaikan
       }
@@ -169,7 +228,7 @@ export default function WelcomeScreenClient({
       es.close();
       if (spotlightTimerRef.current) clearTimeout(spotlightTimerRef.current);
     };
-  }, [invitationId, soundEnabled, playWelcomeChime]);
+  }, [invitationId, soundEnabled, playWelcomeChime, preview, spotlightMs, recentCount]);
 
   const toggleFullscreen = async () => {
     try {
@@ -185,27 +244,30 @@ export default function WelcomeScreenClient({
 
   return (
     <div
-      className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between relative overflow-hidden select-none"
-      style={{ colorScheme: "dark" }}
+      className="min-h-screen bg-[var(--w-bg)] text-stone-100 flex flex-col justify-between relative overflow-hidden select-none"
+      style={rootStyle}
     >
       {/* Ambient Radial Highlights */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full bg-amber-500/10 blur-[120px]" />
-        <div className="absolute -bottom-40 right-1/4 w-[520px] h-[520px] rounded-full bg-amber-700/10 blur-[140px]" />
+        {backdrop && (
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${backdrop}")`, opacity: spec.backgroundImage?.opacity ?? 0.3 }} />
+        )}
+        <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full bg-[color-mix(in_oklab,var(--w-glow)_10%,transparent)] blur-[120px]" />
+        <div className="absolute -bottom-40 right-1/4 w-[520px] h-[520px] rounded-full bg-[color-mix(in_oklab,var(--w-glow-deep)_10%,transparent)] blur-[140px]" />
       </div>
 
       {/* Header */}
-      <header className="relative z-10 px-6 sm:px-10 py-5 border-b border-stone-800/80 flex items-center justify-between bg-stone-950/70 backdrop-blur-md">
+      <header className="relative z-10 px-6 sm:px-10 py-5 border-b border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] flex items-center justify-between bg-[color-mix(in_oklab,var(--w-bg)_70%,transparent)] backdrop-blur-md">
         <div className="flex items-center gap-3">
           <BrandLogo size="sm" showName brandName={platformName || "Layar Sapa"} />
         </div>
 
-        <div className="hidden md:flex items-center gap-3 text-xs uppercase tracking-[0.25em] text-amber-300/90 font-semibold">
-          <span>Layar Sapa Kehadiran</span>
+        <div className="hidden md:flex items-center gap-3 text-xs uppercase tracking-[0.25em] text-[color-mix(in_oklab,var(--w-accent)_90%,transparent)] font-semibold">
+          {texts.headerLabel && <span>{texts.headerLabel}</span>}
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-900 border border-stone-800 text-xs font-medium">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--w-panel)] border border-[var(--w-border)] text-xs font-medium">
             <span
               className={`w-2 h-2 rounded-full ${
                 connStatus === "LIVE"
@@ -227,8 +289,8 @@ export default function WelcomeScreenClient({
             aria-label={soundEnabled ? "Matikan Nada Sapa" : "Aktifkan Nada Sapa"}
             className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
               soundEnabled
-                ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                : "bg-stone-900 border-stone-800 text-stone-400 hover:text-white"
+                ? "bg-[color-mix(in_oklab,var(--w-glow)_20%,transparent)] border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] text-[var(--w-accent)]"
+                : "bg-[var(--w-panel)] border-[var(--w-border)] text-stone-400 hover:text-white"
             }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -245,7 +307,7 @@ export default function WelcomeScreenClient({
             onClick={toggleFullscreen}
             title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh TV"}
             aria-label={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh TV"}
-            className="w-9 h-9 rounded-xl bg-stone-900 border border-stone-800 text-stone-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[var(--w-panel)] border border-[var(--w-border)] text-stone-300 hover:text-white flex items-center justify-center transition cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0 0l-5-5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
@@ -257,7 +319,7 @@ export default function WelcomeScreenClient({
             onClick={() => onLockRef.current?.()}
             title="Kunci Layar Sapa"
             aria-label="Kunci Layar Sapa"
-            className="w-9 h-9 rounded-xl bg-stone-900 border border-stone-800 text-amber-400 hover:bg-stone-800 flex items-center justify-center transition cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[var(--w-panel)] border border-[var(--w-border)] text-[var(--w-accent)] hover:bg-[var(--w-border)] flex items-center justify-center transition cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -269,31 +331,33 @@ export default function WelcomeScreenClient({
       {/* Center Stage */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10">
         {activeGuest ? (
-          <div className="w-full max-w-4xl rounded-3xl bg-gradient-to-b from-stone-900/95 to-stone-900/75 border border-amber-500/40 shadow-[0_0_80px_rgba(245,158,11,0.12)] px-8 py-12 sm:p-16 text-center transition-all duration-300">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-[0.2em] mb-6">
-              <span>Selamat Datang</span>
+          <div className="w-full max-w-4xl rounded-3xl bg-gradient-to-b from-[color-mix(in_oklab,var(--w-panel)_95%,transparent)] to-[color-mix(in_oklab,var(--w-panel)_75%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)] px-8 py-12 sm:p-16 text-center transition-all duration-300">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[color-mix(in_oklab,var(--w-glow)_15%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] text-[var(--w-accent)] text-xs font-bold uppercase tracking-[0.2em] mb-6">
+              <span>{texts.spotlightLabel}</span>
             </div>
 
-            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-tight mb-6">
+            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold text-[var(--w-heading)] tracking-tight leading-tight mb-6" style={headingFont}>
               {activeGuest.name}
             </h1>
 
             <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
-              <span className="px-4 py-1.5 rounded-full bg-stone-800 border border-stone-700 text-amber-200 text-xs font-bold uppercase tracking-widest">
+              <span className="px-4 py-1.5 rounded-full bg-[var(--w-border)] border border-stone-700 text-[var(--w-accent)] text-xs font-bold uppercase tracking-widest">
                 {activeGuest.category || "TAMU"}
               </span>
               {activeGuest.sessionInfo && (
-                <span className="px-4 py-1.5 rounded-full bg-stone-800 border border-stone-700 text-stone-300 text-xs font-medium">
+                <span className="px-4 py-1.5 rounded-full bg-[var(--w-border)] border border-stone-700 text-stone-300 text-xs font-medium">
                   {activeGuest.sessionInfo}
                 </span>
               )}
             </div>
 
-            <div className="inline-flex flex-col items-center px-8 py-4 rounded-2xl bg-stone-950/80 border border-stone-800">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-stone-400 font-semibold mb-1">
-                Lokasi Tempat Duduk
-              </span>
-              <span className="text-2xl sm:text-3xl font-bold text-amber-300">
+            <div className="inline-flex flex-col items-center px-8 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-bg)_80%,transparent)] border border-[var(--w-border)]">
+              {texts.seatLabel && (
+                <span className="text-[11px] uppercase tracking-[0.2em] text-stone-400 font-semibold mb-1">
+                  {texts.seatLabel}
+                </span>
+              )}
+              <span className="text-2xl sm:text-3xl font-bold text-[var(--w-accent)]">
                 {tableLabel(activeGuest.tableNumber)}
               </span>
             </div>
@@ -301,57 +365,73 @@ export default function WelcomeScreenClient({
         ) : (
           <div className="w-full max-w-3xl text-center space-y-6">
             {clientInitials && (
-              <div className="w-24 h-24 rounded-full bg-stone-900 border border-amber-500/30 flex items-center justify-center mx-auto font-serif text-3xl text-amber-300 shadow-lg">
+              <div className="w-24 h-24 rounded-full bg-[var(--w-panel)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] flex items-center justify-center mx-auto font-serif text-3xl text-[var(--w-accent)] shadow-lg">
                 {clientInitials}
               </div>
             )}
-            <p className="text-xs uppercase tracking-[0.3em] text-amber-400/80 font-semibold">
-              Selamat Datang di Acara
-            </p>
-            <h1 className="font-serif text-4xl sm:text-6xl font-bold text-white tracking-tight leading-tight">
+            {texts.idleGreeting && (
+              <p className="text-xs uppercase tracking-[0.3em] text-[color-mix(in_oklab,var(--w-accent)_80%,transparent)] font-semibold">
+                {texts.idleGreeting}
+              </p>
+            )}
+            <h1 className="font-serif text-4xl sm:text-6xl font-bold text-[var(--w-heading)] tracking-tight leading-tight" style={headingFont}>
               {clientNames || "Tamu Undangan"}
             </h1>
-            <p className="text-sm sm:text-base text-stone-400 max-w-lg mx-auto">
-              Silakan pindai QR Code pada meja penerima tamu untuk konfirmasi kehadiran dan lokasi tempat duduk Anda.
-            </p>
+            {texts.idleInstruction && (
+              <p className="text-sm sm:text-base text-stone-400 max-w-lg mx-auto">
+                {texts.idleInstruction}
+              </p>
+            )}
 
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-              <div className="px-6 py-4 rounded-2xl bg-stone-900/90 border border-stone-800 min-w-[160px]">
-                <div className="text-3xl font-bold text-white">{checkedInCount}</div>
-                <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">
-                  Tamu Hadir {totalGuestsCount > 0 ? `/ ${totalGuestsCount}` : ""}
-                </div>
+            {(behavior.showCounter || behavior.showClock) && (
+              <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+                {behavior.showCounter && (
+                  <div className="px-6 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-panel)_90%,transparent)] border border-[var(--w-border)] min-w-[160px]">
+                    <div className="text-3xl font-bold text-[var(--w-heading)]">{checkedInCount}</div>
+                    <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">
+                      Tamu Hadir {totalGuestsCount > 0 ? `/ ${totalGuestsCount}` : ""}
+                    </div>
+                  </div>
+                )}
+                {behavior.showClock && (
+                  <div className="px-6 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-panel)_90%,transparent)] border border-[var(--w-border)] min-w-[160px]">
+                    <div className="text-3xl font-mono font-bold text-[var(--w-accent)]">{currentTime || "--:--:--"}</div>
+                    <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">Waktu Lokal</div>
+                  </div>
+                )}
               </div>
-              <div className="px-6 py-4 rounded-2xl bg-stone-900/90 border border-stone-800 min-w-[160px]">
-                <div className="text-3xl font-mono font-bold text-amber-300">{currentTime || "--:--:--"}</div>
-                <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">Waktu Lokal</div>
-              </div>
-            </div>
+            )}
           </div>
         )}
       </main>
 
       {/* Footer Recent Arrivals Ticker */}
-      <footer className="relative z-10 px-6 sm:px-10 py-4 border-t border-stone-800/80 bg-stone-950/80 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="relative z-10 px-6 sm:px-10 py-4 border-t border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] bg-[color-mix(in_oklab,var(--w-bg)_80%,transparent)] backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3 overflow-x-auto max-w-full">
-          <span className="text-[11px] uppercase tracking-wider text-stone-500 font-semibold shrink-0">
-            Kehadiran Terbaru:
-          </span>
-          {recentArrivals.length === 0 ? (
-            <span className="text-xs text-stone-500">Menunggu tamu pertama check-in...</span>
-          ) : (
-            recentArrivals.map((guest) => (
-              <span
-                key={guest.guestId}
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone-900 border border-stone-800 text-xs text-stone-200 shrink-0"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span className="font-semibold">{guest.name}</span>
-                {guest.tableNumber && (
-                  <span className="text-stone-400 text-[11px]">({tableLabel(guest.tableNumber)})</span>
-                )}
-              </span>
-            ))
+          {behavior.showRecent && (
+            <>
+              {texts.recentLabel && (
+                <span className="text-[11px] uppercase tracking-wider text-stone-500 font-semibold shrink-0">
+                  {texts.recentLabel}
+                </span>
+              )}
+              {recentArrivals.length === 0 ? (
+                <span className="text-xs text-stone-500">Menunggu tamu pertama check-in...</span>
+              ) : (
+                recentArrivals.slice(0, recentCount).map((guest) => (
+                  <span
+                    key={guest.guestId}
+                    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--w-panel)] border border-[var(--w-border)] text-xs text-stone-200 shrink-0"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span className="font-semibold">{guest.name}</span>
+                    {guest.tableNumber && (
+                      <span className="text-stone-400 text-[11px]">({tableLabel(guest.tableNumber)})</span>
+                    )}
+                  </span>
+                ))
+              )}
+            </>
           )}
         </div>
 

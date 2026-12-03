@@ -23,6 +23,7 @@ import { useClientInvitation } from "@/components/client/ClientInvitationContext
 import { AccountPasswordCard } from "@/components/client/AccountPasswordCard";
 import { PublishLaunchpadSection } from "@/components/client/settings/PublishLaunchpadSection";
 import { TechnicalSettingsSection } from "@/components/client/settings/TechnicalSettingsSection";
+import WelcomeScreenPicker from "@/components/client/settings/WelcomeScreenPicker";
 export default function SettingsPage() {
   const feedback = useFeedback();
   const router = useRouter();
@@ -765,6 +766,8 @@ export default function SettingsPage() {
 
       <PublishLaunchpadSection ctx={settingsCtx} />
       <TechnicalSettingsSection ctx={settingsCtx} />
+
+      {hasQrCheckin && invitation && <WelcomeScreenPicker invitation={invitation} onSaved={setInvitation} />}
 
       <AccountPasswordCard />
 

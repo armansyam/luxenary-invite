@@ -8,15 +8,24 @@ import type { Prisma } from "@prisma/client";
 import { FILTER_KEY_PATTERN } from "@/lib/filmLookSchema";
 import { DEFAULT_CARD_TEMPLATE_KEY, parseTableCardSpec, type TableCardSpec } from "@/lib/tableCard/spec";
 import { DEFAULT_OPENING_TEMPLATE_KEY, parseOpeningSpec, type OpeningSpec } from "@/lib/openingTemplate/spec";
+import { DEFAULT_WELCOME_TEMPLATE_KEY, parseWelcomeSpec, type WelcomeSpec } from "@/lib/welcomeTemplate/spec";
 
-export const TEMPLATE_KINDS = ["TABLE_QR", "OPENING"] as const;
+export const TEMPLATE_KINDS = ["TABLE_QR", "OPENING", "WELCOME"] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
-type SpecOf<K extends TemplateKind> = K extends "OPENING" ? OpeningSpec : TableCardSpec;
+type SpecOf<K extends TemplateKind> = K extends "OPENING" ? OpeningSpec : K extends "WELCOME" ? WelcomeSpec : TableCardSpec;
 
 const KIND = {
   TABLE_QR: { parse: parseTableCardSpec, defaultKey: DEFAULT_CARD_TEMPLATE_KEY, label: "kartu" },
   OPENING: { parse: parseOpeningSpec, defaultKey: DEFAULT_OPENING_TEMPLATE_KEY, label: "layar pembuka" },
+  WELCOME: { parse: parseWelcomeSpec, defaultKey: DEFAULT_WELCOME_TEMPLATE_KEY, label: "layar sapa" },
 } as const;
+
+/** Kolom featureSettings tempat undangan menyimpan pilihan template per jenis. */
+export const TEMPLATE_FIELD: Record<TemplateKind, "memoriesCardLayout" | "memoriesOpeningLayout" | "welcomeScreenLayout"> = {
+  TABLE_QR: "memoriesCardLayout",
+  OPENING: "memoriesOpeningLayout",
+  WELCOME: "welcomeScreenLayout",
+};
 
 export const defaultTemplateKey = (kind: TemplateKind): string => KIND[kind].defaultKey;
 export const isTemplateKind = (value: unknown): value is TemplateKind => TEMPLATE_KINDS.includes(value as TemplateKind);
@@ -158,6 +167,12 @@ export async function cardTemplateUsage(kind: TemplateKind = "TABLE_QR"): Promis
   const rows = kind === "OPENING"
     ? await prisma.$queryRaw<Array<{ key: string; total: bigint }>>`
         SELECT COALESCE("featureSettings"->>'memoriesOpeningLayout', ${DEFAULT_OPENING_TEMPLATE_KEY}) AS key, COUNT(*) AS total
+        FROM invitations
+        WHERE status NOT IN ('ARCHIVED', 'TAKEN_DOWN')
+        GROUP BY 1`
+    : kind === "WELCOME"
+    ? await prisma.$queryRaw<Array<{ key: string; total: bigint }>>`
+        SELECT COALESCE("featureSettings"->>'welcomeScreenLayout', ${DEFAULT_WELCOME_TEMPLATE_KEY}) AS key, COUNT(*) AS total
         FROM invitations
         WHERE status NOT IN ('ARCHIVED', 'TAKEN_DOWN')
         GROUP BY 1`
