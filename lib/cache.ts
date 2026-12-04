@@ -117,16 +117,17 @@ export const portfolioListCache =
 export const portfolioExistsCache =
   global.portfolioExistsCache ?? new BoundedMemoryCache<boolean>(500, 300_000); // 5 menit TTL untuk HeadObject portofolio R2
 
-if (process.env.NODE_ENV !== "production") {
-  global.masterTemplateCache = masterTemplateCache;
-  global.publishedHtmlCache = publishedHtmlCache;
-  global.invitationLookupCache = invitationLookupCache;
-  global.customDomainResolutionCache = customDomainResolutionCache;
-  global.renderVersionCache = renderVersionCache;
-  global.portfolioHtmlCache = portfolioHtmlCache;
-  global.portfolioListCache = portfolioListCache;
-  global.portfolioExistsCache = portfolioExistsCache;
-}
+// Juga di produksi: Turbopack dapat menyalin modul ini ke beberapa chunk server, dan invalidasi lintas worker
+// (clearLocalInvitationLookup via LISTEN/NOTIFY) hanya membersihkan cache yang dipakai rute bila semua salinan berbagi
+// objek yang sama.
+global.masterTemplateCache = masterTemplateCache;
+global.publishedHtmlCache = publishedHtmlCache;
+global.invitationLookupCache = invitationLookupCache;
+global.customDomainResolutionCache = customDomainResolutionCache;
+global.renderVersionCache = renderVersionCache;
+global.portfolioHtmlCache = portfolioHtmlCache;
+global.portfolioListCache = portfolioListCache;
+global.portfolioExistsCache = portfolioExistsCache;
 
 /**
  * Hapus entri cache lookup L1 lokal (proses ini saja) secara selektif tanpa mengosongkan seluruh custom domain klien lain.

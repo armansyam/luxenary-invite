@@ -366,7 +366,7 @@ Luxenary-Invite/
 │   ├── gatewayRegistry.ts & gateways/ # Payment gateway 2-arah Midtrans
 │   ├── paymentEvents.ts       # Lazy PG LISTEN/NOTIFY bus pembayaran anti self-echo
 │   ├── rateLimit.ts           # Rate limiter PostgreSQL lintas worker PM2 (rateLimitDb)
-│   ├── sseEmitter.ts          # SSE emitter real-time (memories, welcome TV, cache_invalidate)
+│   ├── sseEmitter.ts          # SSE emitter real-time (memories, welcome TV, cache_invalidate; satu emitter per proses via globalThis)
 │   └── videoOptimizer.ts      # FFmpeg H.264 auto-trim 20s seamless loop
 ├── themes/
 │   ├── _blueprints/           # 3 Blueprint mandiri per mode (wedding, personal, event)

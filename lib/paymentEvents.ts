@@ -15,17 +15,14 @@ import { logger } from "./logger";
 declare global {
   var paymentEmitter: EventEmitter | undefined;
   var pgSubscriberClient: Client | undefined;
-}
-
-const paymentEmitter: EventEmitter = global.paymentEmitter ?? new EventEmitter();
-paymentEmitter.setMaxListeners(200);
-
-if (process.env.NODE_ENV !== "production") {
-  global.paymentEmitter = paymentEmitter;
+  var paymentInstanceId: string | undefined;
+  var paymentSubscribing: boolean | undefined;
 }
 
 const PG_CHANNEL = "payment_events";
-const INSTANCE_ID = randomUUID();
+// Build produksi (Turbopack) dapat menyalin modul ini ke beberapa chunk server. Id proses, status subscriber, dan
+// emitter disimpan di globalThis agar rute webhook dan rute SSE dalam satu proses memakai emitter yang sama.
+const INSTANCE_ID: string = (global.paymentInstanceId ??= randomUUID());
 
 interface PaymentEventPayload {
   status: string;
@@ -35,8 +32,6 @@ interface PaymentEventPayload {
   [key: string]: unknown;
 }
 
-let isSubscribing = false;
-
 function scheduleReconnect() {
   const timer = setTimeout(setupPgSubscriber, 5000);
   timer.unref?.();
@@ -45,17 +40,17 @@ function scheduleReconnect() {
 export function setupPgSubscriber() {
   if (typeof window !== "undefined") return;
   if (process.env.NEXT_PHASE === "phase-production-build") return;
-  if (global.pgSubscriberClient || isSubscribing) return;
+  if (global.pgSubscriberClient || global.paymentSubscribing) return;
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) return;
 
-  isSubscribing = true;
+  global.paymentSubscribing = true;
   const client = new Client({ connectionString });
 
   client
     .connect()
     .then(async () => {
-      isSubscribing = false;
+      global.paymentSubscribing = false;
       global.pgSubscriberClient = client;
 
       client.on("notification", (msg) => {
@@ -65,7 +60,7 @@ export function setupPgSubscriber() {
           if (origin && origin === INSTANCE_ID) return;
           if (orderId && data) {
             // Emit secara lokal di instance ini dengan flag _fromPg agar tidak re-broadcast
-            originalEmit(orderId, { ...data, _fromPg: true });
+            EventEmitter.prototype.emit.call(paymentEmitter, orderId, { ...data, _fromPg: true });
           }
         } catch (err) {
           logger.error("PaymentEvents", "Notifikasi PostgreSQL tidak dapat diurai", err);
@@ -75,20 +70,20 @@ export function setupPgSubscriber() {
       client.on("error", (err) => {
         logger.error("PaymentEvents", "Subscriber PostgreSQL terputus; menyambung ulang dalam 5 detik", err);
         global.pgSubscriberClient = undefined;
-        isSubscribing = false;
+        global.paymentSubscribing = false;
         scheduleReconnect();
       });
 
       client.on("end", () => {
         global.pgSubscriberClient = undefined;
-        isSubscribing = false;
+        global.paymentSubscribing = false;
         scheduleReconnect();
       });
 
       await client.query(`LISTEN ${PG_CHANNEL}`);
     })
     .catch((err) => {
-      isSubscribing = false;
+      global.paymentSubscribing = false;
       logger.error("PaymentEvents", "Subscriber PostgreSQL gagal tersambung; mencoba ulang dalam 5 detik", err);
       scheduleReconnect();
     });
@@ -106,31 +101,39 @@ async function broadcastToPostgres(orderId: string, data: PaymentEventPayload) {
   }
 }
 
-// Simpan referensi bawaan
-const originalEmit = paymentEmitter.emit.bind(paymentEmitter);
-const originalOn = paymentEmitter.on.bind(paymentEmitter);
-const originalOnce = paymentEmitter.once.bind(paymentEmitter);
+/**
+ * Emitter dibuat dan ditambal sekali per proses. Tambalan memanggil `EventEmitter.prototype` langsung, bukan metode
+ * yang sedang terpasang, sehingga salinan modul lain tidak bisa menambal di atas tambalan (siaran ganda).
+ */
+function createPaymentEmitter(): EventEmitter {
+  const emitter = new EventEmitter();
+  emitter.setMaxListeners(200);
 
-// Aktifkan bridge LISTEN secara malas (lazy) saat listener SSE pertama dipasang agar tidak membuka koneksi saat `next build`
-paymentEmitter.on = function (event: string | symbol, listener: (...args: unknown[]) => void) {
-  setupPgSubscriber();
-  return originalOn(event, listener);
-};
+  // Aktifkan bridge LISTEN secara malas (lazy) saat listener SSE pertama dipasang agar tidak membuka koneksi saat `next build`
+  emitter.on = function (event: string | symbol, listener: (...args: unknown[]) => void) {
+    setupPgSubscriber();
+    return EventEmitter.prototype.on.call(emitter, event, listener);
+  };
 
-paymentEmitter.once = function (event: string | symbol, listener: (...args: unknown[]) => void) {
-  setupPgSubscriber();
-  return originalOnce(event, listener);
-};
+  emitter.once = function (event: string | symbol, listener: (...args: unknown[]) => void) {
+    setupPgSubscriber();
+    return EventEmitter.prototype.once.call(emitter, event, listener);
+  };
 
-// Intersep emit untuk otomatis broadcast cross-process jika bukan berasal dari PG
-paymentEmitter.emit = function (event: string | symbol, ...args: unknown[]): boolean {
-  const data = args[0] as PaymentEventPayload | undefined;
+  // Intersep emit untuk otomatis broadcast cross-process jika bukan berasal dari PG
+  emitter.emit = function (event: string | symbol, ...args: unknown[]): boolean {
+    const data = args[0] as PaymentEventPayload | undefined;
 
-  if (typeof event === "string" && (!data || !data._fromPg)) {
-    broadcastToPostgres(event, data || { status: "UNKNOWN" });
-  }
+    if (typeof event === "string" && (!data || !data._fromPg)) {
+      broadcastToPostgres(event, data || { status: "UNKNOWN" });
+    }
 
-  return originalEmit(event, ...args);
-};
+    return EventEmitter.prototype.emit.call(emitter, event, ...args);
+  };
+
+  return emitter;
+}
+
+const paymentEmitter: EventEmitter = (global.paymentEmitter ??= createPaymentEmitter());
 
 export { paymentEmitter };
