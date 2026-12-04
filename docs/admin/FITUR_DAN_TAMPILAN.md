@@ -2,6 +2,8 @@
 
 Tab **Fitur & Tampilan** di Control Panel (`/admin?tab=features`, `components/admin/features/AdminFeaturesTab.tsx`) mengatur tampilan fitur kamera tamu dan resepsionis. Isinya dicocokkan dengan kode pada 4 Desember 2026.
 
+Tab ini dibagi menjadi 4 sub-tab: **Filter Kamera**, **Layar Pembuka**, **Kartu Meja QR**, dan **Layar Sapa TV**. Hanya editor sub-tab yang dipilih yang dimuat. Pilihan diingat di URL (`?tab=features&sub=filters|opening|card|welcome`, bisa dibagikan sebagai tautan) dan di localStorage peramban admin.
+
 ## Hak akses
 
 - Modul izin `features` (`lib/adminPermissions.ts`). Bawaan untuk `SUPER_ADMIN` dan `ADMIN`; bisa dicentang per akun di **Tim & Akses**. Semua rute di bawah memakai `requireAdminModule("features")`; tanpa sesi 401, tanpa modul 403.

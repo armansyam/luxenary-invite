@@ -171,6 +171,7 @@ const VALID_ADMIN_TABS = [
   "portfolio",
   "custom_domains",
   "themes",
+  "features",
   "marketing",
   "mcp",
   "settings",
@@ -342,7 +343,8 @@ export default function AdminPage() {
       if (activeTab === "settings") {
         localStorage.setItem("lux_admin_settings_subtab", activeSettingsTab);
         params.set("sub", activeSettingsTab);
-      } else {
+      } else if (activeTab !== "features") {
+        // Tab Fitur & Tampilan menulis sub-tabnya sendiri (AdminFeaturesTab).
         params.delete("sub");
       }
 
