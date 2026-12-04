@@ -9,7 +9,7 @@
 2. **Angka bertanggal adalah angka lama.** Butir atau seksi yang bertanggal atau berversi (mis. "(19 Nov)", "v6.0.1", "39 tema") menggambarkan keadaan pada saat itu. Angka terkini hanya ada di bagian Kontrak di bawah. Sebelum memakai angka, hitung ulang:
    ```bash
    find app/api -name route.ts | wc -l                                   # rute API (150)
-   ls -d prisma/migrations/*/ | wc -l                                    # migrasi (52)
+   ls -d prisma/migrations/*/ | wc -l                                    # migrasi (53)
    grep -c '^model ' prisma/schema.prisma; grep -c '^enum ' prisma/schema.prisma   # model (33), enum (18)
    find themes -path themes/_blueprints -prune -o -name '*.html' -print | wc -l    # tema master (81)
    ```
@@ -42,7 +42,7 @@
    - Master tulisan tangan (*handcrafted*) berdiri sendiri tanpa `parentTheme`, dilindungi dari overwrite (HTTP 409 di Theme Builder), dapat disunting lewat **Editor Master** (`/admin/master-editor`), atau disalin ke **Theme Builder Unlimited 3.0** (`?from=<id>`).
 5. **Routing, Skema DB Bersih Tanpa Tambalan, Modularisasi v1.1.0, & Ketahanan Runtime:**
    - Edge/Request proxy Next.js 16 berada di [`proxy.ts`](../proxy.ts) (BUKAN `middleware.ts`), menangani custom domain, subdomain `*.luxvite.id`, Strict Subdomain Isolation Guard, dan CSP berbasis nonce.
-   - Database PostgreSQL 17 via Prisma 7 (`prisma/schema.prisma`, **52 migrasi kronologis**): **33 model** (termasuk `McpApiKey`, `GuestMemoryMessage`, `CameraFilterPreset`, dan `CardTemplate`), **18 enum** (termasuk `MediaSlot` 11 nilai dengan `PROFILE_PHOTO` & `EVENT_PHOTO`), 0 kolom warisan (`User.googleId`, `User.avatarUrl`, `Invitation.liveStreamUrl` sudah di-drop via `20261122230000_schema_hardening_and_drop_legacy`), `InvitationDraft.eventType` bertipe enum `EventType`, unique index case-insensitive email mitra, 5 `CHECK` constraint tabel baru, dan indeks query panas.
+   - Database PostgreSQL 17 via Prisma 7 (`prisma/schema.prisma`, **53 migrasi kronologis**): **33 model** (termasuk `McpApiKey`, `GuestMemoryMessage`, `CameraFilterPreset`, dan `CardTemplate`), **18 enum** (termasuk `MediaSlot` 11 nilai dengan `PROFILE_PHOTO` & `EVENT_PHOTO`), 0 kolom warisan (`User.googleId`, `User.avatarUrl`, `Invitation.liveStreamUrl` sudah di-drop via `20261122230000_schema_hardening_and_drop_legacy`), `InvitationDraft.eventType` bertipe enum `EventType`, unique index case-insensitive email mitra, 5 `CHECK` constraint tabel baru, dan indeks query panas.
    - **API, Remote MCP Server & Arsitektur Modular:** **150 route handlers** di `app/api/` (136 memakai `routeError`/`forwardException`; 14 sisanya SSE, health, NextAuth, dan utilitas yang menangani galatnya sendiri), **Remote MCP Server** native di `POST /api/mcp` (Streamable HTTP JSON-RPC 2.0 stateless, Bearer API Key ter-hash SHA-256 dengan 8 scope granular, 15 tools (termasuk kupon tim pemasaran AI dan batas anti-rugi yang ditetapkan Finance di dalam batas keras CEO) + 19 MCP Resources dokumentasi, khusus apex domain via `proxy.ts`, dikelola di Tab Utama **`MCP & AI`** khusus `SUPER_ADMIN`), halaman error native Next.js (`app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`), invalidasi cache L1 lintas worker PM2 via PostgreSQL `LISTEN/NOTIFY` (`cache_invalidate`), rate limit resepsionis sadar Wi-Fi gedung (`300/menit/IP + 300/menit/undangan`), serta modul kode yang telah dipecah rapi (`components/client/{studio,settings,moments,guests}/`, `components/admin/{settings,demoStudio,marketing}/`, `components/partner/`, `lib/themeEngine/`, `lib/renderTemplate/`, `lib/mcp/`).
    - Piring draf undangan disimpan di tabel DB `invitation_drafts`; HTML terbit statis disimpan di disk & Cloudflare R2; Portofolio adalah *full static clone* independen.
 6. **Infrastruktur Produksi VPS & Alerting:**
@@ -115,7 +115,7 @@
 
 | Modul | Dokumen Spesifikasi | Ruang Lingkup & Deskripsi |
 |:---:|---|---|
-| **DB** | [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) | **Kamus Data & Skema PostgreSQL**: ERD, **33 model Prisma**, **18 enum** (`EventType` 3 nilai, `MediaSlot` 11 nilai), 52 migrasi, `McpApiKey`, `GuestMemoryMessage`, CHECK constraints, indeks panas & state machine. |
+| **DB** | [DATABASE_SCHEMA_DAN_RELASI.md](../docs/DATABASE_SCHEMA_DAN_RELASI.md) | **Kamus Data & Skema PostgreSQL**: ERD, **33 model Prisma**, **18 enum** (`EventType` 3 nilai, `MediaSlot` 11 nilai), 53 migrasi, `McpApiKey`, `GuestMemoryMessage`, CHECK constraints, indeks panas & state machine. |
 | **API** | [API_REFERENCE.md](../docs/API_REFERENCE.md) | **Katalog API & Remote MCP**: Referensi **150 rute** REST/SSE/Webhook/MCP (Auth OTP, Publik, Resepsionis, Klien, Mitra, Pembayaran, Admin, Cron, dan `POST /api/mcp`). |
 | **Theme** | [PANDUAN_PEMBUATAN_TEMA_BARU.md](../docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) | **Theme Developer Guide**: Struktur 3 mode (`wedding`, `personal`, `event`), kamus token `{{token}}`, `:root` tokenisasi CSS, dan registrasi tema. |
 | **Engine Test** | [PENGUJIAN_THEME_ENGINE.md](../docs/PENGUJIAN_THEME_ENGINE.md) | **Matriks Pengujian Mesin Tema**: Cakupan pengujian 81 master tema, 3 mode, live edit, dan kontrak audit engine. |
