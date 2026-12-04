@@ -39,35 +39,34 @@ export interface GuestCheckinEvent {
 }
 
 const PG_CHANNEL = "sse_events";
-const INSTANCE_ID = randomUUID();
 
 declare global {
   var sseEmitter: EventEmitter | undefined;
   var sseBridgeClient: Client | undefined;
+  var sseInstanceId: string | undefined;
+  var sseBridgeStarting: boolean | undefined;
 }
 
-export const sseEmitter: EventEmitter = global.sseEmitter ?? new EventEmitter();
+// Build produksi (Turbopack) dapat menyalin modul ini ke beberapa chunk server, masing-masing dengan lingkup modul
+// sendiri. Emitter, id proses, dan status jembatan disimpan di globalThis agar semua salinan dalam satu proses memakai
+// satu emitter dan satu koneksi LISTEN; tanpa ini rute scan memancarkan ke emitter yang tidak didengar rute SSE.
+export const sseEmitter: EventEmitter = (global.sseEmitter ??= new EventEmitter());
 sseEmitter.setMaxListeners(200);
-
-if (process.env.NODE_ENV !== "production") {
-  global.sseEmitter = sseEmitter;
-}
-
-let isStartingBridge = false;
+const INSTANCE_ID: string = (global.sseInstanceId ??= randomUUID());
 
 /** Mulai mendengarkan event dari proses lain. Idempotent; dipanggil saat stream SSE pertama dibuka. */
 export function startSseBridge(): void {
   if (process.env.NEXT_PHASE === "phase-production-build") return;
-  if (global.sseBridgeClient || isStartingBridge) return;
+  if (global.sseBridgeClient || global.sseBridgeStarting) return;
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) return;
 
-  isStartingBridge = true;
+  global.sseBridgeStarting = true;
   const client = new Client({ connectionString });
 
   const retry = () => {
     global.sseBridgeClient = undefined;
-    isStartingBridge = false;
+    global.sseBridgeStarting = false;
     const timer = setTimeout(startSseBridge, 5000);
     timer.unref?.();
   };
@@ -75,7 +74,7 @@ export function startSseBridge(): void {
   client
     .connect()
     .then(async () => {
-      isStartingBridge = false;
+      global.sseBridgeStarting = false;
       global.sseBridgeClient = client;
 
       client.on("notification", (msg) => {
