@@ -35,6 +35,24 @@ Aturan yang sama untuk ketiganya:
 - **Pratinjau** memakai komponen yang sama dengan halaman tamu: kanvas PNG kartu (`lib/tableCard/render.ts`), layar pembuka (`components/openingTemplate/OpeningPreview.tsx`), dan layar sapa (`components/welcomeTemplate/WelcomePreview.tsx`).
 - Rute: `GET/POST /api/admin/card-templates` (`?kind=` / body `kind`), `PATCH/DELETE /api/admin/card-templates/{id}`; rute klien `GET /api/client/invitations/{id}/card-templates?kind=`.
 
+### Template siap pakai (luxury)
+
+Selain template bawaan, tersedia 9 template siap pakai bergaya luxury tanpa ornamen (migrasi `20261205090000_add_luxury_templates`). Statusnya aktif dan **bukan** template bawaan, jadi bisa langsung diubah, dinonaktifkan, atau dihapus selama belum dipakai undangan.
+
+| Jenis | Key | Nama | Ciri |
+|---|---|---|---|
+| Layar Pembuka | `lux_ivory_noir` | Ivory Noir | Foto + judul, latar ivory, nama serif hitam, aksen perunggu |
+| Layar Pembuka | `lux_noir_champagne` | Noir Champagne | Foto penuh layar diredupkan, nama krem champagne |
+| Layar Pembuka | `lux_champagne_frame` | Champagne Frame | Bingkai foto lurus di atas latar champagne |
+| Kartu Meja QR | `lux_card_ivory_noir` | Ivory Noir | Ivory, garis tepi hitam tipis, nama Cormorant Garamond |
+| Kartu Meja QR | `lux_card_noir_champagne` | Noir Champagne | Hitam pekat, garis tepi champagne, nama Playfair Display |
+| Kartu Meja QR | `lux_card_champagne` | Champagne Minimal | Latar champagne tanpa garis tepi, nama Cinzel |
+| Layar Sapa TV | `lux_tv_noir_champagne` | Noir Champagne | Hitam pekat, aksen champagne, tanpa jam |
+| Layar Sapa TV | `lux_tv_midnight_sapphire` | Midnight Sapphire | Biru malam, aksen emas pudar, nama Cinzel |
+| Layar Sapa TV | `lux_tv_emerald_noir` | Emerald Noir | Zamrud gelap, aksen emas, nama Cormorant Garamond |
+
+Layar Sapa TV sebaiknya tetap berlatar gelap: teks bingkai layar (tombol, jam, label kehadiran) dirancang untuk latar gelap dan tidak ikut warna template.
+
 ### Yang diatur per jenis
 
 - **Layar Pembuka:** struktur (foto + judul, foto penuh layar, bingkai polaroid; struktur juga menentukan gaya layar kamera), 7 warna, font nama, teks atas, subjudul, tombol, petunjuk, teks bawah, bentuk foto (rasio, sudut, kemiringan, sepia, kecerahan), gambar latar, dan palet kamera/galeri (8 warna). Kalimat petunjuk yang disimpan klien menggantikan teks petunjuk template.
@@ -43,4 +61,4 @@ Aturan yang sama untuk ketiganya:
 
 ## Riwayat
 
-Butir 119–126 di [SYSTEM_ARCHITECTURE.md](../SYSTEM_ARCHITECTURE.md) mencatat setiap tahap (preset filter di database, LUT, hapus batasan paket, foto uji sendiri, builder kartu, layar pembuka, layar sapa) beserta bukti pengujiannya.
+Butir 119–127 di [SYSTEM_ARCHITECTURE.md](../SYSTEM_ARCHITECTURE.md) mencatat setiap tahap (preset filter di database, LUT, hapus batasan paket, foto uji sendiri, builder kartu, layar pembuka, layar sapa, template siap pakai luxury) beserta bukti pengujiannya.
