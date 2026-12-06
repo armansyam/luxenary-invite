@@ -318,8 +318,6 @@ model CameraFilterPreset {
   description String   @default("")
   badge       String   @default("")
   look        Json
-  /// Tidak dibaca kode sejak 3 Des 2026 (preset tidak dibatasi per paket); dihapus dengan migrasi di rilis berikutnya.
-  planTypes   String[] @default([])
   isActive    Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
