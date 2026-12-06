@@ -25,9 +25,9 @@ Ketiganya disimpan di tabel `card_templates` dengan kolom `kind` dan memakai pol
 
 | Bagian di tab | `kind` | Spesifikasi | Dipilih klien di | Kolom pilihan undangan | Bawaan |
 |---|---|---|---|---|---|
-| Layar Pembuka Kamera | `OPENING` | `lib/openingTemplate/spec.ts` | Dasbor Momen dan modal "Atur Teks & Foto" | `memoriesOpeningLayout` | `editorial_showcase` (+ `cinematic_hero`, `polaroid_nostalgia`) |
-| Kartu Meja QR | `TABLE_QR` | `lib/tableCard/spec.ts` | Studio cetak kartu di dasbor Momen | `memoriesCardLayout` | `warm_editorial` (+ `modern_minimalist`, `royal_heritage`, `retro_polaroid`) |
-| Layar Sapa TV Resepsionis | `WELCOME` | `lib/welcomeTemplate/spec.ts` | `/dashboard/settings` (bila paket punya `qr_checkin`) | `welcomeScreenLayout` | `stage_dark` |
+| Layar Pembuka Kamera | `OPENING` | `lib/openingTemplate/spec.ts` | Menu Fitur → Layar Pembuka (`/dashboard/moments?sub=opening`) dan modal "Atur Teks & Foto" | `memoriesOpeningLayout` | `editorial_showcase` (+ `cinematic_hero`, `polaroid_nostalgia`) |
+| Kartu Meja QR | `TABLE_QR` | `lib/tableCard/spec.ts` | Menu Fitur → Kartu Meja QR (`/dashboard/moments?sub=card`) | `memoriesCardLayout` | `warm_editorial` (+ `modern_minimalist`, `royal_heritage`, `retro_polaroid`) |
+| Layar Sapa TV Resepsionis | `WELCOME` | `lib/welcomeTemplate/spec.ts` | Menu Fitur → Resepsionis (`/dashboard/moments?sub=receptionist`, bila paket punya `qr_checkin`) | `welcomeScreenLayout` | `stage_dark` |
 
 Aturan yang sama untuk ketiganya:
 - **Template bawaan dikunci.** Desainnya tidak bisa diubah atau dihapus; pilih lalu tekan **Duplikat** untuk membuat versi baru. Template bawaan utama (kolom "Bawaan" di tabel) tidak bisa dinonaktifkan.

@@ -20,10 +20,8 @@ import { isSlotUsed, parseThemeMediaSlots } from "@/lib/themeMediaSlots";
 import { participantNames, safeParseParticipants } from "@/lib/participantUtils";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useClientInvitation } from "@/components/client/ClientInvitationContext";
-import { AccountPasswordCard } from "@/components/client/AccountPasswordCard";
 import { PublishLaunchpadSection } from "@/components/client/settings/PublishLaunchpadSection";
 import { TechnicalSettingsSection } from "@/components/client/settings/TechnicalSettingsSection";
-import WelcomeScreenPicker from "@/components/client/settings/WelcomeScreenPicker";
 export default function SettingsPage() {
   const feedback = useFeedback();
   const router = useRouter();
@@ -51,6 +49,7 @@ export default function SettingsPage() {
   >("IDLE");
   const [activeScanIndex, setActiveScanIndex] = useState(0);
   const [haltReasons, setHaltReasons] = useState<string[]>([]);
+  const [haltMissingPin, setHaltMissingPin] = useState(false);
   const [emptyOptionals, setEmptyOptionals] = useState<string[]>([]);
   const [copiedOfficialUrl, setCopiedOfficialUrl] = useState(false);
   const [isInitiatingScan, setIsInitiatingScan] = useState(false);
@@ -294,7 +293,7 @@ export default function SettingsPage() {
       hasToggle: true,
       isToggledOn: (inv: any) => checkHasQrCheckin(inv),
       hasData: (inv: any, form: any) => STAFF_PIN_PATTERN.test(String(form.staffPin || inv?.staffPin || "")),
-      missingMessage: "PIN Keamanan Panitia (4–10 huruf/angka) belum diatur. Harap atur PIN pada kartu pengaturan di bawah.",
+      missingMessage: "PIN Keamanan Panitia (4–10 huruf/angka) belum diatur. Silakan atur PIN di menu Fitur → Resepsionis.",
     },
     {
       id: "gallery",
@@ -427,6 +426,7 @@ export default function SettingsPage() {
       setIsInitiatingScan(false);
       setActiveScanIndex(0);
       setHaltReasons([]);
+      setHaltMissingPin(false);
       setEmptyOptionals([]);
       setFinalReviewChecks({});
 
@@ -443,6 +443,7 @@ export default function SettingsPage() {
             );
 
             if (failedRules.length > 0) {
+              setHaltMissingPin(failedRules.some((r) => r.id === "pin"));
               setHaltReasons(
                 failedRules.map((rule) =>
                   typeof (rule as any).getMissingMessage === "function"
@@ -466,6 +467,7 @@ export default function SettingsPage() {
       setLaunchStage("IDLE");
       setIsReturningToIdle(false);
       setHaltReasons([]);
+      setHaltMissingPin(false);
       setEmptyOptionals([]);
       setFinalReviewChecks({});
     }, 200);
@@ -745,19 +747,25 @@ export default function SettingsPage() {
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="text-center space-y-3">
           <div className="w-8 h-8 border-2 border-amber-800 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs text-stone-500 font-medium">Memuat Pengaturan...</p>
+          <p className="text-xs text-stone-500 font-medium">Memuat Halaman Terbit...</p>
         </div>
       </div>
     );
   }
 
   const settingsCtx = {
-    AUDIT_RULES, activeScanIndex, allUrlsReviewed, cancelAudit, copiedOfficialUrl, copiedReviewKey, emptyOptionals, evaluateRule, eventNounLabel, executePublish, finalReviewChecks, formData, formatLifecycleDate, getEventDateFormatted, haltReasons, handleCopyOfficialUrl, handleCopyReviewUrl, handleShareWa, invitation, isInitiatingScan, isReturningToIdle, isWeddingEvent, launchStage, lifecycleDates, normalizedStatus, officialUrl, previewQuery, refreshInvitations, reviewItems, savingSec, setFinalReviewChecks, setLaunchStage, startSequentialAudit, canUseCustomDomain, cnameTarget, copiedKey, customDomain, customDomainError, customDomainSuccess, editMode, feedback, handleCopyDns, handleSaveSection, hasQrCheckin, isCustomDomainEnabled, isDomainOwned, isStaffPinValid, platformName, router, saveSuccess, savingCustomDomain, serverPublicIp, setCustomDomain, setCustomDomainError, setCustomDomainSuccess, setFormData, setInvitation, setIsDomainOwned, setSavingCustomDomain, setShowDnsGuide, showDnsGuide, subdomainStatus, tier3Name, toggleEdit,
+    AUDIT_RULES, activeScanIndex, allUrlsReviewed, cancelAudit, copiedOfficialUrl, copiedReviewKey, emptyOptionals, evaluateRule, eventNounLabel, executePublish, finalReviewChecks, formData, formatLifecycleDate, getEventDateFormatted, haltMissingPin, haltReasons, handleCopyOfficialUrl, handleCopyReviewUrl, handleShareWa, invitation, isInitiatingScan, isReturningToIdle, isWeddingEvent, launchStage, lifecycleDates, normalizedStatus, officialUrl, previewQuery, refreshInvitations, reviewItems, savingSec, setFinalReviewChecks, setLaunchStage, startSequentialAudit, canUseCustomDomain, cnameTarget, copiedKey, customDomain, customDomainError, customDomainSuccess, editMode, feedback, handleCopyDns, handleSaveSection, hasQrCheckin, isCustomDomainEnabled, isDomainOwned, isStaffPinValid, platformName, router, saveSuccess, savingCustomDomain, serverPublicIp, setCustomDomain, setCustomDomainError, setCustomDomainSuccess, setFormData, setInvitation, setIsDomainOwned, setSavingCustomDomain, setShowDnsGuide, showDnsGuide, subdomainStatus, tier3Name, toggleEdit,
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 font-sans pb-20">
-      
+      <div className="px-1">
+        <h1 className="text-lg sm:text-xl font-bold text-stone-900">Terbit &amp; Alamat Undangan</h1>
+        <p className="text-xs text-stone-500 mt-0.5">
+          Publikasikan undangan, pantau tautan resmi dan masa aktif, serta atur subdomain atau domain pribadi.
+        </p>
+      </div>
+
       {errorMsg && (
         <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
           {errorMsg}
@@ -766,10 +774,6 @@ export default function SettingsPage() {
 
       <PublishLaunchpadSection ctx={settingsCtx} />
       <TechnicalSettingsSection ctx={settingsCtx} />
-
-      {hasQrCheckin && invitation && <WelcomeScreenPicker invitation={invitation} onSaved={setInvitation} />}
-
-      <AccountPasswordCard />
 
     </div>
   );

@@ -16,7 +16,7 @@ function EyeIcon({ shown }: { shown: boolean }) {
   );
 }
 
-export function AccountPasswordCard() {
+export function AccountPasswordCard({ embedded = false }: { embedded?: boolean } = {}) {
   const [status, setStatus] = useState<"loading" | "ready" | "hidden">("loading");
   const [email, setEmail] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
@@ -55,7 +55,18 @@ export function AccountPasswordCard() {
     };
   }, []);
 
-  if (status !== "ready") return null;
+  if (status === "loading") {
+    if (!embedded) return null;
+    return <p className="text-xs text-stone-500 py-4">Memuat informasi akun...</p>;
+  }
+  if (status !== "ready") {
+    if (!embedded) return null;
+    return (
+      <p className="text-xs text-stone-500 leading-relaxed py-2">
+        Pengaturan kata sandi akun hanya tersedia saat masuk langsung sebagai pemilik akun.
+      </p>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +127,7 @@ export function AccountPasswordCard() {
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-[#eadecf] shadow-xs p-5 sm:p-7 space-y-5">
+    <div className={embedded ? "space-y-5" : "bg-white rounded-3xl border border-[#eadecf] shadow-xs p-5 sm:p-7 space-y-5"}>
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-stone-100 border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0">

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState, useRef } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { AccountPasswordCard } from "@/components/client/AccountPasswordCard";
 import { ClientInvitationProvider, useClientInvitation } from "@/components/client/ClientInvitationContext";
 import { FreeDraftBanner } from "@/components/client/FreeDraftBanner";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
@@ -31,12 +32,11 @@ const navItems = [
   },
   {
     href: "/dashboard/moments",
-    label: "Moments",
-    shortLabel: "Moments",
+    label: "Fitur",
+    shortLabel: "Fitur",
     icon: (
       <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
       </svg>
     ),
   },
@@ -64,12 +64,11 @@ const navItems = [
   },
   {
     href: "/dashboard/settings",
-    label: "Pengaturan",
-    shortLabel: "Setelan",
+    label: "Terbit",
+    shortLabel: "Terbit",
     icon: (
       <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
       </svg>
     ),
   },
@@ -276,6 +275,17 @@ function DashboardShellInner({
   children: React.ReactNode;
 }) {
   const { invitations, activeInvitation, activeInvitationId, setActiveInvitationId } = useClientInvitation();
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isAccountModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsAccountModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAccountModalOpen]);
+
   const resolveHref = (href: string) =>
     href === "/dashboard/invitation" && activeInvitationId
       ? `/dashboard/invitation/${activeInvitationId}`
@@ -349,9 +359,9 @@ function DashboardShellInner({
             })}
           </nav>
 
-          {/* User Profile, Contact Admin & Logout */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="text-xs font-semibold text-stone-700 hidden sm:block">
+          {/* User Profile, Contact Admin, Account & Logout */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <span className="text-xs font-semibold text-stone-700 hidden lg:block">
               {session?.user?.name || "Mempelai"}
             </span>
             {waContact && (
@@ -359,7 +369,7 @@ function DashboardShellInner({
               href={`https://wa.me/${waContact}?text=${encodeURIComponent('Halo Admin ' + (platformName || 'Platform') + ', saya butuh bantuan.')}`}
               target="_blank" 
               rel="noopener noreferrer"
-              className="px-3 py-2.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition border border-emerald-200 cursor-pointer flex items-center gap-1.5"
+              className="px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition border border-emerald-200 cursor-pointer flex items-center gap-1.5"
             >
               <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
               <span className="hidden sm:inline">Hubungi CS</span>
@@ -367,8 +377,19 @@ function DashboardShellInner({
             </a>
             )}
             <button
+              type="button"
+              onClick={() => setIsAccountModalOpen(true)}
+              className="px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-stone-700 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition border border-stone-200 cursor-pointer flex items-center gap-1.5"
+            >
+              <svg className="w-3.5 h-3.5 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>Akun</span>
+            </button>
+            <button
+              type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="px-3 py-2.5 sm:py-1.5 text-xs font-semibold text-stone-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition border border-stone-200 hover:border-rose-200 cursor-pointer"
+              className="px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-stone-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition border border-stone-200 hover:border-rose-200 cursor-pointer"
             >
               Keluar
             </button>
@@ -464,6 +485,43 @@ function DashboardShellInner({
           })}
         </div>
       </nav>
+      )}
+      {isAccountModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="account-modal-title"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsAccountModalOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-3xl border border-[#eadecf] shadow-2xl w-full max-w-xl overflow-hidden my-auto">
+            <div className="px-5 sm:px-6 py-4 border-b border-stone-100 flex items-center justify-between gap-3 bg-stone-50/80">
+              <div>
+                <h2 id="account-modal-title" className="text-base font-serif font-bold text-stone-900">
+                  Pengaturan Akun
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  {session?.user?.name || "Akun Klien"}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup pengaturan akun"
+                onClick={() => setIsAccountModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="p-5 sm:p-6 max-h-[80vh] overflow-y-auto">
+              <AccountPasswordCard embedded />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -839,7 +839,7 @@ export default function GuestsPage() {
           <div className="flex-1 min-w-0 text-xs">
             <h4 className="text-xs sm:text-sm font-bold text-amber-950">Undangan belum terbit</h4>
             <p className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-              Kirim WhatsApp dan salin tautan tamu aktif setelah undangan diterbitkan di <a href="/dashboard/settings" className="font-bold underline hover:text-amber-950">Pengaturan</a>. Daftar tamu sudah bisa diisi sekarang.
+              Kirim WhatsApp dan salin tautan tamu aktif setelah undangan diterbitkan di <a href="/dashboard/settings" className="font-bold underline hover:text-amber-950">Terbit</a>. Daftar tamu sudah bisa diisi sekarang.
             </p>
           </div>
         </div>
@@ -870,7 +870,13 @@ export default function GuestsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href="/dashboard/moments?sub=receptionist"
+                className="px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold rounded-lg transition shadow-2xs"
+              >
+                Atur di Fitur → Resepsionis
+              </a>
               {(() => {
                 const isReceptionistActive =
                   invitationData?.status === "PUBLISHED" || invitationData?.status === "EVENT_FINISHED";

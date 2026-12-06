@@ -792,7 +792,7 @@ function DashboardHomeContent() {
           ) : (
             <div className="w-full p-2.5 sm:p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-center gap-2">
               <svg className="w-4 h-4 shrink-0 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              <p><strong>Belum Terbit.</strong> Tautan undangan aktif setelah Anda menerbitkannya di <Link href="/dashboard/settings" className="font-bold underline underline-offset-2">Pengaturan</Link>.</p>
+              <p><strong>Belum Terbit.</strong> Tautan undangan aktif setelah Anda menerbitkannya di <Link href="/dashboard/settings" className="font-bold underline underline-offset-2">Terbit</Link>.</p>
             </div>
           )}
 
