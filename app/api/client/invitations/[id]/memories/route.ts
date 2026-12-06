@@ -5,7 +5,7 @@ import { hasAdminPermission } from "@/lib/adminPermissions";
 import { invalidateInvitationLookup } from "@/lib/cache";
 import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
 import { buildAndSavePublishedHtml } from "@/lib/staticPublisher";
-import { parseFeatureSettings, isValidMemoriesFilter, isValidShotsQuota, isValidMaxContributors, effectiveMaxContributors, effectiveShotsQuota } from "@/lib/featureSettings";
+import { parseFeatureSettings, isValidMemoriesFilter, isValidShotsQuota, effectiveShotsQuota } from "@/lib/featureSettings";
 import { logger } from "@/lib/logger";
 import { routeError } from "@/lib/routeError";
 import { releaseOrderPromoHold } from "@/lib/marketing";
@@ -119,20 +119,12 @@ export async function GET(
 
     const fs = parseFeatureSettings(invitation.featureSettings);
 
-    const maxContributors = effectiveMaxContributors(fs, planQuota);
     const shotsQuota = effectiveShotsQuota(fs, planQuota);
     const extraPhotos = invitation.extraMemoriesQuota;
     const baseTotalPhotos = planQuota.totalQuota;
     const maxTotalPhotos = baseTotalPhotos + extraPhotos;
 
-    const distinctContributors = await prisma.guestMemory.findMany({
-      where: { invitationId: id },
-      select: { senderEmail: true },
-      distinct: ["senderEmail"],
-    });
-
     const usedPhotos = memories.length;
-    const usedContributors = distinctContributors.length;
     const remainingPhotos = Math.max(0, maxTotalPhotos - usedPhotos);
 
     return NextResponse.json({
@@ -145,14 +137,12 @@ export async function GET(
       pendingOrder: activePendingOrder,
       quota: {
         planType: invitation.order?.planType || "TIER_1",
-        maxContributors,
         shotsQuota,
         baseTotalPhotos,
         extraMemoriesQuota: extraPhotos,
         maxTotalPhotos,
         usedPhotos,
         remainingPhotos,
-        usedContributors,
         hasAccess: planQuota.hasAccess,
         isConfigured: planQuota.isConfigured,
       },
@@ -288,7 +278,6 @@ export async function PATCH(
       "memoriesDateStamp",
       "memoriesDateFormat",
       "memoriesCoverPhoto",
-      "memoriesMaxContributors",
       "memoriesDelayedReveal",
       "memoriesSessions",
       "memoriesSmartRollover",
@@ -309,12 +298,6 @@ export async function PATCH(
       if (incomingSettings[key] !== undefined) {
         fieldsToUpdate[key] = incomingSettings[key];
       }
-    }
-    if (fieldsToUpdate.memoriesMaxContributors !== undefined) {
-      if (!isValidMaxContributors(fieldsToUpdate.memoriesMaxContributors)) {
-        return NextResponse.json({ error: "Batas kontributor kamera harus bilangan bulat minimal 1." }, { status: 400 });
-      }
-      fieldsToUpdate.memoriesMaxContributors = Number(fieldsToUpdate.memoriesMaxContributors);
     }
 
     // Foto/video sampul kamera tamu dipakai sebagai src/latar di halaman publik: aturannya sama dengan URL media undangan.

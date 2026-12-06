@@ -7,7 +7,7 @@ import { invitationHomePath } from "@/lib/serverDomainUtils";
 import { calculateSessionCumulativeQuota, currentMemoriesSessionRange, getMemoriesActiveSchedule, memoriesFollowingSession } from "@/lib/domainUtils";
 import { delayedGalleryOpenLabel, getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDates";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
-import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
+import { effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { canPreviewInvitation } from "@/lib/previewAccess";
 import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
 import { resolveCardTemplate } from "@/lib/cardTemplates";
@@ -83,13 +83,6 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   const backUrl = homePath;
   const galleryUrl = homePath === "/" ? "/memories" : `/${slug}/memories`;
 
-  const distinctContributors = await prisma.guestMemory.findMany({
-    where: { invitationId: invitation.id },
-    select: { senderEmail: true },
-    distinct: ["senderEmail"],
-  });
-  const currentContributorsCount = distinctContributors.length;
-
   const filter = toClientPreset(await resolveCameraFilter(fs.memoriesFilter));
   const baseOpeningSpec = (await resolveCardTemplate(fs.memoriesOpeningLayout, "OPENING")).spec;
   const openingSpec = applyOpeningOverrides(baseOpeningSpec, {
@@ -103,7 +96,6 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   // Bawaan mengikuti paket, sama seperti rute unggah dan dasbor klien; angka berbeda membuat kamera tamu berhenti lebih awal.
   const planQuota = await getPlanMemoriesQuota(invitation.order?.planType);
   const configuredShotsQuota = effectiveShotsQuota(fs, planQuota);
-  const maxContributors = effectiveMaxContributors(fs, planQuota);
 
   // Kuota yang belum diatur (isConfigured false) berarti 0: kamera ditutup, sama seperti rute unggah.
   const maxTotalPhotos = planQuota.totalQuota + invitation.extraMemoriesQuota;
@@ -113,7 +105,6 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   });
   const remainingPool = Math.max(0, maxTotalPhotos - totalUploaded);
   const isPoolExhausted = remainingPool <= 0;
-  const isContributorLimitReached = currentContributorsCount >= maxContributors || isPoolExhausted;
 
   const schedule = getMemoriesActiveSchedule(invitation.featureSettings, invitation.eventData);
   // Sisa foto yang masih boleh masuk di sesi ini (jatah sesi dan total acara), dengan hitungan yang sama seperti rute unggah.
@@ -143,7 +134,7 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
       photosLeft={photosLeft}
       rollSessionKey={schedule.currentSession?.id ?? null}
       followingSession={memoriesFollowingSession(schedule)}
-      isContributorLimitReached={isContributorLimitReached}
+      isPoolExhausted={isPoolExhausted}
       dateStampEnabled={dateStampEnabled}
       dateFormat={dateFormat}
       isTestMode={isTestMode}

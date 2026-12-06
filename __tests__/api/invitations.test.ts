@@ -34,7 +34,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/settings", () => ({
   hasPlanCapability: vi.fn().mockResolvedValue(true),
-  getPlanMemoriesQuota: vi.fn().mockResolvedValue({ totalQuota: 100, maxContributors: 50, shotsQuota: 10, hasAccess: true }),
+  getPlanMemoriesQuota: vi.fn().mockResolvedValue({ totalQuota: 100, shotsQuota: 10, hasAccess: true, isConfigured: true }),
   invalidateSettingsCache: vi.fn(),
 }));
 

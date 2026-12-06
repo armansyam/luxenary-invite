@@ -4,7 +4,6 @@
  */
 export const MEMORIES_QUOTA_RULES = [
   { field: "total_quota", label: "Total Foto Acara", min: 1, max: 100_000 },
-  { field: "max_contributors", label: "Maks. Kontributor", min: 1, max: 10_000 },
   { field: "shots_quota", label: "Jatah Foto per Tamu", min: 1, max: 30 },
 ] as const;
 

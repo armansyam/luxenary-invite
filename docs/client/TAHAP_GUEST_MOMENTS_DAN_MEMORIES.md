@@ -39,7 +39,7 @@ flowchart TD
 
 Panel atas halaman menyajikan 4 metrik operasional terpenting:
 1. **Total Kuota Foto Acara:**
-   Total kuota foto yang dapat diunggah para tamu, dihitung secara dinamis dari kombinasi kuota paket dasar (`memories_total_quota_{plan}`) ditambah kuota add-on top-up yang telah dibayar lunas (`extraMemoriesQuota`). Admin wajib mengisi kuota total, batas kontributor, dan jatah per tamu untuk setiap paket yang memuat Galeri Kenangan; bila salah satunya 0 (data lama), kamera tamu ditutup dan unggahan ditolak 403, tidak dibuka tanpa batas. Batas kontributor dari klien (`memoriesMaxContributors`) harus bilangan bulat ≥ 1 dan tidak pernah melebihi batas paket.
+   Total kuota foto yang dapat diunggah para tamu, dihitung secara dinamis dari kombinasi kuota paket dasar (`memories_total_quota_{plan}`) ditambah kuota add-on top-up yang telah dibayar lunas (`extraMemoriesQuota`). Admin wajib mengisi Total Foto Acara dan Jatah Foto per Tamu untuk setiap paket yang memuat Galeri Kenangan; bila salah satunya 0 (data lama), kamera tamu ditutup dan unggahan ditolak 403, tidak dibuka tanpa batas. Jumlah kontributor tidak dibatasi secara terpisah agar sisa kuota foto acara tetap bisa dimanfaatkan tamu lain.
 2. **Foto Terunggah & Sisa Kuota:**
    Jumlah foto yang telah berhasil masuk ke galeri R2 beserta persentase sisa kuota yang masih dapat dimanfaatkan tamu.
 3. **Status Kamera Virtual:**

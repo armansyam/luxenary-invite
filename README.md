@@ -398,7 +398,7 @@ Luxenary-Invite/
 │   └── music/fonts/assets/    # Aset statis sistem (termasuk /assets/ornaments/background/)
 ├── prisma/
 │   ├── schema.prisma          # 29 model, 18 enum (0 kolom warisan Google OAuth / duplikat)
-│   ├── migrations/            # 54 migrasi kronologis (terakhir: 20261206160000_drop_camera_filter_plan_types)
+│   ├── migrations/            # 55 migrasi kronologis (terakhir: 20261206181500_drop_memories_max_contributors)
 │   ├── defaultSettings.ts     # 124 pengaturan bawaan sistem (termasuk Free Draft dinamis)
 │   └── seed.ts                # Seeder non-destruktif
 ├── prisma.config.ts           # Prisma 7 DB URL configuration

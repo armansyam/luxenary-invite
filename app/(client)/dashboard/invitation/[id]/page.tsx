@@ -1014,7 +1014,6 @@ export default function EditInvitation() {
       Boolean(getFeatureSetting("memoriesDateStamp", true)) !== Boolean(getSavedFeatureSetting("memoriesDateStamp", true)) ||
       getFeatureSetting("memoriesDateFormat", "DD MM 'YY") !== getSavedFeatureSetting("memoriesDateFormat", "DD MM 'YY") ||
       Number(getFeatureSetting("memoriesShotsQuota", 5)) !== Number(getSavedFeatureSetting("memoriesShotsQuota", 5)) ||
-      Number(getFeatureSetting("memoriesMaxContributors", 100)) !== Number(getSavedFeatureSetting("memoriesMaxContributors", 100)) ||
       Boolean(getFeatureSetting("memoriesDelayedReveal", false)) !== Boolean(getSavedFeatureSetting("memoriesDelayedReveal", false)) ||
       getFeatureSetting("guestMemoriesDriveFolderUrl", "") !== getSavedFeatureSetting("guestMemoriesDriveFolderUrl", "") ||
       getCustomLabel("memoriesTitle", "Abadikan Momen Indah") !== getSavedCustomLabel("memoriesTitle", "Abadikan Momen Indah") ||

@@ -1101,7 +1101,6 @@ export async function PATCH(
           "memoriesDateStamp",
           "memoriesDateFormat",
           "memoriesShotsQuota",
-          "memoriesMaxContributors",
           "memoriesDelayedReveal",
           "memoriesCoverPhoto",
           "memoriesOpeningLayout",

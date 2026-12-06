@@ -24,7 +24,7 @@ export interface DisposableCameraViewfinderProps {
   rollSessionKey?: string | null;
   followingSession?: FollowingMemoriesSession | null;
   totalEventCap?: number;
-  isContributorLimitReached?: boolean;
+  isPoolExhausted?: boolean;
   dateStampEnabled?: boolean;
   dateFormat?: string; // "DD MM 'YY" | "DD · MMM · YYYY"
   isUploadLocked?: boolean;
@@ -134,7 +134,7 @@ export default function DisposableCameraViewfinder({
   photosLeft = null,
   rollSessionKey = null,
   followingSession = null,
-  isContributorLimitReached = false,
+  isPoolExhausted = false,
   dateStampEnabled = true,
   dateFormat = "DD MM 'YY",
   isUploadLocked = false,
@@ -177,8 +177,6 @@ export default function DisposableCameraViewfinder({
   const [finishState, setFinishState] = useState<{ messageSent: boolean } | null>(null);
   const [shotsTaken, setShotsTaken] = useState(0);
   const [shotsAtLoad, setShotsAtLoad] = useState(0);
-  // Sudah pernah memotret di acara ini (sesi mana pun): tamu lama tidak terkena batas kontributor baru.
-  const [hasContributed, setHasContributed] = useState(false);
 
   // Snapping / Uploading / Film Winding Cooldown
   const [isSnapping, setIsSnapping] = useState(false);
@@ -233,13 +231,11 @@ export default function DisposableCameraViewfinder({
     setSenderName(savedName);
     setGuestMessage(savedMsg);
 
-    // Hitung jatah lokal sesi ini. Kunci tanpa sesi adalah penghitung lama (seluruh acara): cukup sebagai tanda pernah memotret.
+    // Hitung jatah lokal sesi ini.
     const sessionTaken = parseInt(localStorage.getItem(rollStorageKey(invitationId, token, rollSessionKey)) || "0", 10);
     const taken = isNaN(sessionTaken) ? 0 : sessionTaken;
     setShotsTaken(taken);
     setShotsAtLoad(taken);
-    const legacyTaken = parseInt(localStorage.getItem(`lux_shots_taken_${invitationId}_${token}`) || "0", 10);
-    setHasContributed(legacyTaken > 0 || localStorage.getItem(`lux_guest_contributed_${invitationId}`) === "1");
   }, [invitationId, rollSessionKey]);
 
   // Hitungan jepretan lokal hanya cermin tampilan; server tetap menghitung foto per token tamu di sesi berjalan. Mode
@@ -249,7 +245,6 @@ export default function DisposableCameraViewfinder({
       const next = Math.max(0, update(prev));
       if (!isTestMode && guestToken) {
         localStorage.setItem(rollStorageKey(invitationId, guestToken, rollSessionKey), String(next));
-        if (next > 0) localStorage.setItem(`lux_guest_contributed_${invitationId}`, "1");
       }
       return next;
     });
@@ -975,8 +970,8 @@ export default function DisposableCameraViewfinder({
     );
   }
 
-  // ── RENDER LAYAR KUOTA PENUH (UNTUK TAMU BARU) ──
-  if (isContributorLimitReached && !hasContributed && shotsTaken === 0) {
+  // ── RENDER LAYAR KUOTA PENUH (TOTAL FOTO ACARA HABIS) ──
+  if (isPoolExhausted) {
     return (
       <div className={`min-h-screen ${themeStyles.bg} flex flex-col items-center justify-center p-6 text-center`}>
         <div className={`max-w-md w-full ${themeStyles.modalBg} border rounded-3xl p-8 shadow-2xl space-y-5`}>
