@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/components/ui/Feedback";
 import WelcomePreview, { type ClientWelcomeTemplate, type WelcomePreviewState } from "@/components/welcomeTemplate/WelcomePreview";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
-import { applyWelcomeOverrides, DEFAULT_WELCOME_TEMPLATE_KEY } from "@/lib/welcomeTemplate/spec";
+import { applyWelcomeOverrides, DEFAULT_WELCOME_TEMPLATE_KEY, type WelcomeBgAnimation } from "@/lib/welcomeTemplate/spec";
+
+const BG_ANIM_OPTIONS: ReadonlyArray<{ id: WelcomeBgAnimation; label: string; desc: string }> = [
+  { id: "none", label: "Tanpa animasi", desc: "Latar tenang tanpa gerak (bawaan)." },
+  { id: "mist", label: "Kabut cahaya", desc: "Cahaya lembut bergerak perlahan di latar." },
+  { id: "gold_dust", label: "Debu emas", desc: "Partikel cahaya halus melayang ke atas." },
+];
 
 /**
  * Pilihan tampilan Layar Sapa TV (/welcome) untuk undangan ini, dari template aktif di tab admin "Fitur & Tampilan".
@@ -23,6 +29,12 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
   const [bgPhotoUrl, setBgPhotoUrl] = useState<string>(() =>
     typeof invitation?.featureSettings?.welcomeBgPhoto === "string" ? invitation.featureSettings.welcomeBgPhoto : "",
   );
+  const [bgAnimation, setBgAnimation] = useState<WelcomeBgAnimation>(() => {
+    const v = invitation?.featureSettings?.welcomeBgAnimation;
+    return v === "mist" || v === "gold_dust" || v === "none" ? v : "none";
+  });
+  const [arrivalShimmer, setArrivalShimmer] = useState<boolean>(() => Boolean(invitation?.featureSettings?.welcomeArrivalShimmer));
+  const [savingAnim, setSavingAnim] = useState(false);
   const [savingGreeting, setSavingGreeting] = useState(false);
   const [uploadingBg, setUploadingBg] = useState(false);
   const [isTestModalOpen, setIsTestModalOpen] = useState(false);
@@ -33,7 +45,16 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
   useEffect(() => {
     setGreetingInput(typeof invitation?.featureSettings?.welcomeGreetingText === "string" ? invitation.featureSettings.welcomeGreetingText : "");
     setBgPhotoUrl(typeof invitation?.featureSettings?.welcomeBgPhoto === "string" ? invitation.featureSettings.welcomeBgPhoto : "");
-  }, [invitation?.id, invitation?.featureSettings?.welcomeGreetingText, invitation?.featureSettings?.welcomeBgPhoto]);
+    const v = invitation?.featureSettings?.welcomeBgAnimation;
+    setBgAnimation(v === "mist" || v === "gold_dust" || v === "none" ? v : "none");
+    setArrivalShimmer(Boolean(invitation?.featureSettings?.welcomeArrivalShimmer));
+  }, [
+    invitation?.id,
+    invitation?.featureSettings?.welcomeGreetingText,
+    invitation?.featureSettings?.welcomeBgPhoto,
+    invitation?.featureSettings?.welcomeBgAnimation,
+    invitation?.featureSettings?.welcomeArrivalShimmer,
+  ]);
 
   useEffect(() => {
     if (!isTestModalOpen) return;
@@ -64,7 +85,12 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
 
   const active = templates.find((t) => t.key === selectedKey) ?? templates.find((t) => t.key === DEFAULT_WELCOME_TEMPLATE_KEY) ?? null;
   const resolvedPreview = active
-    ? applyWelcomeOverrides(active.spec, { greetingText: greetingInput, bgPhoto: bgPhotoUrl || null })
+    ? applyWelcomeOverrides(active.spec, {
+        greetingText: greetingInput,
+        bgPhoto: bgPhotoUrl || null,
+        bgAnimation,
+        arrivalShimmer,
+      })
     : null;
   const names = resolveInvitationDisplayName(invitation ?? {});
   const initials = names.split("&").map((part) => part.trim().charAt(0).toUpperCase()).filter(Boolean).join(" & ");
@@ -135,6 +161,40 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
       feedback.notify((err as Error).message, "error");
     } finally {
       setUploadingBg(false);
+    }
+  }
+
+  async function saveAnimation(next: WelcomeBgAnimation) {
+    if (!invitationId || savingAnim || next === bgAnimation) return;
+    const prev = bgAnimation;
+    setBgAnimation(next);
+    setSavingAnim(true);
+    try {
+      await patchWelcomeFields({ welcomeBgAnimation: next }, "Animasi latar Layar Sapa TV tersimpan.");
+    } catch (err) {
+      setBgAnimation(prev);
+      feedback.notify((err as Error).message, "error");
+    } finally {
+      setSavingAnim(false);
+    }
+  }
+
+  async function toggleArrivalShimmer() {
+    if (!invitationId || savingAnim) return;
+    const prev = arrivalShimmer;
+    const next = !prev;
+    setArrivalShimmer(next);
+    setSavingAnim(true);
+    try {
+      await patchWelcomeFields(
+        { welcomeArrivalShimmer: next },
+        next ? "Kilau kedatangan tamu diaktifkan." : "Kilau kedatangan tamu dimatikan.",
+      );
+    } catch (err) {
+      setArrivalShimmer(prev);
+      feedback.notify((err as Error).message, "error");
+    } finally {
+      setSavingAnim(false);
     }
   }
 
@@ -314,6 +374,51 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
               Foto latar kustom aktif pada Layar Sapa TV.
             </p>
           )}
+        </div>
+      </div>
+
+      {/* Animasi Latar & Kilau Kedatangan (bawaan mati) */}
+      <div className="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-bold text-stone-900">Animasi Latar &amp; Kilau Kedatangan</h3>
+            <p className="text-[11px] text-stone-500 mt-0.5">
+              Efek gerak halus di layar TV (bawaan mati agar ringan di semua perangkat).
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-800 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={arrivalShimmer}
+              disabled={savingAnim}
+              onChange={toggleArrivalShimmer}
+              className="rounded border-stone-300 text-amber-800 focus:ring-amber-700"
+            />
+            <span>Kilau kedatangan tamu</span>
+          </label>
+        </div>
+        <div role="radiogroup" aria-label="Animasi latar Layar Sapa TV" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {BG_ANIM_OPTIONS.map((opt) => {
+            const selected = bgAnimation === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={savingAnim}
+                onClick={() => saveAnimation(opt.id)}
+                className={`p-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${
+                  selected
+                    ? "border-amber-700 bg-amber-50/80 ring-1 ring-amber-700"
+                    : "border-stone-200 bg-white hover:border-stone-300"
+                }`}
+              >
+                <span className="block text-xs font-bold text-stone-900">{opt.label}</span>
+                <span className="block text-[11px] text-stone-500 mt-0.5 leading-snug">{opt.desc}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

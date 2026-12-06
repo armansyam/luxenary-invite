@@ -146,6 +146,14 @@ export async function mergeFeatureSettingsInput(
     if (!clean) delete merged.welcomeGreetingText;
     else merged.welcomeGreetingText = clean;
   }
+  if ("welcomeBgAnimation" in merged) {
+    const v = merged.welcomeBgAnimation;
+    if (v === "none" || v === "mist" || v === "gold_dust") merged.welcomeBgAnimation = v;
+    else delete merged.welcomeBgAnimation;
+  }
+  if ("welcomeArrivalShimmer" in merged) {
+    merged.welcomeArrivalShimmer = Boolean(merged.welcomeArrivalShimmer);
+  }
   if ("bgPhotoTone" in merged) {
     const tone = parseBgPhotoTone(merged.bgPhotoTone);
     if (tone === 0) delete merged.bgPhotoTone;

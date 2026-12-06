@@ -23,6 +23,10 @@ export type ReceptionistPageLoadResult =
       welcomeGreetingText: string | null;
       /** Foto latar khusus Layar Sapa TV dari klien (`featureSettings.welcomeBgPhoto`). */
       welcomeBgPhoto: string | null;
+      /** Animasi latar Layar Sapa TV (`featureSettings.welcomeBgAnimation`). */
+      welcomeBgAnimation: "none" | "mist" | "gold_dust" | null;
+      /** Kilau kedatangan tamu (`featureSettings.welcomeArrivalShimmer`). */
+      welcomeArrivalShimmer: boolean | null;
       /** Foto sampul kamera/undangan, untuk template layar sapa yang memakai foto sampul. */
       coverUrl: string | null;
     };
@@ -105,6 +109,11 @@ export async function loadReceptionistInvitation(query: {
   const cover = safeMediaUrl(typeof fs.memoriesCoverPhoto === "string" && fs.memoriesCoverPhoto ? fs.memoriesCoverPhoto : invitation.media[0]?.localPath ?? "");
   const welcomeBg = safeMediaUrl(typeof fs.welcomeBgPhoto === "string" ? fs.welcomeBgPhoto : "");
   const welcomeGreeting = typeof fs.welcomeGreetingText === "string" ? fs.welcomeGreetingText.trim().slice(0, 60) : "";
+  const welcomeBgAnimation =
+    fs.welcomeBgAnimation === "none" || fs.welcomeBgAnimation === "mist" || fs.welcomeBgAnimation === "gold_dust"
+      ? fs.welcomeBgAnimation
+      : null;
+  const welcomeArrivalShimmer = typeof fs.welcomeArrivalShimmer === "boolean" ? fs.welcomeArrivalShimmer : null;
   return {
     kind: "ready",
     invitationId: invitation.id,
@@ -115,6 +124,8 @@ export async function loadReceptionistInvitation(query: {
     welcomeLayout: typeof fs.welcomeScreenLayout === "string" ? fs.welcomeScreenLayout : null,
     welcomeGreetingText: welcomeGreeting || null,
     welcomeBgPhoto: welcomeBg || null,
+    welcomeBgAnimation,
+    welcomeArrivalShimmer,
     coverUrl: cover || null,
   };
 }

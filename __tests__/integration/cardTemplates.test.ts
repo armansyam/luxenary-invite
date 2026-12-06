@@ -278,6 +278,31 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     expect(unsafeBg.status).toBe(200);
     expect(((await unsafeBg.json()).featureSettings ?? {}).welcomeBgPhoto).toBe("");
 
+    // Animasi latar & kilau kedatangan: default mati, terima "mist"/"gold_dust"/boolean, buang nilai asing.
+    const animPatch = await patchInvitation(
+      json("PATCH", { featureSettings: { welcomeBgAnimation: "gold_dust", welcomeArrivalShimmer: true } }),
+      params(ids.invitation),
+    );
+    expect(animPatch.status).toBe(200);
+    const loadedAnim = await loadReceptionistInvitation({ slug: TAG });
+    expect(loadedAnim.kind).toBe("ready");
+    if (loadedAnim.kind === "ready") {
+      expect(loadedAnim.welcomeBgAnimation).toBe("gold_dust");
+      expect(loadedAnim.welcomeArrivalShimmer).toBe(true);
+      const applied = applyWelcomeOverrides(base, {
+        bgAnimation: loadedAnim.welcomeBgAnimation,
+        arrivalShimmer: loadedAnim.welcomeArrivalShimmer,
+      });
+      expect(applied.spec.behavior.bgAnimation).toBe("gold_dust");
+      expect(applied.spec.behavior.arrivalShimmer).toBe(true);
+    }
+    const badAnim = await patchInvitation(
+      json("PATCH", { featureSettings: { welcomeBgAnimation: "fireworks" } }),
+      params(ids.invitation),
+    );
+    expect(badAnim.status).toBe(200);
+    expect(((await badAnim.json()).featureSettings ?? {}).welcomeBgAnimation).toBeUndefined();
+
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(409);
     await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true } } });

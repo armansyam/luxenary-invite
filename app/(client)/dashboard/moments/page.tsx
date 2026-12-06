@@ -765,10 +765,10 @@ function ClientFeaturesPageInner() {
         </div>
       )}
 
-      {/* Header Halaman Fitur & Sub-tab */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
+      {/* Header Halaman Fitur & Sub-tab Terpadu */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs overflow-hidden">
+        <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <div className="hidden sm:flex items-center gap-2 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
                 Fitur Undangan
@@ -785,11 +785,11 @@ function ClientFeaturesPageInner() {
           </div>
 
           {hasGuestMemories && activeSub !== "receptionist" && testCameraUrl && (
-            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 shrink-0">
               <Link
                 href={`${testCameraUrl}?test=true`}
                 target="_blank"
-                className="min-h-10 sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+                className="min-h-10 sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs whitespace-nowrap"
               >
                 <svg className="w-3.5 h-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -801,12 +801,12 @@ function ClientFeaturesPageInner() {
           )}
         </div>
 
-        {/* Sub-tabs (scrollable di layar sempit agar tidak meluber horizontal) */}
-        <div className="-mx-1 overflow-x-auto px-1">
+        {/* Full-width integrated underline tab bar (4 kolom rata di sm+, scroll mulus di layar sempit) */}
+        <div className="border-t border-stone-100 bg-stone-50/50 overflow-x-auto">
           <div
             role="tablist"
             aria-label="Bagian Fitur Acara"
-            className="flex w-max items-center gap-1 p-1.5 bg-stone-100/90 rounded-2xl border border-stone-200"
+            className="flex w-max sm:grid sm:grid-cols-4 sm:w-full"
           >
             {FEATURE_SUBTABS.map((tab) => {
               const isSelected = activeSub === tab.id;
@@ -820,12 +820,32 @@ function ClientFeaturesPageInner() {
                   aria-selected={isSelected}
                   aria-controls="client-fitur-panel"
                   onClick={() => selectSubTab(tab.id)}
-                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+                  className={`relative px-4 py-3 text-xs whitespace-nowrap transition cursor-pointer flex items-center justify-center gap-2 border-b-2 ${
                     isSelected
-                      ? "bg-white text-stone-900 shadow-xs border border-stone-200/80"
-                      : "text-stone-600 hover:text-stone-900 border border-transparent"
+                      ? "border-amber-800 bg-white text-amber-950 font-bold"
+                      : "border-transparent text-stone-500 hover:text-stone-900 hover:bg-white/60 font-semibold"
                   }`}
                 >
+                  <svg
+                    className={`w-4 h-4 shrink-0 ${isSelected ? "text-amber-800" : "text-stone-400"}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    {tab.id === "camera" ? (
+                      <>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </>
+                    ) : tab.id === "opening" ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    ) : tab.id === "card" ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    ) : (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    )}
+                  </svg>
                   <span>{tab.label}</span>
                   {isTabLocked && (
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title="Perlu upgrade paket" />
@@ -1059,35 +1079,7 @@ function ClientFeaturesPageInner() {
           )}
         </div>
 
-        {/* 3. Layar Pembuka Tamu */}
-        <div className="px-4 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 hover:bg-stone-50/50 transition-colors">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="hidden sm:flex w-10 h-10 rounded-full bg-stone-100 text-stone-700 items-center justify-center shrink-0">
-              <svg className="w-5 h-5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <span className="block text-[11px] font-medium text-stone-500">Layar Pembuka Tamu<span className="hidden sm:inline"> (/sharemoment)</span></span>
-              <span className="block text-sm font-semibold text-stone-800">
-                {activeOpeningName}
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsOpeningModalOpen(true)}
-            className="px-3.5 py-1.5 bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
-          >
-            <svg className="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-            <span className="sm:hidden">Ubah</span>
-            <span className="hidden sm:inline">Sesuaikan Teks &amp; Foto</span>
-          </button>
-        </div>
-
-        {/* 4. Roll limit per user tamu */}
+        {/* 3. Roll limit per user tamu */}
         <div className="px-4 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 hover:bg-stone-50/50 transition-colors">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="hidden sm:flex w-10 h-10 rounded-full bg-stone-100 text-stone-700 items-center justify-center shrink-0">
