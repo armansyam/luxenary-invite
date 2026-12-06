@@ -312,7 +312,7 @@ export function buildGuestMemoriesSectionHtml(opts: BuildMemoriesSectionOptions)
           padding: 14px 20px;
           border-radius: 9999px;
           background: linear-gradient(135deg, var(--primary, var(--gold, var(--accent))), var(--secondary, var(--gold-dim, var(--accent, var(--primary)))));
-          color: var(--on-primary, var(--bg-light, var(--gold-pale, var(--bg-root))));
+          color: var(--on-primary, var(--bg-light, var(--text-main)));
           font-weight: 700;
           font-size: 0.88rem;
           letter-spacing: 0.06em;
@@ -335,8 +335,8 @@ export function buildGuestMemoriesSectionHtml(opts: BuildMemoriesSectionOptions)
           font-weight: 700;
           border-radius: 9999px;
           text-decoration: none;
-          color: inherit;
-          border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+          color: var(--canvas-accent, var(--primary, currentColor));
+          border: 1px solid color-mix(in srgb, var(--canvas-accent, var(--primary, currentColor)) 45%, transparent);
           letter-spacing: 0.08em;
           transition: transform 0.2s ease, background-color 0.2s ease;
         }
