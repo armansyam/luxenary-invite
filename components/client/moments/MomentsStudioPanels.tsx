@@ -27,7 +27,9 @@ export interface MomentsPhotoItem {
   createdAt: string;
 }
 
-export function MomentsStudioPanels({ ctx }: { ctx: {
+export function MomentsStudioPanels({ ctx, section = "all" }: {
+  section?: "all" | "opening" | "camera";
+  ctx: {
   openingTemplates: ClientOpeningTemplate[];
   activeOpening: ClientOpeningTemplate | null;
   activeFilterId: string;
@@ -116,9 +118,13 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
   // Label bar mengikuti urutan bar: sesi berjatah dulu, sesi terakhir (sisa) di ujung.
   const legendOrder = sessions.map((_, i) => i).filter((i) => i !== lastSessionIndex).concat(lastSessionIndex >= 0 ? [lastSessionIndex] : []);
 
+  const showOpening = section === "all" || section === "opening";
+  const showCamera = section === "all" || section === "camera";
+
   return (
     <>
-      {/* Pratinjau Layar Pembuka Smartphone Tamu (Live Phone Mockup & 3 Layout Selector) */}
+      {showOpening && (
+      /* Pratinjau Layar Pembuka Smartphone Tamu (Live Phone Mockup & Template Selector) */
       <div className="bg-white p-4 sm:p-7 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-3 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:pb-4 sm:border-b border-stone-100">
           <div>
@@ -259,7 +265,10 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
           </div>
         </div>
       </div>
+      )}
 
+      {showCamera && (
+      <>
       {/* Pilihan Filter Analog Acara */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
@@ -684,6 +693,8 @@ export function MomentsStudioPanels({ ctx }: { ctx: {
           <GuestPhotoFeed photos={guestMemoriesList} messageByToken={guestMessageByToken} onDeletePhoto={handleDeletePhoto} />
         )}
       </div>
+      </>
+      )}
     </>
   );
 }

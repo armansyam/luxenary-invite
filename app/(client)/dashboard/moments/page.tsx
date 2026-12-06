@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, useEffect, useRef, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { resolveEffectiveInvitationUrl, getMemoriesActiveSchedule, lastMemoriesSessionIndex } from "@/lib/domainUtils";
 import { computeLifecycleDates, getPrimaryEventDateString, lifecycleSettingsFromPublic } from "@/lib/lifecycleDates";
-import UnifiedAddonModal from "@/components/client/UnifiedAddonModal";
 import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useClientInvitation } from "@/components/client/ClientInvitationContext";
@@ -15,10 +14,41 @@ import type { ClientOpeningTemplate } from "@/components/openingTemplate/Opening
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import { MomentsStudioPanels } from "@/components/client/moments/MomentsStudioPanels";
 import { MomentsModals } from "@/components/client/moments/MomentsModals";
+import PrintableQRCardModal from "@/components/client/PrintableQRCardModal";
+import ReceptionistFeaturePanel from "@/components/client/moments/ReceptionistFeaturePanel";
+
+const FEATURE_SUBTABS = [
+  { id: "camera", label: "Kamera Tamu", capability: "guest_memories" },
+  { id: "opening", label: "Layar Pembuka", capability: "guest_memories" },
+  { id: "card", label: "Kartu Meja QR", capability: "guest_memories" },
+  { id: "receptionist", label: "Resepsionis", capability: "qr_checkin" },
+] as const;
+
+type FeatureSubTabId = (typeof FEATURE_SUBTABS)[number]["id"];
+const FEATURE_SUBTAB_STORAGE_KEY = "lux_client_features_subtab";
+const isFeatureSubTabId = (v: unknown): v is FeatureSubTabId => FEATURE_SUBTABS.some((t) => t.id === v);
 
 export default function MomentsSetupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <div className="flex flex-col items-center gap-2 text-stone-500">
+            <div className="w-8 h-8 border-2 border-amber-800 border-t-transparent rounded-full animate-spin" />
+            <span className="text-xs font-semibold">Memuat Fitur Acara...</span>
+          </div>
+        </div>
+      }
+    >
+      <ClientFeaturesPageInner />
+    </Suspense>
+  );
+}
+
+function ClientFeaturesPageInner() {
   const feedback = useFeedback();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     invitations,
     activeInvitation,
@@ -26,6 +56,43 @@ export default function MomentsSetupPage() {
     loading: ctxLoading,
     refreshInvitations,
   } = useClientInvitation();
+
+  const [activeSub, setActiveSub] = useState<FeatureSubTabId>(() => {
+    const fromParam = searchParams.get("sub");
+    if (isFeatureSubTabId(fromParam)) return fromParam;
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(FEATURE_SUBTAB_STORAGE_KEY);
+        if (isFeatureSubTabId(stored)) return stored;
+      } catch {
+        // localStorage bisa diblokir; sub-tab bawaan tetap dipakai.
+      }
+    }
+    return "camera";
+  });
+
+  const urlSub = searchParams.get("sub");
+  useEffect(() => {
+    if (isFeatureSubTabId(urlSub)) {
+      setActiveSub(urlSub);
+    }
+  }, [urlSub]);
+
+  const selectSubTab = (next: FeatureSubTabId) => {
+    setActiveSub(next);
+    try {
+      localStorage.setItem(FEATURE_SUBTAB_STORAGE_KEY, next);
+    } catch {
+      // Abaikan bila mode privat memblokir penyimpanan.
+    }
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("sub") !== next) {
+        params.set("sub", next);
+        window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+      }
+    }
+  };
 
   const [invitation, setInvitation] = useState<any>(null);
   const [platformSettings, setPlatformSettings] = useState<any>(null);
@@ -266,7 +333,7 @@ export default function MomentsSetupPage() {
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="flex flex-col items-center gap-2 text-stone-500">
           <div className="w-8 h-8 border-2 border-amber-800 border-t-transparent rounded-full animate-spin"></div>
-          <span className="text-xs font-semibold">Memuat Pusat Komando Moments...</span>
+          <span className="text-xs font-semibold">Memuat Fitur Acara...</span>
         </div>
       </div>
     );
@@ -275,40 +342,17 @@ export default function MomentsSetupPage() {
   const isFreeDraft = Boolean(invitation?.isFreeDraft || !invitation?.order?.planType);
   const planType = isFreeDraft ? "" : (invitation?.order?.planType || invitation?.planType || "TIER_1").toUpperCase();
   const pkgConfig = planType ? platformSettings?.packages?.find((p: any) => p.id === planType) : null;
-  const hasAccess = isFreeDraft
+  const hasGuestMemories = isFreeDraft
     ? false
     : pkgConfig
     ? Boolean(pkgConfig.capabilities?.includes("guest_memories"))
     : (memoriesQuota?.hasAccess !== undefined ? Boolean(memoriesQuota.hasAccess) : (planType === "TIER_2" || planType === "TIER_3"));
-
-  if (!hasAccess) {
-    return (
-      <div className="max-w-2xl mx-auto p-6 sm:p-10 bg-white border border-stone-200 rounded-3xl shadow-xs text-center space-y-4 my-8">
-        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center mx-auto">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-          </svg>
-        </div>
-        <h2 className="text-lg font-bold text-stone-900">
-          {isFreeDraft ? "Fitur Kamera Tamu Tersedia di Paket Berbayar" : "Fitur Kamera Tamu Belum Aktif"}
-        </h2>
-        <p className="text-xs text-stone-600 max-w-md mx-auto">
-          {isFreeDraft
-            ? "Fitur Virtual Disposable Camera & Live Moments dapat digunakan setelah Anda memilih paket yang mendukung fitur Kamera Tamu."
-            : "Fitur Virtual Disposable Camera & Live Moments belum aktif pada paket undangan Anda. Tingkatkan paket Anda untuk mengabadikan momen candid tamu acara."}
-        </p>
-        <Link
-          href={isFreeDraft ? "/packages" : "/dashboard?upgrade=true"}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition"
-        >
-          <span>{isFreeDraft ? "Pilih & Aktifkan Paket" : "Upgrade Paket"}</span>
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-          </svg>
-        </Link>
-      </div>
-    );
-  }
+  const hasQrCheckin = isFreeDraft
+    ? false
+    : pkgConfig
+    ? Boolean(pkgConfig.capabilities?.includes("qr_checkin"))
+    : (planType === "TIER_2" || planType === "TIER_3");
+  const hasAccess = hasGuestMemories;
 
   const hasValidSubdomain = !!invitation?.subdomain?.trim();
   const hasCustomDomain = !!invitation?.customDomain?.trim();
@@ -668,8 +712,52 @@ export default function MomentsSetupPage() {
     );
   }
 
+  const activeTabMeta = FEATURE_SUBTABS.find((t) => t.id === activeSub) ?? FEATURE_SUBTABS[0];
+  const isActiveSubLocked =
+    activeTabMeta.capability === "guest_memories" ? !hasGuestMemories : !hasQrCheckin;
+
+  const renderUpgradeNotice = (tab: (typeof FEATURE_SUBTABS)[number]) => {
+    const isReceptionist = tab.capability === "qr_checkin";
+    return (
+      <div className="max-w-2xl mx-auto p-6 sm:p-10 bg-white border border-stone-200 rounded-3xl shadow-xs text-center space-y-4 my-4">
+        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center mx-auto">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {isReceptionist ? (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            )}
+          </svg>
+        </div>
+        <h2 className="text-lg font-bold text-stone-900">
+          {isFreeDraft
+            ? `Fitur ${tab.label} Tersedia di Paket Berbayar`
+            : `Fitur ${tab.label} Belum Termasuk Paket Anda`}
+        </h2>
+        <p className="text-xs text-stone-600 max-w-md mx-auto leading-relaxed">
+          {isReceptionist
+            ? isFreeDraft
+              ? "Portal Resepsionis QR Check-In, PIN Panitia, dan Layar Sapa TV dapat digunakan setelah Anda memilih paket yang mendukung fitur Resepsionis."
+              : "Portal Resepsionis QR Check-In, PIN Panitia, dan Layar Sapa TV belum aktif pada paket undangan Anda. Tingkatkan paket untuk menggunakan fitur ini."
+            : isFreeDraft
+              ? "Fitur Kamera Tamu, Layar Pembuka, dan Kartu Meja QR dapat digunakan setelah Anda memilih paket yang mendukung fitur Kamera Tamu."
+              : "Fitur Kamera Tamu, Layar Pembuka, dan Kartu Meja QR belum aktif pada paket undangan Anda. Tingkatkan paket Anda untuk mengabadikan momen candid tamu acara."}
+        </p>
+        <Link
+          href={isFreeDraft ? "/packages" : "/dashboard?upgrade=true"}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition"
+        >
+          <span>{isFreeDraft ? "Pilih & Aktifkan Paket" : "Upgrade Paket"}</span>
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </Link>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-3 sm:space-y-6 pb-36">
+    <div className="space-y-4 sm:space-y-6 pb-36">
       {/* Toast Notifikasi */}
       {statusToast && (
         <div className="fixed top-4 right-4 z-50 bg-stone-900 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all">
@@ -677,51 +765,88 @@ export default function MomentsSetupPage() {
         </div>
       )}
 
-      {/* Header Halaman Moments */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs">
-        <div>
-          <div className="hidden sm:flex items-center gap-2 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
-              Pusat Komando Moments
-            </span>
-            <span className="text-stone-300">•</span>
-            <span className="text-xs text-stone-500 font-medium">Virtual Disposable Camera</span>
+      {/* Header Halaman Fitur & Sub-tab */}
+      <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div>
+            <div className="hidden sm:flex items-center gap-2 mb-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
+                Fitur Undangan
+              </span>
+              <span className="text-stone-300">•</span>
+              <span className="text-xs text-stone-500 font-medium">Kamera Tamu &amp; Resepsionis</span>
+            </div>
+            <h1 className="text-base sm:text-xl font-bold text-stone-900">
+              Fitur Acara
+            </h1>
+            <p className="hidden sm:block text-xs text-stone-500 mt-0.5">
+              Kelola kamera tamu, layar pembuka, kartu meja QR, dan pengaturan resepsionis serta Layar Sapa TV.
+            </p>
           </div>
-          <h1 className="text-base sm:text-xl font-bold text-stone-900">
-            <span className="sm:hidden">Kamera Tamu &amp; Galeri</span>
-            <span className="hidden sm:inline">Pengaturan Kamera Tamu &amp; Galeri Kenangan</span>
-          </h1>
-          <p className="hidden sm:block text-xs text-stone-500 mt-0.5">
-            Kelola filter analog seragam, jatah roll per tamu, jadwal acara, dan unduh foto kenangan candid.
-          </p>
+
+          {hasGuestMemories && activeSub !== "receptionist" && testCameraUrl && (
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+              <Link
+                href={`${testCameraUrl}?test=true`}
+                target="_blank"
+                className="min-h-10 sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+              >
+                <svg className="w-3.5 h-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span>Tes Kamera</span>
+              </Link>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 sm:flex-wrap">
-          <Link
-            href={`${testCameraUrl}?test=true`}
-            target="_blank"
-            className="min-h-11 sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
+        {/* Sub-tabs (scrollable di layar sempit agar tidak meluber horizontal) */}
+        <div className="-mx-1 overflow-x-auto px-1">
+          <div
+            role="tablist"
+            aria-label="Bagian Fitur Acara"
+            className="flex w-max items-center gap-1 p-1.5 bg-stone-100/90 rounded-2xl border border-stone-200"
           >
-            <svg className="w-3.5 h-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span>Tes Kamera</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setIsPrintQrModalOpen(true)}
-            className="min-h-11 sm:min-h-0 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-2xs"
-          >
-            <svg className="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-            </svg>
-            <span className="sm:hidden">Cetak Kartu QR</span>
-            <span className="hidden sm:inline">Cetak Standing Banner &amp; Kartu QR</span>
-          </button>
+            {FEATURE_SUBTABS.map((tab) => {
+              const isSelected = activeSub === tab.id;
+              const isTabLocked = tab.capability === "guest_memories" ? !hasGuestMemories : !hasQrCheckin;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`client-fitur-tab-${tab.id}`}
+                  aria-selected={isSelected}
+                  aria-controls="client-fitur-panel"
+                  onClick={() => selectSubTab(tab.id)}
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? "bg-white text-stone-900 shadow-xs border border-stone-200/80"
+                      : "text-stone-600 hover:text-stone-900 border border-transparent"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {isTabLocked && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title="Perlu upgrade paket" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
+
+      <section
+        id="client-fitur-panel"
+        role="tabpanel"
+        aria-labelledby={`client-fitur-tab-${activeTabMeta.id}`}
+        className="space-y-3 sm:space-y-6"
+      >
+        {isActiveSubLocked ? (
+          renderUpgradeNotice(activeTabMeta)
+        ) : activeSub === "camera" ? (
+          <>
 
       {/* ── MODE TAMPILAN URL UTAMA (UNDANGAN VS GALERI KENANGAN) ── */}
       {hasAccess && (invitation?.status === "PUBLISHED" || invitation?.status === "EVENT_FINISHED") && (
@@ -1033,7 +1158,33 @@ export default function MomentsSetupPage() {
         </div>
       </div>
 
-      <MomentsStudioPanels ctx={momentsCtx} />
+      <MomentsStudioPanels ctx={momentsCtx} section="camera" />
+          </>
+        ) : activeSub === "opening" ? (
+          <MomentsStudioPanels ctx={momentsCtx} section="opening" />
+        ) : activeSub === "card" ? (
+          <PrintableQRCardModal
+            inline
+            isOpen={true}
+            onClose={() => {}}
+            invitation={invitation}
+            shareMomentUrl={sharemomentUrl}
+            onInvitationUpdated={(updated) => {
+              setInvitation((prev: any) => ({ ...prev, ...updated }));
+              void refreshInvitations();
+            }}
+          />
+        ) : (
+          <ReceptionistFeaturePanel
+            invitation={invitation}
+            onInvitationUpdated={(updated) => {
+              setInvitation((prev: any) => ({ ...prev, ...updated }));
+              void refreshInvitations();
+            }}
+          />
+        )}
+      </section>
+
       <MomentsModals ctx={momentsCtx} />
     </div>
   );

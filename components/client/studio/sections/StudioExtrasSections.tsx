@@ -512,16 +512,16 @@ export function StudioExtrasSections() {
                 {/* ── B. PANDUAN PUSAT OPERASIONAL KAMERA MOMENTS ── */}
                 <div className="p-4 bg-stone-50 rounded-2xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="space-y-0.5">
-                    <span className="font-bold text-stone-900 block">Pusat Komando Kamera &amp; Operasional Moments</span>
+                    <span className="font-bold text-stone-900 block">Pusat Komando Kamera &amp; Fitur Acara</span>
                     <p className="text-[11px] text-stone-500 leading-relaxed">
-                      Pengaturan filter analog, jatah roll per tamu, jadwal sesi kamera, alokasi kuota per sesi, cetak standing banner &amp; kartu QR, dan unduh ZIP foto kini dikelola terpusat di menu Moments.
+                      Pengaturan filter analog, jatah roll per tamu, jadwal sesi kamera, alokasi kuota per sesi, cetak standing banner &amp; kartu QR, dan unduh ZIP foto kini dikelola terpusat di menu Fitur.
                     </p>
                   </div>
                   <Link
                     href="/dashboard/moments"
                     className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
                   >
-                    <span>Buka Menu Moments</span>
+                    <span>Buka Menu Fitur</span>
                   </Link>
                 </div>
 
@@ -570,7 +570,7 @@ export function StudioExtrasSections() {
                     <div className="text-xs text-stone-600 space-y-0.5">
                       <span className="font-bold text-stone-900 block">Monitoring &amp; Unduh Arsip Foto Tamu</span>
                       <p className="leading-relaxed text-[11px]">
-                        Seluruh kiriman foto tamu dapat Anda pantau secara live, moderasi, dan unduh ZIP di Menu Moments.
+                        Seluruh kiriman foto tamu dapat Anda pantau secara live, moderasi, dan unduh ZIP di Menu Fitur.
                       </p>
                     </div>
                   </div>
@@ -587,7 +587,7 @@ export function StudioExtrasSections() {
                       href="/dashboard/moments"
                       className="px-3 py-1.5 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs flex items-center gap-1 transition"
                     >
-                      <span>Menu Moments</span>
+                      <span>Menu Fitur</span>
                     </Link>
                   </div>
                 </div>

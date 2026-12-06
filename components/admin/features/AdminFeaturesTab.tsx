@@ -9,8 +9,8 @@ import WelcomeTemplateManager from "./WelcomeTemplateManager";
 const SECTIONS = [
   { id: "filters", label: "Filter Kamera", hint: "Preset warna kamera tamu: slider, HSL, kurva, dan LUT .cube. Semua preset aktif tersedia untuk paket yang punya kamera tamu." },
   { id: "opening", label: "Layar Pembuka", hint: "Tampilan pertama yang dilihat tamu saat memindai QR kamera, sekaligus warna layar kamera dan galeri tamu. Template aktif tampil di pilihan klien; template nonaktif adalah draf." },
-  { id: "card", label: "Kartu Meja QR", hint: "Desain kartu cetak yang dipilih klien di studio cetak dasbor Momen. Template aktif tampil di pilihan klien; template nonaktif adalah draf." },
-  { id: "welcome", label: "Layar Sapa TV", hint: "Layar di TV atau proyektor ruang penerima tamu (/welcome) yang menyapa nama tamu saat check-in. Klien memilihnya di menu Pengaturan; template nonaktif adalah draf." },
+  { id: "card", label: "Kartu Meja QR", hint: "Desain kartu cetak yang dipilih klien di menu Fitur → Kartu Meja QR. Template aktif tampil di pilihan klien; template nonaktif adalah draf." },
+  { id: "welcome", label: "Layar Sapa TV", hint: "Layar di TV atau proyektor ruang penerima tamu (/welcome) yang menyapa nama tamu saat check-in. Klien memilihnya di menu Fitur → Resepsionis; template nonaktif adalah draf." },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 const STORAGE_KEY = "lux_admin_features_subtab";

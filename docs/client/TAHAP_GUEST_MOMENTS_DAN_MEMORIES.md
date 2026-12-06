@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: TAHAP GUEST MOMENTS & CLOUD MEMORIES
 **Luxenary Invite Platform — Pusat Kendali Kamera Virtual, Multi-Sesi & Kuota Pintar**
 
-Dokumen ini membedah arsitektur, alur kerja operasional, komponen antarmuka, serta kontrak API pada modul **Manajemen Momen Tamu & Galeri Kenangan** (`/dashboard/moments`), ruang kerja khusus tempat calon pengantin mengonfigurasi kamera virtual, mengatur batas kuota multi-sesi, mencetak kartu panduan meja tamu, mengunduh arsip foto beresolusi penuh, dan memperpanjang masa aktif galeri kenangan.
+Dokumen ini membedah arsitektur, alur kerja operasional, komponen antarmuka, serta kontrak API pada menu **Fitur** (`/dashboard/moments`, dibagi menjadi 4 sub-tab `?sub=`: **Kamera Tamu**, **Layar Pembuka**, **Kartu Meja QR**, dan **Resepsionis** untuk portal resepsionis, PIN panitia, serta pemilih Layar Sapa TV). Sub-tab di luar paket tetap ditampilkan dengan catatan upgrade.
 
 ---
 

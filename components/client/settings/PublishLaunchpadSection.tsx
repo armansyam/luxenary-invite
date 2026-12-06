@@ -50,6 +50,7 @@ export interface PublishLaunchpadContext {
   formData: { subdomain: string; staffPin: string; status: string };
   formatLifecycleDate: (date: Date) => string;
   getEventDateFormatted: () => string | null;
+  haltMissingPin?: boolean;
   haltReasons: string[];
   handleCopyOfficialUrl: () => Promise<void>;
   handleCopyReviewUrl: (key: string, url: string) => Promise<void>;
@@ -86,6 +87,7 @@ export function PublishLaunchpadSection({ ctx }: { ctx: PublishLaunchpadContext 
     formData,
     formatLifecycleDate,
     getEventDateFormatted,
+    haltMissingPin,
     haltReasons,
     handleCopyOfficialUrl,
     handleCopyReviewUrl,
@@ -647,15 +649,24 @@ export function PublishLaunchpadSection({ ctx }: { ctx: PublishLaunchpadContext 
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-1">
+              <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-1 flex-wrap">
                 <button
                   type="button"
                   onClick={cancelAudit}
                   disabled={isReturningToIdle}
                   className="w-full sm:w-auto px-5 py-2.5 bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-300 font-semibold rounded-xl text-xs transition border border-stone-700 cursor-pointer"
                 >
-                  {isReturningToIdle ? "Membuka Pengaturan..." : "Kembali ke Pengaturan"}
+                  {isReturningToIdle ? "Kembali..." : "Kembali ke Terbit"}
                 </button>
+
+                {haltMissingPin && (
+                  <Link
+                    href="/dashboard/moments?sub=receptionist"
+                    className="w-full sm:w-auto px-5 py-2.5 bg-white/10 hover:bg-white/20 text-amber-200 font-bold rounded-xl text-xs transition border border-amber-400/40 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Atur PIN di Fitur → Resepsionis</span>
+                  </Link>
+                )}
 
                 {invitation?.id && (
                   <Link

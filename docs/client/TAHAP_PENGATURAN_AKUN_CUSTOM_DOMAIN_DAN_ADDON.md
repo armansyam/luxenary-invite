@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: TAHAP PENGATURAN AKUN, CUSTOM DOMAIN & ADD-ON
 **Luxenary Invite Platform — Subdomain Real-Time, Pemetaan CNAME, Publikasi, & Siklus Add-on**
 
-Dokumen ini membedah spesifikasi teknis modul **Pengaturan Undangan & Akun** (`/dashboard/settings`), mencakup tata kelola nama domain/subdomain, integrasi on-demand TLS, PIN resepsionis, kontrol status publikasi, serta pemesanan add-on perpanjangan aktif.
+Dokumen ini membedah spesifikasi teknis menu **Terbit** — **Terbit & Alamat Undangan** (`/dashboard/settings`), mencakup panel publikasi & audit pra-rilis, tautan resmi, masa aktif, subdomain real-time, serta custom domain (on-demand TLS). Pengaturan PIN panitia dan pemilih Layar Sapa TV dipindah ke menu **Fitur → Resepsionis** (`/dashboard/moments?sub=receptionist`), dan ganti kata sandi akun dipindah ke modal **Akun** di sebelah tombol Keluar.
 
 ---
 
