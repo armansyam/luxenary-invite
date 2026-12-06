@@ -355,6 +355,8 @@ export async function renderTemplateFile(
       tpl = tpl.replace("{{turutMengundangHtml}}", `{{turutMengundangHtml}}\n    {{memoriesSectionHtml}}`);
     } else if (tpl.includes("{{giftSectionHtml}}")) {
       tpl = tpl.replace("{{giftSectionHtml}}", `{{giftSectionHtml}}\n    {{memoriesSectionHtml}}`);
+    } else if (tpl.includes("{{gallerySectionHtml}}")) {
+      tpl = tpl.replace("{{gallerySectionHtml}}", `{{gallerySectionHtml}}\n        {{memoriesSectionHtml}}`);
     }
   }
 

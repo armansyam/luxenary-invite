@@ -39,6 +39,12 @@ export const isValidMemoriesFilter = (value: unknown): boolean =>
 export const isValidShotsQuota = (value: unknown): boolean =>
   (typeof value === "number" || typeof value === "string") && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 30;
 
+export type MemoriesWebLayout = "stories" | "grid" | "minimal";
+
+export function normalizeMemoriesWebLayout(value: unknown): MemoriesWebLayout {
+  return value === "grid" || value === "minimal" ? value : "stories";
+}
+
 /** Jatah per tamu yang berlaku: setelan klien yang sah, selain itu bawaan paket. */
 export function effectiveShotsQuota(fs: FeatureSettings, plan: { shotsQuota: number }): number {
   return isValidShotsQuota(fs.memoriesShotsQuota) ? Number(fs.memoriesShotsQuota) : plan.shotsQuota;
@@ -147,6 +153,9 @@ export async function mergeFeatureSettingsInput(
   }
   if ("welcomeArrivalShimmer" in merged) {
     merged.welcomeArrivalShimmer = Boolean(merged.welcomeArrivalShimmer);
+  }
+  if ("memoriesWebLayout" in merged) {
+    merged.memoriesWebLayout = normalizeMemoriesWebLayout(merged.memoriesWebLayout);
   }
   if ("bgPhotoTone" in merged) {
     const tone = parseBgPhotoTone(merged.bgPhotoTone);

@@ -1097,6 +1097,7 @@ export async function PATCH(
         const POST_PUBLISH_PATCH_KEYS = new Set([
           "waTemplate",
           "showGuestMemories",
+          "memoriesWebLayout",
           "memoriesFilter",
           "memoriesDateStamp",
           "memoriesDateFormat",
