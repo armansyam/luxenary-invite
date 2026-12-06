@@ -25,6 +25,7 @@ const SLOT_FILE_NAMES: Record<string, string> = {
   MEMORIES_COVER: "memories-cover",
   WELCOME_BG: "welcome-bg",
   WELCOME_BG_VIDEO: "welcome-bg-video",
+  OPENING_BG_VIDEO: "opening-bg-video",
   MUSIC: "wedding-song",
 };
 
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
     }
     // Kunci Studio yang sama dengan PUT undangan: nama berkas per slot tetap, jadi unggahan saat terkunci menimpa media
     // yang sedang tampil walau penyimpanannya ditolak. Sampul Momen & Latar Layar Sapa disimpan lewat PATCH yang boleh setelah terbit.
-    const POST_PUBLISH_UPLOAD_SLOTS = new Set(["MEMORIES_COVER", "WELCOME_BG", "WELCOME_BG_VIDEO"]);
+    const POST_PUBLISH_UPLOAD_SLOTS = new Set(["MEMORIES_COVER", "WELCOME_BG", "WELCOME_BG_VIDEO", "OPENING_BG_VIDEO"]);
     if (!POST_PUBLISH_UPLOAD_SLOTS.has(slotKey) && !isAdmin && getInvitationLockStatus(inv).isLocked) {
       return NextResponse.json(
         { error: "Undangan ini telah diterbitkan dan studio terkunci. Silakan ajukan Buka Kunci Darurat kepada Administrator." },
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     const relativePathBase = `invitations/${safeInvitationId}`;
     const isAudio = file.type.startsWith("audio/") || file.name.endsWith(".mp3") || file.name.endsWith(".wav") || file.name.endsWith(".m4a") || slotKey === "MUSIC";
     const isVideo = !isAudio && (file.type.startsWith("video/") || file.name.endsWith(".mp4") || file.name.endsWith(".webm") || file.name.endsWith(".mov"));
-    const FEATURE_VIDEO_ONLY_SLOTS = new Set(["WELCOME_BG_VIDEO"]);
+    const FEATURE_VIDEO_ONLY_SLOTS = new Set(["WELCOME_BG_VIDEO", "OPENING_BG_VIDEO"]);
     // Sama dengan slot `allowVideo` di StudioThemeAndCoverSections.tsx + slot video latar fitur.
     const VIDEO_CAPABLE_SLOTS = new Set([
       "LANDING_COVER",
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
       "GLOBAL_FIXED_BG",
       "CLOSING_COVER",
       "WELCOME_BG_VIDEO",
+      "OPENING_BG_VIDEO",
     ]);
     if (isAudio && slotKey !== "MUSIC") {
       return NextResponse.json({ error: "Berkas audio hanya dapat diunggah pada slot Musik Latar." }, { status: 400 });

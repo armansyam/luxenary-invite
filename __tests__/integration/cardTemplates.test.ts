@@ -11,6 +11,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn(async () => (session.user ? { user: sessi
 
 import { prisma, pool } from "@/lib/prisma";
 import { cardTemplateUsage, invalidateCardTemplates, listCardTemplates, resolveCardTemplate } from "@/lib/cardTemplates";
+import { applyOpeningOverrides } from "@/lib/openingTemplate/spec";
 import { applyWelcomeOverrides } from "@/lib/welcomeTemplate/spec";
 import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
 import { PATCH as patchInvitation } from "@/app/api/client/invitations/[id]/route";
@@ -206,6 +207,99 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     expect(list.selectedKey).toBe(OPENING_KEY);
     expect(list.templates.map((t: { key: string }) => t.key)).toContain(OPENING_KEY);
     expect((await cardTemplateUsage("OPENING"))[OPENING_KEY]).toBe(1);
+
+    // Video latar Layar Pembuka: validasi URL pustaka admin, slot OPENING_BG_VIDEO pasca-terbit, PATCH, & prioritas full_bleed.
+    const opHash24 = "0123456789abcdef01234567";
+    asAdmin();
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: {
+              ...(await resolveCardTemplate(OPENING_KEY, "OPENING")).spec,
+              backgroundVideo: {
+                url: `https://evil.example/theme-assets/vid_${opHash24}.mp4`,
+                mobileUrl: `https://evil.example/theme-assets/vid_${opHash24}-720p.mp4`,
+                posterUrl: `https://evil.example/theme-assets/vid_${opHash24}-poster.webp`,
+                opacity: 0.5,
+              },
+            },
+          }),
+          params(ids.opening),
+        )
+      ).status,
+    ).toBe(400);
+
+    const validOpVideo = {
+      url: `/uploads/theme-assets/vid_${opHash24}.mp4`,
+      mobileUrl: `/uploads/theme-assets/vid_${opHash24}-720p.mp4`,
+      posterUrl: `/uploads/theme-assets/vid_${opHash24}-poster.webp`,
+      opacity: 0.45,
+    };
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: { ...(await resolveCardTemplate(OPENING_KEY, "OPENING")).spec, backgroundVideo: validOpVideo },
+          }),
+          params(ids.opening),
+        )
+      ).status,
+    ).toBe(200);
+    invalidateCardTemplates();
+    const resolvedOpTpl = (await resolveCardTemplate(OPENING_KEY, "OPENING")).spec;
+    expect(resolvedOpTpl.backgroundVideo?.mobileUrl).toBe(validOpVideo.mobileUrl);
+
+    // Struktur full_bleed: foto sampul kustom klien mematikan video bawaan template; video klien mengunggulinya.
+    const fullBleedWithVid = { ...resolvedOpTpl, structure: "full_bleed" as const };
+    expect(applyOpeningOverrides(fullBleedWithVid, { bgPhoto: "/uploads/invitations/test/memories-cover.webp" }).resolvedVideo).toBeNull();
+    expect(
+      applyOpeningOverrides(fullBleedWithVid, {
+        bgPhoto: "/uploads/invitations/test/memories-cover.webp",
+        bgVideo: "/uploads/invitations/test/opening-bg-video.mp4?t=1",
+        bgVideoMobile: "/uploads/invitations/test/opening-bg-video-720p.mp4?t=1",
+        bgPoster: "/uploads/invitations/test/opening-bg-video-poster.webp?t=1",
+      }).resolvedVideo?.mobileUrl,
+    ).toBe("/uploads/invitations/test/opening-bg-video-720p.mp4?t=1");
+
+    // Slot OPENING_BG_VIDEO tembus kunci pasca-terbit, tetapi menolak berkas bukan video (400).
+    asClient();
+    const opNonVidForm = new FormData();
+    opNonVidForm.append("file", new File([Buffer.from("png")], "x.png", { type: "image/png" }));
+    opNonVidForm.append("invitationId", ids.invitation);
+    opNonVidForm.append("slot", "OPENING_BG_VIDEO");
+    expect(
+      (
+        await uploadClientMedia(
+          new NextRequest("http://localhost/api/client/upload", {
+            method: "POST",
+            body: opNonVidForm,
+            headers: { "cf-connecting-ip": "10.88.2.9" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    const opVidPatch = await patchInvitation(
+      json("PATCH", {
+        featureSettings: {
+          openingBgVideo: "/uploads/invitations/test/opening-bg-video.mp4?t=2",
+          openingBgVideoMobile: "/uploads/invitations/test/opening-bg-video-720p.mp4?t=2",
+          openingBgPoster: "/uploads/invitations/test/opening-bg-video-poster.webp?t=2",
+        },
+      }),
+      params(ids.invitation),
+    );
+    expect(opVidPatch.status).toBe(200);
+    expect(((await opVidPatch.json()).featureSettings ?? {}).openingBgVideoMobile).toBe(
+      "/uploads/invitations/test/opening-bg-video-720p.mp4?t=2",
+    );
+
+    const unsafeOpVid = await patchMemories(
+      json("PATCH", { openingBgVideo: "javascript:alert(1)" }),
+      params(ids.invitation),
+    );
+    expect(unsafeOpVid.status).toBe(400);
 
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(409);

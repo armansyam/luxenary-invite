@@ -11,6 +11,8 @@ import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } f
 import { canPreviewInvitation } from "@/lib/previewAccess";
 import { resolveCameraFilter, toClientPreset } from "@/lib/cameraFilters";
 import { resolveCardTemplate } from "@/lib/cardTemplates";
+import { applyOpeningOverrides } from "@/lib/openingTemplate/spec";
+import { safeMediaUrl } from "@/lib/safeUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +91,13 @@ export default async function FreeGuestMemoriesStandalonePage({ params, searchPa
   const currentContributorsCount = distinctContributors.length;
 
   const filter = toClientPreset(await resolveCameraFilter(fs.memoriesFilter));
-  const openingSpec = (await resolveCardTemplate(fs.memoriesOpeningLayout, "OPENING")).spec;
+  const baseOpeningSpec = (await resolveCardTemplate(fs.memoriesOpeningLayout, "OPENING")).spec;
+  const openingSpec = applyOpeningOverrides(baseOpeningSpec, {
+    bgPhoto: safeMediaUrl(typeof fs.memoriesCoverPhoto === "string" ? fs.memoriesCoverPhoto : "") || null,
+    bgVideo: safeMediaUrl(typeof fs.openingBgVideo === "string" ? fs.openingBgVideo : "") || null,
+    bgVideoMobile: safeMediaUrl(typeof fs.openingBgVideoMobile === "string" ? fs.openingBgVideoMobile : "") || null,
+    bgPoster: safeMediaUrl(typeof fs.openingBgPoster === "string" ? fs.openingBgPoster : "") || null,
+  }).spec;
   const dateStampEnabled: boolean = fs.memoriesDateStamp !== false;
   const dateFormat: string = fs.memoriesDateFormat || "DD MM 'YY";
   // Bawaan mengikuti paket, sama seperti rute unggah dan dasbor klien; angka berbeda membuat kamera tamu berhenti lebih awal.

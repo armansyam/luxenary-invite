@@ -141,6 +141,9 @@ export async function mergeFeatureSettingsInput(
   for (const key of [
     "memoriesCoverPhoto",
     "openingCoverPhoto",
+    "openingBgVideo",
+    "openingBgVideoMobile",
+    "openingBgPoster",
     "welcomeBgPhoto",
     "welcomeBgVideo",
     "welcomeBgVideoMobile",

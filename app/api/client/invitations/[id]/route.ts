@@ -939,6 +939,9 @@ export async function PUT(
       addIfOwned(fsObj.qrisImageUrl);
       addIfOwned(fsObj.memoriesCoverPhoto);
       addIfOwned(fsObj.openingCoverPhoto);
+      addIfOwned(fsObj.openingBgVideo);
+      addIfOwned(fsObj.openingBgVideoMobile);
+      addIfOwned(fsObj.openingBgPoster);
       addIfOwned(fsObj.welcomeBgPhoto);
       addIfOwned(fsObj.welcomeBgVideo);
       addIfOwned(fsObj.welcomeBgVideoMobile);
@@ -1102,6 +1105,9 @@ export async function PATCH(
           "memoriesDelayedReveal",
           "memoriesCoverPhoto",
           "memoriesOpeningLayout",
+          "openingBgVideo",
+          "openingBgVideoMobile",
+          "openingBgPoster",
           "memoriesSessions",
           "memoriesCardLayout",
           "memoriesCardEyebrow",
