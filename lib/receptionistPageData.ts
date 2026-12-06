@@ -19,6 +19,10 @@ export type ReceptionistPageLoadResult =
       eventType: string;
       /** Pilihan template Layar Sapa TV (`featureSettings.welcomeScreenLayout`). */
       welcomeLayout: string | null;
+      /** Penyesuaian teks sapaan klien (`featureSettings.welcomeGreetingText`). */
+      welcomeGreetingText: string | null;
+      /** Foto latar khusus Layar Sapa TV dari klien (`featureSettings.welcomeBgPhoto`). */
+      welcomeBgPhoto: string | null;
       /** Foto sampul kamera/undangan, untuk template layar sapa yang memakai foto sampul. */
       coverUrl: string | null;
     };
@@ -99,6 +103,8 @@ export async function loadReceptionistInvitation(query: {
 
   const fs = parseFeatureSettings(invitation.featureSettings);
   const cover = safeMediaUrl(typeof fs.memoriesCoverPhoto === "string" && fs.memoriesCoverPhoto ? fs.memoriesCoverPhoto : invitation.media[0]?.localPath ?? "");
+  const welcomeBg = safeMediaUrl(typeof fs.welcomeBgPhoto === "string" ? fs.welcomeBgPhoto : "");
+  const welcomeGreeting = typeof fs.welcomeGreetingText === "string" ? fs.welcomeGreetingText.trim().slice(0, 60) : "";
   return {
     kind: "ready",
     invitationId: invitation.id,
@@ -107,6 +113,8 @@ export async function loadReceptionistInvitation(query: {
     clientNames,
     eventType: invitation.eventType,
     welcomeLayout: typeof fs.welcomeScreenLayout === "string" ? fs.welcomeScreenLayout : null,
+    welcomeGreetingText: welcomeGreeting || null,
+    welcomeBgPhoto: welcomeBg || null,
     coverUrl: cover || null,
   };
 }

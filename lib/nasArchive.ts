@@ -109,6 +109,7 @@ export async function syncInvitationToNasArchive(invitationId: string): Promise<
           inv.musicUrl,
           typeof fsObj.qrisImageUrl === "string" ? fsObj.qrisImageUrl : null,
           typeof fsObj.memoriesCoverPhoto === "string" ? fsObj.memoriesCoverPhoto : null,
+          typeof fsObj.welcomeBgPhoto === "string" ? fsObj.welcomeBgPhoto : null,
           ...vendorLogos,
           ...inv.media.map((m) => m.localPath),
         ].filter(Boolean) as string[],

@@ -41,6 +41,7 @@ export default function WelcomeScreenClient({
   onLock,
   spec,
   coverUrl,
+  customBgUrl,
   preview,
 }: {
   invitationId: string;
@@ -52,6 +53,8 @@ export default function WelcomeScreenClient({
   spec: WelcomeSpec;
   /** Foto sampul undangan, dipakai bila template mengaktifkan `useCoverPhoto`. */
   coverUrl?: string | null;
+  /** Foto latar khusus yang diunggah klien (mengungguli foto sampul & gambar template). */
+  customBgUrl?: string | null;
   preview?: WelcomePreviewData;
 }) {
   const staffAuth = useStaffAuth();
@@ -76,7 +79,7 @@ export default function WelcomeScreenClient({
     setTotalGuestsCount(preview.totalGuestsCount);
   }, [preview]);
 
-  const backdrop = spec.useCoverPhoto && coverUrl ? coverUrl : spec.backgroundImage?.url;
+  const backdrop = customBgUrl || (spec.useCoverPhoto && coverUrl ? coverUrl : spec.backgroundImage?.url);
   const rootStyle = {
     colorScheme: "dark",
     // Pratinjau dirender di bingkai bertinggi tetap, bukan setinggi layar peramban.

@@ -131,3 +131,33 @@ export function parseWelcomeSpec(input: unknown): Result {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
+
+export interface WelcomeClientOverrides {
+  greetingText?: string | null;
+  bgPhoto?: string | null;
+}
+
+/**
+ * Menerapkan penyesuaian klien (teks sapaan & foto latar sendiri) di atas template Layar Sapa TV terpilih.
+ * Teks kosong tetap memakai teks bawaan template; foto latar klien mengungguli foto sampul & gambar template.
+ */
+export function applyWelcomeOverrides(
+  spec: WelcomeSpec,
+  overrides?: WelcomeClientOverrides | null,
+): { spec: WelcomeSpec; customBgUrl: string | null } {
+  const cleanGreeting = typeof overrides?.greetingText === "string" ? overrides.greetingText.trim().slice(0, 60) : "";
+  const cleanBg = typeof overrides?.bgPhoto === "string" && overrides.bgPhoto.trim() ? overrides.bgPhoto.trim() : null;
+  if (!cleanGreeting) {
+    return { spec, customBgUrl: cleanBg };
+  }
+  return {
+    spec: {
+      ...spec,
+      texts: {
+        ...spec.texts,
+        idleGreeting: cleanGreeting,
+      },
+    },
+    customBgUrl: cleanBg,
+  };
+}

@@ -137,9 +137,14 @@ export async function mergeFeatureSettingsInput(
   if (isPlainObject(incomingObj.customLabels) && isPlainObject(existing.customLabels)) {
     merged = { ...merged, customLabels: { ...existing.customLabels, ...incomingObj.customLabels } };
   }
-  // Aturan yang sama dengan PATCH rute Momen; modal layar pembuka menyimpan sampul lewat rute ini.
-  for (const key of ["memoriesCoverPhoto", "openingCoverPhoto"]) {
+  // Aturan yang sama dengan PATCH rute Momen; modal layar pembuka & layar sapa menyimpan media lewat rute ini.
+  for (const key of ["memoriesCoverPhoto", "openingCoverPhoto", "welcomeBgPhoto"]) {
     if (typeof merged[key] === "string") merged[key] = safeMediaUrl(merged[key]);
+  }
+  if ("welcomeGreetingText" in merged) {
+    const clean = typeof merged.welcomeGreetingText === "string" ? merged.welcomeGreetingText.trim().slice(0, 60) : "";
+    if (!clean) delete merged.welcomeGreetingText;
+    else merged.welcomeGreetingText = clean;
   }
   if ("bgPhotoTone" in merged) {
     const tone = parseBgPhotoTone(merged.bgPhotoTone);
