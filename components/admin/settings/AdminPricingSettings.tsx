@@ -14,7 +14,7 @@ const QUOTA_TONES = {
   tier3: { box: "bg-purple-50 border-purple-200", title: "text-purple-900", focus: "focus:border-purple-500" },
 } as const;
 
-/** Muncul saat Galeri Kenangan dicentang; ketiga kuota wajib diisi (server menolak 0 atau kosong). */
+/** Muncul saat Galeri Kenangan dicentang; kedua kuota wajib diisi (server menolak 0 atau kosong). */
 function MemoriesQuotaFields({ tier, settingsMap, setSetting }: {
   tier: keyof typeof QUOTA_TONES;
   settingsMap: AdminSettingsTabProps["settingsMap"];
@@ -54,7 +54,7 @@ function MemoriesQuotaFields({ tier, settingsMap, setSetting }: {
         Jatah per tamu adalah bawaan; klien boleh mengubahnya 1–30 di studio selama total foto acara belum habis.
       </p>
       {anyInvalid && (
-        <p className="text-[10px] font-semibold text-red-700 leading-tight">Lengkapi ketiga kuota. Nilai 0 atau kosong tidak dapat disimpan selama Galeri Kenangan dicentang.</p>
+        <p className="text-[10px] font-semibold text-red-700 leading-tight">Lengkapi kedua kuota. Nilai 0 atau kosong tidak dapat disimpan selama Galeri Kenangan dicentang.</p>
       )}
     </div>
   );
@@ -94,9 +94,9 @@ export function AdminPricingSettings(props: AdminSettingsTabProps) {
       "desc_tier1", "desc_tier2", "desc_tier3",
       "features_tier1", "features_tier2", "features_tier3",
       "capabilities_tier1", "capabilities_tier2", "capabilities_tier3",
-      "memories_total_quota_tier1", "memories_max_contributors_tier1", "memories_shots_quota_tier1",
-      "memories_total_quota_tier2", "memories_max_contributors_tier2", "memories_shots_quota_tier2",
-      "memories_total_quota_tier3", "memories_max_contributors_tier3", "memories_shots_quota_tier3",
+      "memories_total_quota_tier1", "memories_shots_quota_tier1",
+      "memories_total_quota_tier2", "memories_shots_quota_tier2",
+      "memories_total_quota_tier3", "memories_shots_quota_tier3",
     ];
     return (
       <SettingsCard

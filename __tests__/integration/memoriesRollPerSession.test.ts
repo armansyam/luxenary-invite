@@ -1,6 +1,6 @@
 /**
- * Rute unggah memberi roll baru di setiap sesi, sesi terakhir tidak dibatasi jatahnya sendiri, tamu lama tidak terkena
- * batas kontributor di sesi berikutnya, dan PATCH Momen tidak menyimpan jatah sesi terakhir (hanya di `luxenary_test`).
+ * Rute unggah memberi roll baru di setiap sesi, sesi terakhir tidak dibatasi jatahnya sendiri,
+ * dan PATCH Momen tidak menyimpan jatah sesi terakhir (hanya di `luxenary_test`).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import fs from "fs";
@@ -17,7 +17,7 @@ import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memori
 
 const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const TAG = `vitest_rollsesi_${Date.now()}`;
-const KEYS = ["capabilities_tier2", "memories_total_quota_tier2", "memories_max_contributors_tier2", "memories_shots_quota_tier2"];
+const KEYS = ["capabilities_tier2", "memories_total_quota_tier2", "memories_shots_quota_tier2"];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 const saved = new Map<string, string | null>();
@@ -60,7 +60,6 @@ describe.skipIf(!IS_TEST_DB)("roll kamera tamu per sesi", () => {
     const values: Record<string, string> = {
       capabilities_tier2: JSON.stringify(["guest_memories"]),
       memories_total_quota_tier2: "10",
-      memories_max_contributors_tier2: "2",
       memories_shots_quota_tier2: "2",
     };
     for (const [key, value] of Object.entries(values)) {
@@ -114,12 +113,10 @@ describe.skipIf(!IS_TEST_DB)("roll kamera tamu per sesi", () => {
     expect(await prisma.guestMemory.count({ where: { invitationId: ids.invitation, senderEmail: "gst_x1" } })).toBe(4);
   });
 
-  it("tamu yang sudah memotret di Akad tetap bisa memotret saat batas kontributor penuh; tamu baru ditolak", async () => {
+  it("tamu lama maupun tamu baru tetap bisa memotret di sesi baru selama total foto acara belum habis", async () => {
     await photoInAkad("gst_y1");
     expect((await upload("gst_y1")).status).toBe(200);
-    const newcomer = await upload("gst_z1");
-    expect(newcomer.status).toBe(403);
-    expect((await newcomer.json()).maxContributors).toBe(2);
+    expect((await upload("gst_z1")).status).toBe(200);
   });
 
   it("PATCH Momen tidak menyimpan jatah sesi yang mulai paling akhir, walau barisnya pertama", async () => {

@@ -191,9 +191,6 @@ export async function getPublicPlatformSettings(): Promise<PublicPlatformSetting
   const planTotalPhotos = (planId: string): number => {
     const total = map[`memories_total_quota_${planId}`]?.trim() ? parseInt(map[`memories_total_quota_${planId}`], 10) : NaN;
     if (Number.isFinite(total)) return Math.max(0, total);
-    const contributors = parseInt(map[`memories_max_contributors_${planId}`] ?? "", 10);
-    const shots = parseInt(map[`memories_shots_quota_${planId}`] ?? "", 10);
-    if (contributors > 0 && shots > 0) return contributors * shots;
     return DEFAULT_MEMORIES_QUOTAS[normalizePlanType(`TIER_${planId.slice(-1)}`)].totalQuota;
   };
 
@@ -510,15 +507,14 @@ export async function findMemoriesQuotaSettingsError(updates: Array<{ key?: unkn
 }
 
 /** Bawaan kuota kamera tamu per paket bila pengaturan belum diisi; sama dengan nilai seed (prisma/defaultSettings.ts). */
-const DEFAULT_MEMORIES_QUOTAS: Record<"TIER_1" | "TIER_2" | "TIER_3", { totalQuota: number; maxContributors: number; shotsQuota: number }> = {
-  TIER_1: { totalQuota: 0, maxContributors: 0, shotsQuota: 0 },
-  TIER_2: { totalQuota: 200, maxContributors: 50, shotsQuota: 5 },
-  TIER_3: { totalQuota: 500, maxContributors: 200, shotsQuota: 15 },
+const DEFAULT_MEMORIES_QUOTAS: Record<"TIER_1" | "TIER_2" | "TIER_3", { totalQuota: number; shotsQuota: number }> = {
+  TIER_1: { totalQuota: 0, shotsQuota: 0 },
+  TIER_2: { totalQuota: 200, shotsQuota: 5 },
+  TIER_3: { totalQuota: 500, shotsQuota: 15 },
 };
 
 export interface PlanMemoriesQuota {
   totalQuota: number;
-  maxContributors: number;
   shotsQuota: number;
   hasAccess: boolean;
   /** false bila paket punya Galeri Kenangan tetapi salah satu kuota ≤ 0: kamera ditutup, bukan dibuka tanpa batas. */
@@ -533,13 +529,12 @@ export async function getPlanMemoriesQuota(planType: string | null | undefined):
   const canonical = normalizePlanType(planType);
   const hasAccess = await hasPlanCapability(canonical, "guest_memories");
   if (!hasAccess) {
-    return { totalQuota: 0, maxContributors: 0, shotsQuota: 0, hasAccess: false, isConfigured: false };
+    return { totalQuota: 0, shotsQuota: 0, hasAccess: false, isConfigured: false };
   }
 
   const tierKey = canonical.toLowerCase().replace("_", ""); // "tier1", "tier2", "tier3"
-  const [totalQuotaSetting, maxContribSetting, shotsQuotaSetting] = await Promise.all([
+  const [totalQuotaSetting, shotsQuotaSetting] = await Promise.all([
     prisma.adminSetting.findUnique({ where: { key: `memories_total_quota_${tierKey}` } }),
-    prisma.adminSetting.findUnique({ where: { key: `memories_max_contributors_${tierKey}` } }),
     prisma.adminSetting.findUnique({ where: { key: `memories_shots_quota_${tierKey}` } }),
   ]);
 
@@ -550,22 +545,17 @@ export async function getPlanMemoriesQuota(planType: string | null | undefined):
   };
 
   const configuredShots = positiveInt(shotsQuotaSetting?.value);
-  const configuredContributors = positiveInt(maxContribSetting?.value);
   const shotsQuota = configuredShots ?? fallback.shotsQuota;
-  const maxContributors = configuredContributors ?? fallback.maxContributors;
 
-  // Urutan: total yang diatur admin, lalu kontributor × jatah bila keduanya diatur admin, lalu bawaan paket.
   const configuredTotal = totalQuotaSetting?.value?.trim() ? parseInt(totalQuotaSetting.value, 10) : NaN;
   const totalQuota = Number.isFinite(configuredTotal)
     ? Math.max(0, configuredTotal)
-    : configuredContributors && configuredShots
-    ? configuredContributors * configuredShots
     : fallback.totalQuota;
 
-  const isConfigured = totalQuota > 0 && maxContributors > 0 && shotsQuota > 0;
+  const isConfigured = totalQuota > 0 && shotsQuota > 0;
   if (!isConfigured) {
-    logger.warn("Settings", "Paket memuat Galeri Kenangan tetapi kuota kamera belum diatur; unggahan ditolak", { planType: canonical, totalQuota, maxContributors, shotsQuota });
+    logger.warn("Settings", "Paket memuat Galeri Kenangan tetapi kuota kamera belum diatur; unggahan ditolak", { planType: canonical, totalQuota, shotsQuota });
   }
-  return { totalQuota, maxContributors, shotsQuota, hasAccess: true, isConfigured };
+  return { totalQuota, shotsQuota, hasAccess: true, isConfigured };
 }
 

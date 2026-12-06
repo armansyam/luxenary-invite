@@ -1,6 +1,6 @@
 /**
- * Kuota kamera tamu tidak pernah berarti "tanpa batas": admin wajib mengisi tiga kuota saat Galeri Kenangan dicentang,
- * data lama yang kuotanya 0 menutup kamera, dan batas kontributor dari klien tidak melewati batas paket
+ * Kuota kamera tamu tidak pernah berarti "tanpa batas": admin wajib mengisi dua kuota (Total Foto Acara & Jatah Foto per Tamu)
+ * saat Galeri Kenangan dicentang, data lama yang kuotanya 0 menutup kamera, dan tidak ada batas jumlah kontributor terpisah
  * (hanya di `luxenary_test`).
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
@@ -21,7 +21,7 @@ import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memori
 const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
 const TAG = `vitest_memquota_${Date.now()}`;
 const TIERS = ["tier1", "tier2", "tier3"];
-const KEYS = TIERS.flatMap((t) => [`capabilities_${t}`, `memories_total_quota_${t}`, `memories_max_contributors_${t}`, `memories_shots_quota_${t}`]);
+const KEYS = TIERS.flatMap((t) => [`capabilities_${t}`, `memories_total_quota_${t}`, `memories_shots_quota_${t}`]);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 const saved = new Map<string, string | null>();
@@ -54,12 +54,12 @@ function asAdmin() {
   session.user = { id: ids.admin, role: "SUPER_ADMIN", isAdmin: true, permissions: [] };
 }
 
-describe("validasi kontributor dari klien", () => {
+describe("validasi jatah foto per tamu dari klien", () => {
   it("nilai 0, negatif, atau pecahan dibuang; nilai lama yang sah dipertahankan", () => {
-    expect(keepValidMemoriesSettings({ memoriesMaxContributors: 0 }, {})).not.toHaveProperty("memoriesMaxContributors");
-    expect(keepValidMemoriesSettings({ memoriesMaxContributors: -3 }, { memoriesMaxContributors: 20 }).memoriesMaxContributors).toBe(20);
-    expect(keepValidMemoriesSettings({ memoriesMaxContributors: 2.5 }, {})).not.toHaveProperty("memoriesMaxContributors");
-    expect(keepValidMemoriesSettings({ memoriesMaxContributors: "12" }, {}).memoriesMaxContributors).toBe(12);
+    expect(keepValidMemoriesSettings({ memoriesShotsQuota: 0 }, {})).not.toHaveProperty("memoriesShotsQuota");
+    expect(keepValidMemoriesSettings({ memoriesShotsQuota: -3 }, { memoriesShotsQuota: 10 }).memoriesShotsQuota).toBe(10);
+    expect(keepValidMemoriesSettings({ memoriesShotsQuota: 2.5 }, {})).not.toHaveProperty("memoriesShotsQuota");
+    expect(keepValidMemoriesSettings({ memoriesShotsQuota: "12" }, {}).memoriesShotsQuota).toBe(12);
   });
 });
 
@@ -81,7 +81,7 @@ describe.skipIf(!IS_TEST_DB)("kuota kamera tamu wajib diatur", () => {
         themeId: "kalandra",
         status: "PUBLISHED",
         invitationSlug: TAG,
-        featureSettings: { showGuestMemories: true, memoriesSessions: sessions, memoriesMaxContributors: 99 },
+        featureSettings: { showGuestMemories: true, memoriesSessions: sessions },
       },
     });
     ids.invitation = inv.id;
@@ -92,11 +92,9 @@ describe.skipIf(!IS_TEST_DB)("kuota kamera tamu wajib diatur", () => {
     await setSettings({
       capabilities_tier1: "",
       memories_total_quota_tier1: "0",
-      memories_max_contributors_tier1: "",
       memories_shots_quota_tier1: "",
       capabilities_tier2: JSON.stringify(["guest_memories", "qr_checkin"]),
       memories_total_quota_tier2: "10",
-      memories_max_contributors_tier2: "2",
       memories_shots_quota_tier2: "3",
     });
   });
@@ -135,7 +133,6 @@ describe.skipIf(!IS_TEST_DB)("kuota kamera tamu wajib diatur", () => {
     const base = {
       capabilities_tier2: JSON.stringify(["guest_memories"]),
       memories_total_quota_tier2: "10",
-      memories_max_contributors_tier2: "2",
       memories_shots_quota_tier2: "3",
       capabilities_tier3: JSON.stringify(["custom_domain"]),
     };
@@ -150,12 +147,11 @@ describe.skipIf(!IS_TEST_DB)("kuota kamera tamu wajib diatur", () => {
     expect(ok.status).toBe(200);
   });
 
-  it("mencentang Galeri Kenangan dengan tiga kuota sah tersimpan", async () => {
+  it("mencentang Galeri Kenangan dengan dua kuota sah tersimpan", async () => {
     asAdmin();
     const res = await saveSettings(json("/api/admin/settings", "POST", [
       { key: "capabilities_tier1", value: JSON.stringify(["guest_memories"]), group: "pricing" },
       { key: "memories_total_quota_tier1", value: "20", group: "pricing" },
-      { key: "memories_max_contributors_tier1", value: "5", group: "pricing" },
       { key: "memories_shots_quota_tier1", value: "4", group: "pricing" },
     ]));
     expect(res.status).toBe(200);
@@ -170,22 +166,20 @@ describe.skipIf(!IS_TEST_DB)("kuota kamera tamu wajib diatur", () => {
     expect(await prisma.guestMemory.count({ where: { invitationId: ids.invitation } })).toBe(0);
   });
 
-  it("batas kontributor klien 99 tetap dipotong batas paket 2", async () => {
+  it("banyak tamu berbeda tetap bisa mengunggah selama total foto acara belum habis", async () => {
     expect((await upload("gst_a")).status).toBe(200);
     expect((await upload("gst_b")).status).toBe(200);
-    const third = await upload("gst_c");
-    expect(third.status).toBe(403);
-    expect((await third.json()).maxContributors).toBe(2);
+    expect((await upload("gst_c")).status).toBe(200);
   });
 
-  it("PATCH Momen menolak batas kontributor 0 dan menyimpan angka sah", async () => {
+  it("PATCH Momen menolak jatah foto 0 dan menyimpan angka sah", async () => {
     session.user = { id: ids.user, email: `${TAG}@t.local`, role: "CLIENT", isAdmin: false };
     const params = Promise.resolve({ id: ids.invitation });
-    const zero = await patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesMaxContributors: 0 }), { params });
+    const zero = await patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesShotsQuota: 0 }), { params });
     expect(zero.status).toBe(400);
-    const ok = await patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesMaxContributors: "7" }), { params });
+    const ok = await patchMemories(json(`/api/client/invitations/${ids.invitation}/memories`, "PATCH", { memoriesShotsQuota: "7" }), { params });
     expect(ok.status).toBe(200);
     const inv = await prisma.invitation.findUnique({ where: { id: ids.invitation }, select: { featureSettings: true } });
-    expect((inv?.featureSettings as Record<string, unknown>).memoriesMaxContributors).toBe(7);
+    expect((inv?.featureSettings as Record<string, unknown>).memoriesShotsQuota).toBe(7);
   });
 });

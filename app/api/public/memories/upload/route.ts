@@ -5,7 +5,7 @@ import crypto from "crypto";
 import { uploadFile, deleteFile } from "@/lib/storage";
 import { rateLimitDb } from "@/lib/rateLimit";
 import { exceedsDeclaredBodySize } from "@/lib/requestLimits";
-import { effectiveMaxContributors, effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
+import { effectiveShotsQuota, parseFeatureSettings } from "@/lib/featureSettings";
 import { publishNewMemory } from "@/lib/sseEmitter";
 import { getMemoriesActiveSchedule, calculateSessionCumulativeQuota, currentMemoriesSessionRange, memoriesFollowingSession } from "@/lib/domainUtils";
 import { guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
@@ -290,10 +290,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── 2. VALIDASI JATAH ROLL PER TAMU & BATAS KONTRIBUTOR ACARA ──
-    // Jatah roll dihitung per sesi (tamu mendapat roll baru di setiap sesi); status kontributor tetap per acara.
+    // ── 2. VALIDASI JATAH ROLL PER TAMU ──
+    // Jatah roll dihitung per sesi (tamu mendapat roll baru di setiap sesi).
     const shotsQuota = effectiveShotsQuota(fs, planQuota);
-    const maxContributors = effectiveMaxContributors(fs, planQuota);
     const rollRange = currentMemoriesSessionRange(schedule);
     const guestRollWhere = { invitationId, senderEmail, ...(rollRange ? { createdAt: rollRange } : {}) };
 
@@ -311,27 +310,6 @@ export async function POST(req: NextRequest) {
           },
           { status: 403 }
         );
-      }
-
-      const guestEventCount = rollRange
-        ? await prisma.guestMemory.count({ where: { invitationId, senderEmail } })
-        : guestUploadedCount;
-      if (guestEventCount === 0) {
-        const distinctSenders = await prisma.guestMemory.findMany({
-          where: { invitationId },
-          select: { senderEmail: true },
-          distinct: ["senderEmail"],
-        });
-        if (distinctSenders.length >= maxContributors) {
-          return NextResponse.json(
-            {
-              quotaExceeded: true,
-              maxContributors,
-              message: "Batas jumlah tamu kontributor kamera kenangan untuk acara ini telah tercapai.",
-            },
-            { status: 403 }
-          );
-        }
       }
     }
 
@@ -405,19 +383,6 @@ export async function POST(req: NextRequest) {
           const atomicGuestCount = await tx.guestMemory.count({ where: guestRollWhere });
           if (atomicGuestCount >= shotsQuota) {
             throw new Error("ERR_GUEST_ROLL_EXCEEDED");
-          }
-          const atomicGuestEventCount = rollRange
-            ? await tx.guestMemory.count({ where: { invitationId, senderEmail } })
-            : atomicGuestCount;
-          if (atomicGuestEventCount === 0) {
-            const distinctSenders = await tx.guestMemory.findMany({
-              where: { invitationId },
-              select: { senderEmail: true },
-              distinct: ["senderEmail"],
-            });
-            if (distinctSenders.length >= maxContributors) {
-              throw new Error("ERR_CONTRIBUTOR_LIMIT_EXCEEDED");
-            }
           }
         }
 
@@ -494,17 +459,6 @@ export async function POST(req: NextRequest) {
             quotaExceeded: true,
             shotsQuota,
             message: guestRollEmptyMessage(schedule.currentSession?.name ?? null, followingSession, shotsQuota),
-          },
-          { status: 403 }
-        );
-      }
-
-      if (saveErr.message === "ERR_CONTRIBUTOR_LIMIT_EXCEEDED") {
-        return NextResponse.json(
-          {
-            quotaExceeded: true,
-            maxContributors,
-            message: "Batas jumlah tamu kontributor kamera kenangan untuk acara ini telah tercapai.",
           },
           { status: 403 }
         );

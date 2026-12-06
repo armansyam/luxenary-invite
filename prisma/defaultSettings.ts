@@ -279,30 +279,6 @@ export const defaultSettings: DefaultSettingItem[] = [
     "updatedAt": "2026-09-16T06:28:32.993Z"
   },
   {
-    "id": "e005afa6-c20e-41db-8a0c-2cd14eb59878",
-    "key": "memories_max_contributors_tier1",
-    "value": "",
-    "label": null,
-    "group": "pricing",
-    "updatedAt": "2026-09-16T06:28:33.043Z"
-  },
-  {
-    "id": "aef2736c-3611-4a52-a4a2-b9fbd0bc2dbd",
-    "key": "memories_max_contributors_tier2",
-    "value": "50",
-    "label": null,
-    "group": "pricing",
-    "updatedAt": "2026-09-16T06:28:33.046Z"
-  },
-  {
-    "id": "9118e7c7-ccf7-4c69-9c78-eabf8211167d",
-    "key": "memories_max_contributors_tier3",
-    "value": "200",
-    "label": null,
-    "group": "pricing",
-    "updatedAt": "2026-09-16T06:28:33.049Z"
-  },
-  {
     "id": "6726939d-4414-4e19-b3f1-97120983fbc7",
     "key": "memories_shots_quota_tier1",
     "value": "",
