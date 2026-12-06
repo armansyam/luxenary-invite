@@ -4,6 +4,9 @@
  * sebelum builder.
  */
 import { CARD_FONTS, type CardFont } from "@/lib/tableCard/spec";
+import { parseFeatureVideoSpec, resolveClientFeatureVideo, type FeatureVideoSpec } from "@/lib/featureVideo";
+
+export type { FeatureVideoSpec };
 
 export const DEFAULT_WELCOME_TEMPLATE_KEY = "stage_dark";
 
@@ -53,6 +56,8 @@ export interface WelcomeSpec {
     arrivalShimmer?: boolean;
   };
   backgroundImage: { url: string; opacity: number } | null;
+  /** Video latar pendek (maks 15 dtk, tanpa suara, loop mulus + 720p ponsel + poster). */
+  backgroundVideo?: FeatureVideoSpec | null;
   /** Pakai foto sampul undangan sebagai latar (di atas gambar latar template). */
   useCoverPhoto: boolean;
 }
@@ -102,6 +107,7 @@ export function parseWelcomeSpec(input: unknown): Result {
       }
       backgroundImage = { url, opacity: num(input.backgroundImage.opacity, "Kekuatan gambar latar", 0, 1) };
     }
+    const backgroundVideo = parseFeatureVideoSpec(input.backgroundVideo, 0.35);
     return {
       ok: true,
       value: {
@@ -142,6 +148,7 @@ export function parseWelcomeSpec(input: unknown): Result {
               : bool(behavior.arrivalShimmer, "Kilau kedatangan tamu"),
         },
         backgroundImage,
+        backgroundVideo,
         useCoverPhoto: bool(input.useCoverPhoto, "Pakai foto sampul undangan"),
       },
     };
@@ -153,20 +160,31 @@ export function parseWelcomeSpec(input: unknown): Result {
 export interface WelcomeClientOverrides {
   greetingText?: string | null;
   bgPhoto?: string | null;
+  bgVideo?: string | null;
+  bgVideoMobile?: string | null;
+  bgPoster?: string | null;
   bgAnimation?: WelcomeBgAnimation | null;
   arrivalShimmer?: boolean | null;
 }
 
 /**
- * Menerapkan penyesuaian klien (teks sapaan, foto latar, animasi latar, & kilau kedatangan) di atas template Layar Sapa TV.
- * Nilai kosong tetap memakai bawaan template; foto latar klien mengungguli foto sampul & gambar template.
+ * Menerapkan penyesuaian klien (teks sapaan, foto/video latar, animasi latar, & kilau kedatangan) di atas template Layar Sapa TV.
+ * Urutan latar: video klien > foto klien > video template > foto sampul/gambar template.
  */
 export function applyWelcomeOverrides(
   spec: WelcomeSpec,
   overrides?: WelcomeClientOverrides | null,
-): { spec: WelcomeSpec; customBgUrl: string | null } {
+): { spec: WelcomeSpec; customBgUrl: string | null; resolvedVideo: FeatureVideoSpec | null } {
   const cleanGreeting = typeof overrides?.greetingText === "string" ? overrides.greetingText.trim().slice(0, 60) : "";
   const cleanBg = typeof overrides?.bgPhoto === "string" && overrides.bgPhoto.trim() ? overrides.bgPhoto.trim() : null;
+  const videoOpacity = spec.backgroundVideo?.opacity ?? spec.backgroundImage?.opacity ?? 0.35;
+  const clientVideo = resolveClientFeatureVideo(
+    overrides?.bgVideo,
+    overrides?.bgVideoMobile,
+    overrides?.bgPoster,
+    videoOpacity,
+  );
+  const resolvedVideo: FeatureVideoSpec | null = clientVideo ?? (cleanBg ? null : spec.backgroundVideo ?? null);
   const nextAnim: WelcomeBgAnimation =
     overrides?.bgAnimation && WELCOME_BG_ANIMATIONS.includes(overrides.bgAnimation)
       ? overrides.bgAnimation
@@ -185,7 +203,9 @@ export function applyWelcomeOverrides(
         bgAnimation: nextAnim,
         arrivalShimmer: nextShimmer,
       },
+      backgroundVideo: resolvedVideo,
     },
     customBgUrl: cleanBg,
+    resolvedVideo,
   };
 }

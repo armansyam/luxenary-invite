@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { promisify } from "util";
+import sharp from "sharp";
 import { removeIfExists } from "@/lib/fsSafe";
 import { logger } from "@/lib/logger";
 import { HttpError } from "@/lib/routeError";
@@ -57,16 +58,22 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-// Resolve ffmpeg binary path (works on macOS Homebrew & Linux)
+// Resolve ffmpeg binary path (works on macOS Homebrew, local node bin & Linux)
 async function getFfmpegPath(): Promise<string> {
+  if (process.env.FFMPEG_PATH && (await fileExists(process.env.FFMPEG_PATH))) return process.env.FFMPEG_PATH;
+  const localBin = path.join(os.homedir(), ".local", "node", "bin", "ffmpeg");
+  if (await fileExists(localBin)) return localBin;
   if (await fileExists("/opt/homebrew/bin/ffmpeg")) return "/opt/homebrew/bin/ffmpeg";
   if (await fileExists("/usr/local/bin/ffmpeg")) return "/usr/local/bin/ffmpeg";
   if (await fileExists("/usr/bin/ffmpeg")) return "/usr/bin/ffmpeg";
   return "ffmpeg";
 }
 
-// Resolve ffprobe binary path (works on macOS Homebrew & Linux)
+// Resolve ffprobe binary path (works on macOS Homebrew, local node bin & Linux)
 async function getFfprobePath(): Promise<string> {
+  if (process.env.FFPROBE_PATH && (await fileExists(process.env.FFPROBE_PATH))) return process.env.FFPROBE_PATH;
+  const localBin = path.join(os.homedir(), ".local", "node", "bin", "ffprobe");
+  if (await fileExists(localBin)) return localBin;
   if (await fileExists("/opt/homebrew/bin/ffprobe")) return "/opt/homebrew/bin/ffprobe";
   if (await fileExists("/usr/local/bin/ffprobe")) return "/usr/local/bin/ffprobe";
   if (await fileExists("/usr/bin/ffprobe")) return "/usr/bin/ffprobe";
@@ -187,6 +194,140 @@ export async function optimizeWebVideo(inputBuffer: Buffer, baseName: string): P
     // Cleanup temporary scratch files
     await removeIfExists(inputTempPath);
     await removeIfExists(outputTempPath);
+  }
+}
+
+export const MAX_FEATURE_VIDEO_SECONDS = 15.0;
+
+export interface OptimizedFeatureVideo {
+  desktopMp4: Buffer;
+  mobileMp4: Buffer;
+  posterWebp: Buffer;
+}
+
+/**
+ * Mengoptimalkan video latar pendek untuk Layar Sapa TV & Layar Pembuka:
+ * - Durasi dipangkas maksimal 15 detik, tanpa trek audio (`-an`).
+ * - Transisi loop otomatis yang mulus tanpa patahan (seamless loop):
+ *   - Durasi >= 2,4 detik: crossfade (`xfade=transition=fade`) antara ekor & kepala video sehingga frame akhir menyatu
+ *     halus ke frame awal.
+ *   - Durasi < 2,4 detik: pantul maju-mundur (`reverse` + `concat`) agar ujung akhir dan awal identik tanpa jump cut.
+ * - Menghasilkan 3 berkas sekaligus dalam satu antrean enkode:
+ *   1. `desktopMp4` (maks 1080p, H.264 yuv420p, `-g 30`, `+faststart`, 30 fps)
+ *   2. `mobileMp4` (maks 720p khusus ponsel, H.264 yuv420p, `-g 30`, `+faststart`, 30 fps)
+ *   3. `posterWebp` (frame pertama terkompresi WebP sebagai latar instan & fallback)
+ */
+export async function optimizeFeatureLoopVideo(inputBuffer: Buffer, baseName: string): Promise<OptimizedFeatureVideo> {
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const tempDir = os.tmpdir();
+  const inputTempPath = path.join(tempDir, `featraw_${stamp}_${baseName}`);
+  const desktopTempPath = path.join(tempDir, `feat1080_${stamp}_${baseName}.mp4`);
+  const mobileTempPath = path.join(tempDir, `feat720_${stamp}_${baseName}.mp4`);
+  const posterPngTempPath = path.join(tempDir, `featposter_${stamp}_${baseName}.png`);
+
+  try {
+    await fs.promises.writeFile(inputTempPath, inputBuffer);
+
+    const ffmpegPath = await getFfmpegPath();
+    const ffprobePath = await getFfprobePath();
+    const rawDuration = await getVideoDuration(inputTempPath, ffprobePath);
+
+    const scale1080 = "scale='max(2,trunc(if(gt(iw,ih),min(1920,iw),min(1080,iw))/2)*2)':-2";
+    const scale720 = "scale='max(2,trunc(if(gt(iw,ih),min(1280,iw),min(720,iw))/2)*2)':-2";
+
+    let loopGraph: string;
+    if (rawDuration && rawDuration >= 2.4) {
+      const targetDuration = Math.min(rawDuration, MAX_FEATURE_VIDEO_SECONDS);
+      const crossfadeDuration = targetDuration >= 6.0 ? 1.2 : targetDuration >= 4.0 ? 0.9 : 0.5;
+      const offset = targetDuration - 2 * crossfadeDuration;
+      if (offset > 0.2) {
+        loopGraph =
+          `[0:v]${scale1080},fps=30,format=yuv420p,split=2[v1_raw][v2_raw];` +
+          `[v1_raw]trim=start=${crossfadeDuration}:end=${targetDuration},setpts=PTS-STARTPTS[v1];` +
+          `[v2_raw]trim=start=0:end=${crossfadeDuration},setpts=PTS-STARTPTS[v2];` +
+          `[v1][v2]xfade=transition=fade:duration=${crossfadeDuration}:offset=${offset.toFixed(2)},split=2[out1080][pre720];` +
+          `[pre720]${scale720}[out720]`;
+      } else {
+        loopGraph =
+          `[0:v]trim=start=0:end=${targetDuration},setpts=PTS-STARTPTS,${scale1080},fps=30,format=yuv420p,split=2[f][r];` +
+          `[r]reverse[rev];[f][rev]concat=n=2:v=1:a=0,split=2[out1080][pre720];` +
+          `[pre720]${scale720}[out720]`;
+      }
+    } else if (rawDuration && rawDuration > 0.3) {
+      // Klip sangat pendek (< 2,4 dtk): gabung maju + mundur agar loop mulus tanpa sambungan patah.
+      const clipEnd = Math.min(rawDuration, 2.4);
+      loopGraph =
+        `[0:v]trim=start=0:end=${clipEnd},setpts=PTS-STARTPTS,${scale1080},fps=30,format=yuv420p,split=2[f][r];` +
+        `[r]reverse[rev];[f][rev]concat=n=2:v=1:a=0,split=2[out1080][pre720];` +
+        `[pre720]${scale720}[out720]`;
+    } else {
+      // Fallback bila ffprobe tidak mengembalikan durasi (mis. container WebM tanpa header durasi): batasi 15 dtk.
+      loopGraph =
+        `[0:v]trim=start=0:end=${MAX_FEATURE_VIDEO_SECONDS},setpts=PTS-STARTPTS,${scale1080},fps=30,format=yuv420p,split=2[out1080][pre720];` +
+        `[pre720]${scale720}[out720]`;
+    }
+
+    const encodeArgs = [
+      "-y",
+      "-i", inputTempPath,
+      "-filter_complex", loopGraph,
+      "-map", "[out1080]",
+      "-c:v", "libx264",
+      "-preset", "fast",
+      "-crf", "26",
+      "-g", "30",
+      "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart",
+      "-an",
+      "-max_muxing_queue_size", "1024",
+      desktopTempPath,
+      "-map", "[out720]",
+      "-c:v", "libx264",
+      "-preset", "fast",
+      "-crf", "27",
+      "-g", "30",
+      "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart",
+      "-an",
+      "-max_muxing_queue_size", "1024",
+      mobileTempPath,
+    ];
+
+    const posterArgs = [
+      "-y",
+      "-i", desktopTempPath,
+      "-frames:v", "1",
+      posterPngTempPath,
+    ];
+
+    await withEncodeSlot(async () => {
+      await execFileAsync("nice", ["-n", "10", ffmpegPath, ...encodeArgs], { timeout: 55000 });
+      await execFileAsync("nice", ["-n", "10", ffmpegPath, ...posterArgs], { timeout: 15000 });
+    });
+
+    const [desktopMp4, mobileMp4, rawPosterPng] = await Promise.all([
+      fs.promises.readFile(desktopTempPath),
+      fs.promises.readFile(mobileTempPath),
+      fs.promises.readFile(posterPngTempPath),
+    ]);
+
+    const posterWebp = await sharp(rawPosterPng)
+      .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80, effort: 4 })
+      .toBuffer();
+
+    return { desktopMp4, mobileMp4, posterWebp };
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    logger.warn("VideoOptimizer", "Optimasi video latar fitur gagal; unggahan ditolak", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    throw new HttpError(422, "Video tidak dapat diproses. Pastikan berkas MP4, MOV, atau WebM tidak rusak (maks 15 detik), lalu unggah ulang.");
+  } finally {
+    await removeIfExists(inputTempPath);
+    await removeIfExists(desktopTempPath);
+    await removeIfExists(mobileTempPath);
+    await removeIfExists(posterPngTempPath);
   }
 }
 

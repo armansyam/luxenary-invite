@@ -19,6 +19,8 @@ import { mergeFeatureSettingsInput } from "@/lib/featureSettings";
 import { assetUsage } from "@/lib/themeBuilder/server";
 import { GET as listTemplates, POST as createTemplate } from "@/app/api/admin/card-templates/route";
 import { PATCH as updateTemplate, DELETE as deleteTemplate } from "@/app/api/admin/card-templates/[id]/route";
+import { POST as uploadAdminCardVideo } from "@/app/api/admin/card-templates/video/route";
+import { POST as uploadClientMedia } from "@/app/api/client/upload/route";
 import { GET as clientTemplates } from "@/app/api/client/invitations/[id]/card-templates/route";
 
 const IS_TEST_DB = /\/luxenary_test(\?|$)/.test(process.env.DATABASE_URL || "");
@@ -302,6 +304,109 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     );
     expect(badAnim.status).toBe(200);
     expect(((await badAnim.json()).featureSettings ?? {}).welcomeBgAnimation).toBeUndefined();
+
+    // Video latar Layar Sapa TV: validasi URL pustaka admin (lokal & R2 CDN), sanitasi klien, prioritas video > foto > template.
+    const hash24 = "a1b2c3d4e5f60123456789ab";
+    asAdmin();
+    const evilVideoTpl = await updateTemplate(
+      json("PATCH", {
+        spec: {
+          ...base,
+          backgroundVideo: {
+            url: `https://evil.example/theme-assets/vid_${hash24}.mp4`,
+            mobileUrl: `https://evil.example/theme-assets/vid_${hash24}-720p.mp4`,
+            posterUrl: `https://evil.example/theme-assets/vid_${hash24}-poster.webp`,
+            opacity: 0.4,
+          },
+        },
+      }),
+      params(ids.welcome),
+    );
+    expect(evilVideoTpl.status).toBe(400);
+
+    const validTplVideo = {
+      url: `/uploads/theme-assets/vid_${hash24}.mp4`,
+      mobileUrl: `/uploads/theme-assets/vid_${hash24}-720p.mp4`,
+      posterUrl: `/uploads/theme-assets/vid_${hash24}-poster.webp`,
+      opacity: 0.4,
+    };
+    const okVideoTpl = await updateTemplate(
+      json("PATCH", { spec: { ...base, backgroundVideo: validTplVideo } }),
+      params(ids.welcome),
+    );
+    expect(okVideoTpl.status).toBe(200);
+    invalidateCardTemplates();
+    const tplWithVid = (await resolveCardTemplate(WELCOME_KEY, "WELCOME")).spec;
+    expect(tplWithVid.backgroundVideo?.mobileUrl).toBe(validTplVideo.mobileUrl);
+    expect(await assetUsage(validTplVideo.url)).toContain(`kartu meja ${WELCOME_KEY}`);
+
+    // Rute unggah video admin menolak berkas bukan video (415) & tanpa izin modul (403).
+    asAdmin("SUPPORT");
+    const forbiddenVidForm = new FormData();
+    forbiddenVidForm.append("file", new File([Buffer.from("not-video")], "x.txt", { type: "text/plain" }));
+    expect((await uploadAdminCardVideo(new NextRequest("http://localhost/api/admin/card-templates/video", { method: "POST", body: forbiddenVidForm }))).status).toBe(403);
+    asAdmin();
+    const invalidVidForm = new FormData();
+    invalidVidForm.append("file", new File([Buffer.from("not-video")], "x.mp4", { type: "video/mp4" }));
+    expect((await uploadAdminCardVideo(new NextRequest("http://localhost/api/admin/card-templates/video", { method: "POST", body: invalidVidForm }))).status).toBe(415);
+
+    // Slot klien WELCOME_BG_VIDEO: tembus kunci pasca-terbit (bukan 403), tetapi menolak berkas bukan video (400).
+    asClient();
+    const clientNonVidForm = new FormData();
+    clientNonVidForm.append("file", new File([Buffer.from("png")], "x.png", { type: "image/png" }));
+    clientNonVidForm.append("invitationId", ids.invitation);
+    clientNonVidForm.append("slot", "WELCOME_BG_VIDEO");
+    expect(
+      (
+        await uploadClientMedia(
+          new NextRequest("http://localhost/api/client/upload", {
+            method: "POST",
+            body: clientNonVidForm,
+            headers: { "cf-connecting-ip": "10.88.1.9" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    // Prioritas latar: foto klien mematikan video bawaan template; video klien mengungguli foto klien & template.
+    const photoBeatsTplVideo = applyWelcomeOverrides(tplWithVid, { bgPhoto: "/uploads/invitations/test/welcome-bg.webp" });
+    expect(photoBeatsTplVideo.resolvedVideo).toBeNull();
+    expect(photoBeatsTplVideo.spec.backgroundVideo).toBeNull();
+
+    const vidPatch = await patchInvitation(
+      json("PATCH", {
+        featureSettings: {
+          welcomeBgVideo: "/uploads/invitations/test/welcome-bg-video.mp4?t=1",
+          welcomeBgVideoMobile: "/uploads/invitations/test/welcome-bg-video-720p.mp4?t=1",
+          welcomeBgPoster: "/uploads/invitations/test/welcome-bg-video-poster.webp?t=1",
+        },
+      }),
+      params(ids.invitation),
+    );
+    expect(vidPatch.status).toBe(200);
+    const loadedVid = await loadReceptionistInvitation({ slug: TAG });
+    expect(loadedVid.kind).toBe("ready");
+    if (loadedVid.kind === "ready") {
+      expect(loadedVid.welcomeBgVideo).toBe("/uploads/invitations/test/welcome-bg-video.mp4?t=1");
+      expect(loadedVid.welcomeBgVideoMobile).toBe("/uploads/invitations/test/welcome-bg-video-720p.mp4?t=1");
+      expect(loadedVid.welcomeBgPoster).toBe("/uploads/invitations/test/welcome-bg-video-poster.webp?t=1");
+      const clientVidApplied = applyWelcomeOverrides(tplWithVid, {
+        bgPhoto: loadedVid.welcomeBgPhoto,
+        bgVideo: loadedVid.welcomeBgVideo,
+        bgVideoMobile: loadedVid.welcomeBgVideoMobile,
+        bgPoster: loadedVid.welcomeBgPoster,
+      });
+      expect(clientVidApplied.resolvedVideo?.url).toBe("/uploads/invitations/test/welcome-bg-video.mp4?t=1");
+      expect(clientVidApplied.resolvedVideo?.mobileUrl).toBe("/uploads/invitations/test/welcome-bg-video-720p.mp4?t=1");
+      expect(clientVidApplied.resolvedVideo?.opacity).toBe(0.4);
+    }
+
+    const unsafeVid = await patchInvitation(
+      json("PATCH", { featureSettings: { welcomeBgVideo: "javascript:alert(1)" } }),
+      params(ids.invitation),
+    );
+    expect(unsafeVid.status).toBe(200);
+    expect(((await unsafeVid.json()).featureSettings ?? {}).welcomeBgVideo).toBe("");
 
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(409);

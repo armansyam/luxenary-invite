@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { fileTypeFromBuffer } from "file-type";
-import { optimizeWebAudio, optimizeWebVideo } from "@/lib/videoOptimizer";
+import { optimizeFeatureLoopVideo, optimizeWebAudio, optimizeWebVideo } from "@/lib/videoOptimizer";
 import { HttpError } from "@/lib/routeError";
 
 const garbage = Buffer.from("bukan berkas media sama sekali".repeat(64));
@@ -15,6 +15,11 @@ describe("videoOptimizer menolak berkas yang tidak bisa dikonversi", () => {
   it("video rusak menghasilkan HttpError 422", async () => {
     await expect(optimizeWebVideo(garbage, "vitest-video")).rejects.toMatchObject({ status: 422 });
     await expect(optimizeWebVideo(garbage, "vitest-video")).rejects.toBeInstanceOf(HttpError);
+  }, 60_000);
+
+  it("video latar fitur rusak menghasilkan HttpError 422", async () => {
+    await expect(optimizeFeatureLoopVideo(garbage, "vitest-feat-video")).rejects.toMatchObject({ status: 422 });
+    await expect(optimizeFeatureLoopVideo(garbage, "vitest-feat-video")).rejects.toBeInstanceOf(HttpError);
   }, 60_000);
 
   it("audio rusak menghasilkan HttpError 422", async () => {

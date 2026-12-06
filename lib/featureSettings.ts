@@ -138,7 +138,14 @@ export async function mergeFeatureSettingsInput(
     merged = { ...merged, customLabels: { ...existing.customLabels, ...incomingObj.customLabels } };
   }
   // Aturan yang sama dengan PATCH rute Momen; modal layar pembuka & layar sapa menyimpan media lewat rute ini.
-  for (const key of ["memoriesCoverPhoto", "openingCoverPhoto", "welcomeBgPhoto"]) {
+  for (const key of [
+    "memoriesCoverPhoto",
+    "openingCoverPhoto",
+    "welcomeBgPhoto",
+    "welcomeBgVideo",
+    "welcomeBgVideoMobile",
+    "welcomeBgPoster",
+  ]) {
     if (typeof merged[key] === "string") merged[key] = safeMediaUrl(merged[key]);
   }
   if ("welcomeGreetingText" in merged) {

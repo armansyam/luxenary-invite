@@ -7,7 +7,7 @@ Tab ini dibagi menjadi 4 sub-tab: **Filter Kamera**, **Layar Pembuka**, **Kartu 
 ## Hak akses
 
 - Modul izin `features` (`lib/adminPermissions.ts`). Bawaan untuk `SUPER_ADMIN` dan `ADMIN`; bisa dicentang per akun di **Tim & Akses**. Semua rute di bawah memakai `requireAdminModule("features")`; tanpa sesi 401, tanpa modul 403.
-- Setiap perubahan tercatat di audit (`admin_audit_logs`): `CAMERA_FILTER_*`, `CAMERA_FILTER_LUT_*`, `CARD_TEMPLATE_*`, `CARD_ASSET_UPLOAD`.
+- Setiap perubahan tercatat di audit (`admin_audit_logs`): `CAMERA_FILTER_*`, `CAMERA_FILTER_LUT_*`, `CARD_TEMPLATE_*`, `CARD_ASSET_UPLOAD`, `CARD_VIDEO_UPLOAD`.
 - Perubahan berlaku paling lambat 30 detik (cache per worker); worker yang menyimpan berlaku seketika.
 
 ## 1. Filter Kamera
@@ -59,7 +59,7 @@ Layar Sapa TV sebaiknya tetap berlatar gelap: teks bingkai layar (tombol, jam, l
 
 - **Layar Pembuka:** struktur (foto + judul, foto penuh layar, bingkai polaroid; struktur juga menentukan gaya layar kamera), 7 warna, font nama, teks atas, subjudul, tombol, petunjuk, teks bawah, bentuk foto (rasio, sudut, kemiringan, sepia, kecerahan), gambar latar, dan palet kamera/galeri (8 warna). Kalimat petunjuk yang disimpan klien menggantikan teks petunjuk template.
 - **Kartu Meja QR:** warna latar dan gambar latar, garis tepi, hingga 6 ornamen, kotak QR (posisi, ukuran, sudut, warna, bayangan), dan 5 blok teks (font lokal, ketebalan, ukuran, warna, jarak huruf, posisi). PNG 300 DPI ukuran A3, A4, A5, 4R.
-- **Layar Sapa TV:** 7 warna, font nama, 6 teks, lama nama tamu tampil (3–30 detik), tampil/sembunyi jumlah hadir, jam, dan kehadiran terbaru (1–10 nama), nada sapa saat layar dibuka, gambar latar dari pustaka atau foto sampul undangan.
+- **Layar Sapa TV:** 7 warna, font nama, 6 teks, lama nama tamu tampil (3–30 detik), tampil/sembunyi jumlah hadir, jam, dan kehadiran terbaru (1–10 nama), nada sapa saat layar dibuka, animasi latar bawaan (`none` / `mist` / `gold_dust`) & kilau kedatangan tamu, gambar latar dari pustaka atau foto sampul undangan, serta video latar pendek ≤ 15 detik tanpa suara (`POST /api/admin/card-templates/video`, loop crossfade mulus otomatis + varian 720p ponsel + poster WebP).
 
 ## Riwayat
 

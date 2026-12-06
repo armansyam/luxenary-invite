@@ -29,6 +29,15 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
   const [bgPhotoUrl, setBgPhotoUrl] = useState<string>(() =>
     typeof invitation?.featureSettings?.welcomeBgPhoto === "string" ? invitation.featureSettings.welcomeBgPhoto : "",
   );
+  const [bgVideoUrl, setBgVideoUrl] = useState<string>(() =>
+    typeof invitation?.featureSettings?.welcomeBgVideo === "string" ? invitation.featureSettings.welcomeBgVideo : "",
+  );
+  const [bgVideoMobileUrl, setBgVideoMobileUrl] = useState<string>(() =>
+    typeof invitation?.featureSettings?.welcomeBgVideoMobile === "string" ? invitation.featureSettings.welcomeBgVideoMobile : "",
+  );
+  const [bgPosterUrl, setBgPosterUrl] = useState<string>(() =>
+    typeof invitation?.featureSettings?.welcomeBgPoster === "string" ? invitation.featureSettings.welcomeBgPoster : "",
+  );
   const [bgAnimation, setBgAnimation] = useState<WelcomeBgAnimation>(() => {
     const v = invitation?.featureSettings?.welcomeBgAnimation;
     return v === "mist" || v === "gold_dust" || v === "none" ? v : "none";
@@ -37,14 +46,20 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
   const [savingAnim, setSavingAnim] = useState(false);
   const [savingGreeting, setSavingGreeting] = useState(false);
   const [uploadingBg, setUploadingBg] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [isTestModalOpen, setIsTestModalOpen] = useState(false);
   const [testModalState, setTestModalState] = useState<WelcomePreviewState>("idle");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const invitationId: string | undefined = invitation?.id;
+  const isFreeDraft = Boolean(invitation?.isFreeDraft);
 
   useEffect(() => {
     setGreetingInput(typeof invitation?.featureSettings?.welcomeGreetingText === "string" ? invitation.featureSettings.welcomeGreetingText : "");
     setBgPhotoUrl(typeof invitation?.featureSettings?.welcomeBgPhoto === "string" ? invitation.featureSettings.welcomeBgPhoto : "");
+    setBgVideoUrl(typeof invitation?.featureSettings?.welcomeBgVideo === "string" ? invitation.featureSettings.welcomeBgVideo : "");
+    setBgVideoMobileUrl(typeof invitation?.featureSettings?.welcomeBgVideoMobile === "string" ? invitation.featureSettings.welcomeBgVideoMobile : "");
+    setBgPosterUrl(typeof invitation?.featureSettings?.welcomeBgPoster === "string" ? invitation.featureSettings.welcomeBgPoster : "");
     const v = invitation?.featureSettings?.welcomeBgAnimation;
     setBgAnimation(v === "mist" || v === "gold_dust" || v === "none" ? v : "none");
     setArrivalShimmer(Boolean(invitation?.featureSettings?.welcomeArrivalShimmer));
@@ -52,6 +67,9 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
     invitation?.id,
     invitation?.featureSettings?.welcomeGreetingText,
     invitation?.featureSettings?.welcomeBgPhoto,
+    invitation?.featureSettings?.welcomeBgVideo,
+    invitation?.featureSettings?.welcomeBgVideoMobile,
+    invitation?.featureSettings?.welcomeBgPoster,
     invitation?.featureSettings?.welcomeBgAnimation,
     invitation?.featureSettings?.welcomeArrivalShimmer,
   ]);
@@ -88,6 +106,9 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
     ? applyWelcomeOverrides(active.spec, {
         greetingText: greetingInput,
         bgPhoto: bgPhotoUrl || null,
+        bgVideo: bgVideoUrl || null,
+        bgVideoMobile: bgVideoMobileUrl || null,
+        bgPoster: bgPosterUrl || null,
         bgAnimation,
         arrivalShimmer,
       })
@@ -161,6 +182,56 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
       feedback.notify((err as Error).message, "error");
     } finally {
       setUploadingBg(false);
+    }
+  }
+
+  async function handleUploadVideo(file: File) {
+    if (!invitationId || uploadingVideo) return;
+    setUploadingVideo(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("invitationId", invitationId);
+      form.append("slot", "WELCOME_BG_VIDEO");
+      const res = await fetch("/api/client/upload", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) throw new Error(data?.error || "Gagal mengunggah video latar.");
+      const nextMobile = typeof data.mobileUrl === "string" ? data.mobileUrl : data.url;
+      const nextPoster = typeof data.posterUrl === "string" ? data.posterUrl : "";
+      await patchWelcomeFields(
+        {
+          welcomeBgVideo: data.url,
+          welcomeBgVideoMobile: nextMobile,
+          welcomeBgPoster: nextPoster,
+        },
+        "Video latar Layar Sapa TV tersimpan (loop mulus otomatis).",
+      );
+      setBgVideoUrl(data.url);
+      setBgVideoMobileUrl(nextMobile);
+      setBgPosterUrl(nextPoster);
+    } catch (err) {
+      feedback.notify((err as Error).message, "error");
+    } finally {
+      setUploadingVideo(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+    }
+  }
+
+  async function handleRemoveVideo() {
+    if (!invitationId || uploadingVideo) return;
+    setUploadingVideo(true);
+    try {
+      await patchWelcomeFields(
+        { welcomeBgVideo: "", welcomeBgVideoMobile: "", welcomeBgPoster: "" },
+        "Video latar dihapus.",
+      );
+      setBgVideoUrl("");
+      setBgVideoMobileUrl("");
+      setBgPosterUrl("");
+    } catch (err) {
+      feedback.notify((err as Error).message, "error");
+    } finally {
+      setUploadingVideo(false);
     }
   }
 
@@ -334,9 +405,9 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
 
         <div className="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 space-y-2.5">
           <div>
-            <h3 className="text-xs font-bold text-stone-900">Foto Latar Layar Sapa</h3>
+            <h3 className="text-xs font-bold text-stone-900">Foto atau Video Latar Layar Sapa</h3>
             <p className="text-[11px] text-stone-500 mt-0.5">
-              Opsional. Unggah foto lanskap (JPG/PNG/WebP) untuk dijadikan latar belakang layar TV.
+              Opsional. Unggah foto (JPG/PNG/WebP) atau video pendek maks 15 detik (MP4/MOV/WebM, loop mulus otomatis &amp; tanpa suara).
             </p>
           </div>
           <input
@@ -349,31 +420,68 @@ export default function WelcomeScreenPicker({ invitation, onSaved }: { invitatio
               if (file) void handleUploadBg(file);
             }}
           />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleUploadVideo(file);
+            }}
+          />
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
-              disabled={uploadingBg}
+              disabled={uploadingBg || uploadingVideo}
               onClick={() => fileInputRef.current?.click()}
               className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
             >
-              {uploadingBg ? "Mengunggah..." : bgPhotoUrl ? "Ganti Foto Latar" : "Unggah Foto Latar"}
+              {uploadingBg ? "Mengunggah Foto..." : bgPhotoUrl ? "Ganti Foto Latar" : "Unggah Foto"}
             </button>
             {bgPhotoUrl && (
               <button
                 type="button"
-                disabled={uploadingBg}
+                disabled={uploadingBg || uploadingVideo}
                 onClick={handleRemoveBg}
                 className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               >
                 Hapus Foto
               </button>
             )}
+            <button
+              type="button"
+              disabled={uploadingVideo || uploadingBg || isFreeDraft}
+              onClick={() => videoInputRef.current?.click()}
+              className="px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+            >
+              {uploadingVideo ? "Memproses Video..." : bgVideoUrl ? "Ganti Video Latar" : "Unggah Video (≤15d)"}
+            </button>
+            {bgVideoUrl && (
+              <button
+                type="button"
+                disabled={uploadingVideo || uploadingBg}
+                onClick={handleRemoveVideo}
+                className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              >
+                Hapus Video
+              </button>
+            )}
           </div>
-          {bgPhotoUrl && (
+          {isFreeDraft && (
+            <p className="text-[11px] text-amber-800">
+              Unggah video latar tersedia setelah paket undangan diaktifkan.
+            </p>
+          )}
+          {bgVideoUrl ? (
+            <p className="text-[11px] text-emerald-700 font-medium">
+              Video latar aktif (loop mulus otomatis + cadangan poster &amp; 720p ponsel).
+            </p>
+          ) : bgPhotoUrl ? (
             <p className="text-[11px] text-emerald-700 font-medium">
               Foto latar kustom aktif pada Layar Sapa TV.
             </p>
-          )}
+          ) : null}
         </div>
       </div>
 
