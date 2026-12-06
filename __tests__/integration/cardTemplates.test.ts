@@ -11,6 +11,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn(async () => (session.user ? { user: sessi
 
 import { prisma, pool } from "@/lib/prisma";
 import { cardTemplateUsage, invalidateCardTemplates, listCardTemplates, resolveCardTemplate } from "@/lib/cardTemplates";
+import { applyWelcomeOverrides } from "@/lib/welcomeTemplate/spec";
 import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
 import { PATCH as patchInvitation } from "@/app/api/client/invitations/[id]/route";
 import { loadReceptionistInvitation } from "@/lib/receptionistPageData";
@@ -245,6 +246,37 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     const loaded = await loadReceptionistInvitation({ slug: TAG });
     expect(loaded.kind === "ready" ? loaded.welcomeLayout : loaded.kind).toBe(WELCOME_KEY);
     expect((await resolveCardTemplate(WELCOME_KEY, "WELCOME")).spec.colors.background).toBe("#f5f0e6");
+
+    // Pengaturan klien Layar Sapa TV (teks sapaan & foto latar) tetap boleh diubah pasca-terbit dan disanitasi.
+    asClient();
+    const customPatch = await patchInvitation(
+      json("PATCH", {
+        featureSettings: {
+          welcomeGreetingText: "  Selamat Datang di Resepsi Kami  ",
+          welcomeBgPhoto: "/uploads/invitations/test/welcome-bg.webp",
+        },
+      }),
+      params(ids.invitation),
+    );
+    expect(customPatch.status).toBe(200);
+    const loadedCustom = await loadReceptionistInvitation({ slug: TAG });
+    expect(loadedCustom.kind).toBe("ready");
+    if (loadedCustom.kind === "ready") {
+      expect(loadedCustom.welcomeGreetingText).toBe("Selamat Datang di Resepsi Kami");
+      expect(loadedCustom.welcomeBgPhoto).toBe("/uploads/invitations/test/welcome-bg.webp");
+      const applied = applyWelcomeOverrides(base, {
+        greetingText: loadedCustom.welcomeGreetingText,
+        bgPhoto: loadedCustom.welcomeBgPhoto,
+      });
+      expect(applied.spec.texts.idleGreeting).toBe("Selamat Datang di Resepsi Kami");
+      expect(applied.customBgUrl).toBe("/uploads/invitations/test/welcome-bg.webp");
+    }
+    const unsafeBg = await patchInvitation(
+      json("PATCH", { featureSettings: { welcomeBgPhoto: "javascript:alert(1)" } }),
+      params(ids.invitation),
+    );
+    expect(unsafeBg.status).toBe(200);
+    expect(((await unsafeBg.json()).featureSettings ?? {}).welcomeBgPhoto).toBe("");
 
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(409);

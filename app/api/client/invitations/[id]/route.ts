@@ -1103,6 +1103,8 @@ export async function PATCH(
           "memoriesCardEyebrow",
           "memoriesCardInstruction",
           "welcomeScreenLayout",
+          "welcomeGreetingText",
+          "welcomeBgPhoto",
         ]);
         if (!rawFs || Object.keys(rawFs).some((k) => !POST_PUBLISH_PATCH_KEYS.has(k))) {
           return NextResponse.json(

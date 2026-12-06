@@ -23,6 +23,7 @@ const SLOT_FILE_NAMES: Record<string, string> = {
   // Slot non-DB: tidak tersimpan di tabel media, tetapi diproses oleh upload handler
   QRIS: "qris",
   MEMORIES_COVER: "memories-cover",
+  WELCOME_BG: "welcome-bg",
   MUSIC: "wedding-song",
 };
 
@@ -77,8 +78,8 @@ export async function POST(req: NextRequest) {
       );
     }
     // Kunci Studio yang sama dengan PUT undangan: nama berkas per slot tetap, jadi unggahan saat terkunci menimpa media
-    // yang sedang tampil walau penyimpanannya ditolak. Sampul Momen disimpan lewat PATCH yang memang boleh setelah terbit.
-    if (slotKey !== "MEMORIES_COVER" && !isAdmin && getInvitationLockStatus(inv).isLocked) {
+    // yang sedang tampil walau penyimpanannya ditolak. Sampul Momen & Latar Layar Sapa disimpan lewat PATCH yang boleh setelah terbit.
+    if (slotKey !== "MEMORIES_COVER" && slotKey !== "WELCOME_BG" && !isAdmin && getInvitationLockStatus(inv).isLocked) {
       return NextResponse.json(
         { error: "Undangan ini telah diterbitkan dan studio terkunci. Silakan ajukan Buka Kunci Darurat kepada Administrator." },
         { status: 403 }

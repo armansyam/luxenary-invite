@@ -37,6 +37,7 @@ export default function WelcomePreview({
   clientNames,
   clientInitials,
   coverUrl,
+  customBgUrl,
   state = "idle",
   width = 480,
 }: {
@@ -44,6 +45,7 @@ export default function WelcomePreview({
   clientNames: string;
   clientInitials: string;
   coverUrl?: string | null;
+  customBgUrl?: string | null;
   state?: WelcomePreviewState;
   width?: number;
 }) {
@@ -68,6 +70,7 @@ export default function WelcomePreview({
           clientInitials={clientInitials}
           spec={spec}
           coverUrl={coverUrl}
+          customBgUrl={customBgUrl}
           preview={preview}
         />
       </div>

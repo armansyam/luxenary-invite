@@ -3,6 +3,7 @@ import StaffLockScreen from "@/app/components/features/StaffLockScreen";
 import WelcomeScreenClient from "@/app/components/features/WelcomeScreenClient";
 import { loadReceptionistInvitation } from "@/lib/receptionistPageData";
 import { resolveCardTemplate } from "@/lib/cardTemplates";
+import { applyWelcomeOverrides } from "@/lib/welcomeTemplate/spec";
 
 export const dynamic = "force-dynamic";
 
@@ -45,12 +46,18 @@ export default async function SlugWelcomePage({ params }: PageProps) {
           </div>
           <h1 className="text-base font-bold text-white">Akses Dikunci</h1>
           <p className="text-sm text-stone-400 leading-relaxed">
-            PIN Keamanan Panitia belum diatur oleh penyelenggara. Silakan atur PIN terlebih dahulu melalui menu <strong>Pengaturan</strong>.
+            PIN Keamanan Panitia belum diatur oleh penyelenggara. Silakan atur PIN terlebih dahulu melalui menu <strong>Fitur → Resepsionis</strong>.
           </p>
         </div>
       </div>
     );
   }
+
+  const baseSpec = (await resolveCardTemplate(loaded.welcomeLayout, "WELCOME")).spec;
+  const resolvedWelcome = applyWelcomeOverrides(baseSpec, {
+    greetingText: loaded.welcomeGreetingText,
+    bgPhoto: loaded.welcomeBgPhoto,
+  });
 
   return (
     <StaffLockScreen invitationId={loaded.invitationId}>
@@ -59,8 +66,9 @@ export default async function SlugWelcomePage({ params }: PageProps) {
         platformName={loaded.platformName}
         clientInitials={loaded.clientInitials}
         clientNames={loaded.clientNames}
-        spec={(await resolveCardTemplate(loaded.welcomeLayout, "WELCOME")).spec}
+        spec={resolvedWelcome.spec}
         coverUrl={loaded.coverUrl}
+        customBgUrl={resolvedWelcome.customBgUrl}
       />
     </StaffLockScreen>
   );
