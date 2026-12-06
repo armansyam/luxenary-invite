@@ -6,7 +6,7 @@ import { RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
 import { type FollowingMemoriesSession, guestRollEmptyMessage, sessionPhotosFullMessage } from "@/lib/memoriesRollCopy";
 import { bakeFilmLook } from "@/lib/filmLook";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
-import type { OpeningSpec } from "@/lib/openingTemplate/spec";
+import { isDarkOpeningSpec, type OpeningSpec } from "@/lib/openingTemplate/spec";
 import FilmLookPreviewLayers from "./FilmLookPreviewLayers";
 
 export interface DisposableCameraViewfinderProps {
@@ -193,8 +193,8 @@ export default function DisposableCameraViewfinder({
   // Selected Filter
   const activePreset = filter;
 
-  // Gaya kamera mengikuti struktur template Layar Pembuka.
-  const isDarkTheme = openingSpec.structure === "full_bleed";
+  // Gaya kamera mengikuti struktur & kecerahan palet template Layar Pembuka.
+  const isDarkTheme = isDarkOpeningSpec(openingSpec);
   const isPolaroid = openingSpec.structure === "polaroid";
 
   const themeStyles = {

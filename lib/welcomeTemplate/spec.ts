@@ -13,8 +13,43 @@ export const DEFAULT_WELCOME_TEMPLATE_KEY = "stage_dark";
 export const WELCOME_BG_ANIMATIONS = ["none", "mist", "gold_dust"] as const;
 export type WelcomeBgAnimation = (typeof WELCOME_BG_ANIMATIONS)[number];
 
+export const WELCOME_STRUCTURES = ["classic_stage", "split_editorial", "minimal_cinema"] as const;
+export type WelcomeStructure = (typeof WELCOME_STRUCTURES)[number];
+export const WELCOME_STRUCTURE_LABELS: Record<WelcomeStructure, string> = {
+  classic_stage: "Panggung klasik (tengah)",
+  split_editorial: "Belah dua editorial (kiri acara · kanan tamu)",
+  minimal_cinema: "Sinema bersih (transparan penuh)",
+};
+
+export const WELCOME_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
+export type WelcomeVerticalAlign = (typeof WELCOME_VERTICAL_ALIGNS)[number];
+
+export const WELCOME_TEXT_ALIGNS = ["left", "center", "right"] as const;
+export type WelcomeTextAlign = (typeof WELCOME_TEXT_ALIGNS)[number];
+
+export interface WelcomeLayoutSpec {
+  verticalAlign: WelcomeVerticalAlign;
+  textAlign: WelcomeTextAlign;
+  /** Skala ukuran nama tamu & nama acara (0,8–1,35). */
+  headingScale: number;
+  /** Kepekatan kartu panel sorotan & kotak angka (0,2–1). */
+  panelOpacity: number;
+  /** Geser vertikal halus panggung utama dalam batas aman (-40 s.d. 40 px). */
+  offsetY: number;
+}
+
+export const DEFAULT_WELCOME_LAYOUT: WelcomeLayoutSpec = {
+  verticalAlign: "center",
+  textAlign: "center",
+  headingScale: 1,
+  panelOpacity: 0.9,
+  offsetY: 0,
+};
+
 export interface WelcomeSpec {
   version: 1;
+  /** Struktur tata letak panggung Layar Sapa TV (`"classic_stage"` bawaan). */
+  structure?: WelcomeStructure;
   colors: {
     /** Latar layar. */
     background: string;
@@ -58,6 +93,8 @@ export interface WelcomeSpec {
   backgroundImage: { url: string; opacity: number } | null;
   /** Video latar pendek (maks 15 dtk, tanpa suara, loop mulus + 720p ponsel + poster). */
   backgroundVideo?: FeatureVideoSpec | null;
+  /** Pengaturan posisi & proporsi panggung utama dalam batas aman. */
+  layout?: WelcomeLayoutSpec;
   /** Pakai foto sampul undangan sebagai latar (di atas gambar latar template). */
   useCoverPhoto: boolean;
 }
@@ -108,10 +145,43 @@ export function parseWelcomeSpec(input: unknown): Result {
       backgroundImage = { url, opacity: num(input.backgroundImage.opacity, "Kekuatan gambar latar", 0, 1) };
     }
     const backgroundVideo = parseFeatureVideoSpec(input.backgroundVideo, 0.35);
+    const rawStructure = input.structure ?? "classic_stage";
+    if (typeof rawStructure !== "string" || !WELCOME_STRUCTURES.includes(rawStructure as WelcomeStructure)) {
+      throw new Error("Struktur layar sapa tidak dikenal.");
+    }
+    let layout: WelcomeLayoutSpec = { ...DEFAULT_WELCOME_LAYOUT };
+    if (input.layout !== undefined && input.layout !== null) {
+      if (!isObject(input.layout)) throw new Error("Pengaturan posisi layar sapa tidak valid.");
+      const va = input.layout.verticalAlign ?? DEFAULT_WELCOME_LAYOUT.verticalAlign;
+      if (!WELCOME_VERTICAL_ALIGNS.includes(va as WelcomeVerticalAlign)) {
+        throw new Error("Posisi vertikal layar sapa tidak dikenal.");
+      }
+      const ta = input.layout.textAlign ?? DEFAULT_WELCOME_LAYOUT.textAlign;
+      if (!WELCOME_TEXT_ALIGNS.includes(ta as WelcomeTextAlign)) {
+        throw new Error("Perataan teks layar sapa tidak dikenal.");
+      }
+      layout = {
+        verticalAlign: va as WelcomeVerticalAlign,
+        textAlign: ta as WelcomeTextAlign,
+        headingScale:
+          input.layout.headingScale === undefined
+            ? DEFAULT_WELCOME_LAYOUT.headingScale
+            : num(input.layout.headingScale, "Ukuran nama", 0.8, 1.35),
+        panelOpacity:
+          input.layout.panelOpacity === undefined
+            ? DEFAULT_WELCOME_LAYOUT.panelOpacity
+            : num(input.layout.panelOpacity, "Kepekatan panel", 0.2, 1),
+        offsetY:
+          input.layout.offsetY === undefined
+            ? DEFAULT_WELCOME_LAYOUT.offsetY
+            : num(input.layout.offsetY, "Geser vertikal", -40, 40),
+      };
+    }
     return {
       ok: true,
       value: {
         version: 1,
+        structure: rawStructure as WelcomeStructure,
         colors: Object.fromEntries(
           (Object.keys(COLOR_LABELS) as Array<keyof WelcomeSpec["colors"]>).map((k) => {
             const v = colors[k];
@@ -149,6 +219,7 @@ export function parseWelcomeSpec(input: unknown): Result {
         },
         backgroundImage,
         backgroundVideo,
+        layout,
         useCoverPhoto: bool(input.useCoverPhoto, "Pakai foto sampul undangan"),
       },
     };
