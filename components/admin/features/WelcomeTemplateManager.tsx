@@ -215,6 +215,18 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
               {spec.behavior.showRecent && <Slider label="Jumlah kehadiran terbaru" value={spec.behavior.recentCount} min={1} max={10} step={1} onChange={(v) => setBehavior({ recentCount: v })} />}
               <Toggle label="Nada sapa aktif saat layar dibuka" checked={spec.behavior.chimeOnStart} onChange={(v) => setBehavior({ chimeOnStart: v })} />
               <p className="text-[10px] text-stone-500">Peramban bisa menahan suara sampai layar TV disentuh atau diklik sekali.</p>
+              <label className="block text-[11px] text-stone-600 pt-1">Animasi latar bawaan
+                <select
+                  value={spec.behavior.bgAnimation ?? "none"}
+                  onChange={(e) => setBehavior({ bgAnimation: e.target.value as WelcomeSpec["behavior"]["bgAnimation"] })}
+                  className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                >
+                  <option value="none">Tanpa animasi (bawaan)</option>
+                  <option value="mist">Kabut cahaya</option>
+                  <option value="gold_dust">Debu emas</option>
+                </select>
+              </label>
+              <Toggle label="Kilau kedatangan tamu" checked={Boolean(spec.behavior.arrivalShimmer)} onChange={(v) => setBehavior({ arrivalShimmer: v })} />
             </section>
 
             <section className="space-y-1.5">

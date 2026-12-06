@@ -33,6 +33,61 @@ export interface WelcomePreviewData {
 
 const FONT_GENERIC = new Set(["serif", "sans-serif"]);
 
+/** Posisi & ritme partikel deterministik untuk efek "Debu emas" (tanpa Math.random agar SSR/hidrasi stabil). */
+const GOLD_DUST_PARTICLES = [
+  { left: 6, size: 3, dur: 14, delay: 0, drift: 18 },
+  { left: 12, size: 2, dur: 18, delay: -4, drift: -14 },
+  { left: 19, size: 4, dur: 16, delay: -9, drift: 22 },
+  { left: 26, size: 2.5, dur: 20, delay: -2, drift: -18 },
+  { left: 32, size: 3, dur: 15, delay: -11, drift: 12 },
+  { left: 39, size: 2, dur: 19, delay: -6, drift: -20 },
+  { left: 45, size: 3.5, dur: 17, delay: -13, drift: 16 },
+  { left: 52, size: 2, dur: 21, delay: -3, drift: -12 },
+  { left: 58, size: 4, dur: 15, delay: -8, drift: 20 },
+  { left: 64, size: 2.5, dur: 18, delay: -14, drift: -16 },
+  { left: 70, size: 3, dur: 16, delay: -5, drift: 14 },
+  { left: 76, size: 2, dur: 20, delay: -10, drift: -22 },
+  { left: 82, size: 3.5, dur: 14, delay: -1, drift: 18 },
+  { left: 88, size: 2.5, dur: 19, delay: -7, drift: -14 },
+  { left: 93, size: 3, dur: 17, delay: -12, drift: 12 },
+  { left: 23, size: 2, dur: 22, delay: -15, drift: 15 },
+  { left: 48, size: 3, dur: 16, delay: -6, drift: -15 },
+  { left: 73, size: 2.5, dur: 19, delay: -9, drift: 19 },
+] as const;
+
+const WELCOME_ANIM_STYLES = `
+@keyframes lux-welcome-mist-a {
+  0% { transform: translate3d(-6%, -4%, 0) scale(1); opacity: 0.75; }
+  50% { transform: translate3d(8%, 6%, 0) scale(1.14); opacity: 1; }
+  100% { transform: translate3d(-4%, 3%, 0) scale(1.04); opacity: 0.8; }
+}
+@keyframes lux-welcome-mist-b {
+  0% { transform: translate3d(6%, 5%, 0) scale(1.05); opacity: 0.7; }
+  50% { transform: translate3d(-8%, -5%, 0) scale(1.16); opacity: 0.95; }
+  100% { transform: translate3d(4%, -3%, 0) scale(1); opacity: 0.75; }
+}
+@keyframes lux-welcome-dust {
+  0% { transform: translate3d(0, 108%, 0); opacity: 0; }
+  15% { opacity: 0.75; }
+  55% { opacity: 0.45; }
+  85% { opacity: 0.7; }
+  100% { transform: translate3d(var(--dust-drift, 16px), -12%, 0); opacity: 0; }
+}
+@keyframes lux-welcome-shimmer {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  20% { opacity: 1; }
+  60% { transform: translateX(180%) skewX(-18deg); opacity: 0.85; }
+  100% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+}
+.lux-welcome-mist-a { animation: lux-welcome-mist-a 20s ease-in-out infinite alternate; }
+.lux-welcome-mist-b { animation: lux-welcome-mist-b 24s ease-in-out infinite alternate; }
+.lux-welcome-dust-dot { animation-name: lux-welcome-dust; animation-timing-function: linear; animation-iteration-count: infinite; }
+.lux-welcome-shimmer-bar { animation: lux-welcome-shimmer 2.4s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .lux-welcome-mist-a, .lux-welcome-mist-b, .lux-welcome-dust-dot, .lux-welcome-shimmer-bar { animation: none !important; }
+}
+`;
+
 export default function WelcomeScreenClient({
   invitationId,
   platformName,
@@ -80,6 +135,8 @@ export default function WelcomeScreenClient({
   }, [preview]);
 
   const backdrop = customBgUrl || (spec.useCoverPhoto && coverUrl ? coverUrl : spec.backgroundImage?.url);
+  const bgAnimation = behavior.bgAnimation ?? "none";
+  const arrivalShimmer = Boolean(behavior.arrivalShimmer);
   const rootStyle = {
     colorScheme: "dark",
     // Pratinjau dirender di bingkai bertinggi tetap, bukan setinggi layar peramban.
@@ -250,13 +307,48 @@ export default function WelcomeScreenClient({
       className="min-h-screen bg-[var(--w-bg)] text-stone-100 flex flex-col justify-between relative overflow-hidden select-none"
       style={rootStyle}
     >
-      {/* Ambient Radial Highlights */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+      {/* Ambient Radial Highlights & Optional Background Animation */}
+      {(bgAnimation !== "none" || arrivalShimmer) && <style>{WELCOME_ANIM_STYLES}</style>}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" data-welcome-anim={bgAnimation}>
         {backdrop && (
           <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${backdrop}")`, opacity: spec.backgroundImage?.opacity ?? 0.3 }} />
         )}
-        <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full bg-[color-mix(in_oklab,var(--w-glow)_10%,transparent)] blur-[120px]" />
-        <div className="absolute -bottom-40 right-1/4 w-[520px] h-[520px] rounded-full bg-[color-mix(in_oklab,var(--w-glow-deep)_10%,transparent)] blur-[140px]" />
+        <div
+          className={`absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full blur-[120px] ${
+            bgAnimation === "mist"
+              ? "bg-[color-mix(in_oklab,var(--w-glow)_18%,transparent)] lux-welcome-mist-a"
+              : "bg-[color-mix(in_oklab,var(--w-glow)_10%,transparent)]"
+          }`}
+        />
+        <div
+          className={`absolute -bottom-40 right-1/4 w-[520px] h-[520px] rounded-full blur-[140px] ${
+            bgAnimation === "mist"
+              ? "bg-[color-mix(in_oklab,var(--w-glow-deep)_20%,transparent)] lux-welcome-mist-b"
+              : "bg-[color-mix(in_oklab,var(--w-glow-deep)_10%,transparent)]"
+          }`}
+        />
+        {bgAnimation === "gold_dust" && (
+          <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+            {GOLD_DUST_PARTICLES.map((p, idx) => (
+              <span
+                key={idx}
+                className="lux-welcome-dust-dot absolute top-0 rounded-full"
+                style={
+                  {
+                    left: `${p.left}%`,
+                    width: `${p.size}px`,
+                    height: `${p.size}px`,
+                    background: "radial-gradient(circle, var(--w-accent) 0%, color-mix(in oklab, var(--w-glow) 60%, transparent) 60%, transparent 100%)",
+                    boxShadow: "0 0 8px color-mix(in oklab, var(--w-accent) 65%, transparent)",
+                    animationDuration: `${p.dur}s`,
+                    animationDelay: `${p.delay}s`,
+                    "--dust-drift": `${p.drift}px`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Header */}
@@ -334,7 +426,20 @@ export default function WelcomeScreenClient({
       {/* Center Stage */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10">
         {activeGuest ? (
-          <div className="w-full max-w-4xl rounded-3xl bg-gradient-to-b from-[color-mix(in_oklab,var(--w-panel)_95%,transparent)] to-[color-mix(in_oklab,var(--w-panel)_75%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)] px-8 py-12 sm:p-16 text-center transition-all duration-300">
+          <div
+            key={activeGuest.guestId}
+            data-arrival-shimmer={arrivalShimmer ? "on" : "off"}
+            className="relative overflow-hidden w-full max-w-4xl rounded-3xl bg-gradient-to-b from-[color-mix(in_oklab,var(--w-panel)_95%,transparent)] to-[color-mix(in_oklab,var(--w-panel)_75%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)] px-8 py-12 sm:p-16 text-center transition-all duration-300"
+          >
+            {arrivalShimmer && (
+              <div
+                aria-hidden="true"
+                className="lux-welcome-shimmer-bar pointer-events-none absolute inset-y-0 left-0 w-1/3"
+                style={{
+                  background: "linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--w-accent) 22%, transparent) 50%, transparent 100%)",
+                }}
+              />
+            )}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[color-mix(in_oklab,var(--w-glow)_15%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] text-[var(--w-accent)] text-xs font-bold uppercase tracking-[0.2em] mb-6">
               <span>{texts.spotlightLabel}</span>
             </div>

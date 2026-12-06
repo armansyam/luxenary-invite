@@ -57,6 +57,8 @@ export default async function SlugWelcomePage({ params }: PageProps) {
   const resolvedWelcome = applyWelcomeOverrides(baseSpec, {
     greetingText: loaded.welcomeGreetingText,
     bgPhoto: loaded.welcomeBgPhoto,
+    bgAnimation: loaded.welcomeBgAnimation,
+    arrivalShimmer: loaded.welcomeArrivalShimmer,
   });
 
   return (

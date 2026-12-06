@@ -7,6 +7,9 @@ import { CARD_FONTS, type CardFont } from "@/lib/tableCard/spec";
 
 export const DEFAULT_WELCOME_TEMPLATE_KEY = "stage_dark";
 
+export const WELCOME_BG_ANIMATIONS = ["none", "mist", "gold_dust"] as const;
+export type WelcomeBgAnimation = (typeof WELCOME_BG_ANIMATIONS)[number];
+
 export interface WelcomeSpec {
   version: 1;
   colors: {
@@ -44,6 +47,10 @@ export interface WelcomeSpec {
     recentCount: number;
     /** Nada sapa aktif saat layar dibuka (peramban bisa menahan suara sampai layar disentuh sekali). */
     chimeOnStart: boolean;
+    /** Animasi latar belakang layar TV: bawaan mati ("none"). */
+    bgAnimation?: WelcomeBgAnimation;
+    /** Kilau cahaya singkat saat nama tamu muncul di sorotan: bawaan mati (false). */
+    arrivalShimmer?: boolean;
   };
   backgroundImage: { url: string; opacity: number } | null;
   /** Pakai foto sampul undangan sebagai latar (di atas gambar latar template). */
@@ -122,6 +129,17 @@ export function parseWelcomeSpec(input: unknown): Result {
           showRecent: bool(behavior.showRecent, "Tampilkan kehadiran terbaru"),
           recentCount: num(behavior.recentCount, "Jumlah kehadiran terbaru", 1, 10, true),
           chimeOnStart: bool(behavior.chimeOnStart, "Nada sapa saat dibuka"),
+          bgAnimation: (() => {
+            if (behavior.bgAnimation === undefined || behavior.bgAnimation === null) return "none" as WelcomeBgAnimation;
+            if (typeof behavior.bgAnimation !== "string" || !WELCOME_BG_ANIMATIONS.includes(behavior.bgAnimation as WelcomeBgAnimation)) {
+              throw new Error("Animasi latar tidak dikenal.");
+            }
+            return behavior.bgAnimation as WelcomeBgAnimation;
+          })(),
+          arrivalShimmer:
+            behavior.arrivalShimmer === undefined || behavior.arrivalShimmer === null
+              ? false
+              : bool(behavior.arrivalShimmer, "Kilau kedatangan tamu"),
         },
         backgroundImage,
         useCoverPhoto: bool(input.useCoverPhoto, "Pakai foto sampul undangan"),
@@ -135,11 +153,13 @@ export function parseWelcomeSpec(input: unknown): Result {
 export interface WelcomeClientOverrides {
   greetingText?: string | null;
   bgPhoto?: string | null;
+  bgAnimation?: WelcomeBgAnimation | null;
+  arrivalShimmer?: boolean | null;
 }
 
 /**
- * Menerapkan penyesuaian klien (teks sapaan & foto latar sendiri) di atas template Layar Sapa TV terpilih.
- * Teks kosong tetap memakai teks bawaan template; foto latar klien mengungguli foto sampul & gambar template.
+ * Menerapkan penyesuaian klien (teks sapaan, foto latar, animasi latar, & kilau kedatangan) di atas template Layar Sapa TV.
+ * Nilai kosong tetap memakai bawaan template; foto latar klien mengungguli foto sampul & gambar template.
  */
 export function applyWelcomeOverrides(
   spec: WelcomeSpec,
@@ -147,15 +167,23 @@ export function applyWelcomeOverrides(
 ): { spec: WelcomeSpec; customBgUrl: string | null } {
   const cleanGreeting = typeof overrides?.greetingText === "string" ? overrides.greetingText.trim().slice(0, 60) : "";
   const cleanBg = typeof overrides?.bgPhoto === "string" && overrides.bgPhoto.trim() ? overrides.bgPhoto.trim() : null;
-  if (!cleanGreeting) {
-    return { spec, customBgUrl: cleanBg };
-  }
+  const nextAnim: WelcomeBgAnimation =
+    overrides?.bgAnimation && WELCOME_BG_ANIMATIONS.includes(overrides.bgAnimation)
+      ? overrides.bgAnimation
+      : spec.behavior.bgAnimation ?? "none";
+  const nextShimmer: boolean =
+    typeof overrides?.arrivalShimmer === "boolean"
+      ? overrides.arrivalShimmer
+      : spec.behavior.arrivalShimmer ?? false;
+
   return {
     spec: {
       ...spec,
-      texts: {
-        ...spec.texts,
-        idleGreeting: cleanGreeting,
+      texts: cleanGreeting ? { ...spec.texts, idleGreeting: cleanGreeting } : spec.texts,
+      behavior: {
+        ...spec.behavior,
+        bgAnimation: nextAnim,
+        arrivalShimmer: nextShimmer,
       },
     },
     customBgUrl: cleanBg,

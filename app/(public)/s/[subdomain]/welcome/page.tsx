@@ -47,6 +47,8 @@ export default async function SubdomainWelcomePage({ params }: PageProps) {
   const resolvedWelcome = applyWelcomeOverrides(baseSpec, {
     greetingText: loaded.welcomeGreetingText,
     bgPhoto: loaded.welcomeBgPhoto,
+    bgAnimation: loaded.welcomeBgAnimation,
+    arrivalShimmer: loaded.welcomeArrivalShimmer,
   });
 
   return (

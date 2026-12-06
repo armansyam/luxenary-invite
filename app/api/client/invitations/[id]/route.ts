@@ -1105,6 +1105,8 @@ export async function PATCH(
           "welcomeScreenLayout",
           "welcomeGreetingText",
           "welcomeBgPhoto",
+          "welcomeBgAnimation",
+          "welcomeArrivalShimmer",
         ]);
         if (!rawFs || Object.keys(rawFs).some((k) => !POST_PUBLISH_PATCH_KEYS.has(k))) {
           return NextResponse.json(
