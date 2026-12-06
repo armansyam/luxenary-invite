@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
 import { useStaffAuth } from "./StaffLockScreen";
 import { BrandLogo } from "@/components/BrandLogo";
+import FeatureVideoBackdrop from "@/components/welcomeTemplate/FeatureVideoBackdrop";
 import type { WelcomeSpec } from "@/lib/welcomeTemplate/spec";
 
 export interface CheckinArrival {
@@ -310,9 +311,11 @@ export default function WelcomeScreenClient({
       {/* Ambient Radial Highlights & Optional Background Animation */}
       {(bgAnimation !== "none" || arrivalShimmer) && <style>{WELCOME_ANIM_STYLES}</style>}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" data-welcome-anim={bgAnimation}>
-        {backdrop && (
-          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${backdrop}")`, opacity: spec.backgroundImage?.opacity ?? 0.3 }} />
-        )}
+        <FeatureVideoBackdrop
+          video={spec.backgroundVideo}
+          fallbackImageUrl={backdrop}
+          fallbackOpacity={spec.backgroundImage?.opacity ?? 0.3}
+        />
         <div
           className={`absolute -top-40 left-1/4 w-[520px] h-[520px] rounded-full blur-[120px] ${
             bgAnimation === "mist"

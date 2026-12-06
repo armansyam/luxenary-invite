@@ -23,6 +23,12 @@ export type ReceptionistPageLoadResult =
       welcomeGreetingText: string | null;
       /** Foto latar khusus Layar Sapa TV dari klien (`featureSettings.welcomeBgPhoto`). */
       welcomeBgPhoto: string | null;
+      /** Video latar khusus Layar Sapa TV dari klien (`featureSettings.welcomeBgVideo`). */
+      welcomeBgVideo: string | null;
+      /** Video latar 720p ponsel untuk Layar Sapa TV (`featureSettings.welcomeBgVideoMobile`). */
+      welcomeBgVideoMobile: string | null;
+      /** Poster frame awal video latar Layar Sapa TV (`featureSettings.welcomeBgPoster`). */
+      welcomeBgPoster: string | null;
       /** Animasi latar Layar Sapa TV (`featureSettings.welcomeBgAnimation`). */
       welcomeBgAnimation: "none" | "mist" | "gold_dust" | null;
       /** Kilau kedatangan tamu (`featureSettings.welcomeArrivalShimmer`). */
@@ -108,6 +114,9 @@ export async function loadReceptionistInvitation(query: {
   const fs = parseFeatureSettings(invitation.featureSettings);
   const cover = safeMediaUrl(typeof fs.memoriesCoverPhoto === "string" && fs.memoriesCoverPhoto ? fs.memoriesCoverPhoto : invitation.media[0]?.localPath ?? "");
   const welcomeBg = safeMediaUrl(typeof fs.welcomeBgPhoto === "string" ? fs.welcomeBgPhoto : "");
+  const welcomeBgVideo = safeMediaUrl(typeof fs.welcomeBgVideo === "string" ? fs.welcomeBgVideo : "");
+  const welcomeBgVideoMobile = safeMediaUrl(typeof fs.welcomeBgVideoMobile === "string" ? fs.welcomeBgVideoMobile : "");
+  const welcomeBgPoster = safeMediaUrl(typeof fs.welcomeBgPoster === "string" ? fs.welcomeBgPoster : "");
   const welcomeGreeting = typeof fs.welcomeGreetingText === "string" ? fs.welcomeGreetingText.trim().slice(0, 60) : "";
   const welcomeBgAnimation =
     fs.welcomeBgAnimation === "none" || fs.welcomeBgAnimation === "mist" || fs.welcomeBgAnimation === "gold_dust"
@@ -124,6 +133,9 @@ export async function loadReceptionistInvitation(query: {
     welcomeLayout: typeof fs.welcomeScreenLayout === "string" ? fs.welcomeScreenLayout : null,
     welcomeGreetingText: welcomeGreeting || null,
     welcomeBgPhoto: welcomeBg || null,
+    welcomeBgVideo: welcomeBgVideo || null,
+    welcomeBgVideoMobile: welcomeBgVideoMobile || null,
+    welcomeBgPoster: welcomeBgPoster || null,
     welcomeBgAnimation,
     welcomeArrivalShimmer,
     coverUrl: cover || null,

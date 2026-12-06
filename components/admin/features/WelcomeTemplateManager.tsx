@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import WelcomePreview, { type WelcomePreviewState } from "@/components/welcomeTemplate/WelcomePreview";
 import { useFeedback } from "@/components/ui/Feedback";
 import { CARD_FONTS } from "@/lib/tableCard/spec";
@@ -54,6 +54,8 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
   const [saving, setSaving] = useState(false);
   const [previewState, setPreviewState] = useState<WelcomePreviewState>("idle");
   const [picking, setPicking] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const closePicker = useCallback(() => setPicking(false), []);
   const pickerError = useCallback((msg: string) => showAdminToast(msg, false), [showAdminToast]);
 
@@ -123,6 +125,34 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
     const results = await Promise.all([patch(a, b.sortOrder), patch(b, a.sortOrder)]);
     if (results.some((r) => !r.ok)) showAdminToast("Gagal mengubah urutan.", false);
     await load(draft?.id);
+  }
+
+  async function uploadTemplateVideo(file: File) {
+    if (uploadingVideo) return;
+    setUploadingVideo(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/admin/card-templates/video", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        showAdminToast(data?.error || "Gagal mengunggah video latar.", false);
+        return;
+      }
+      setSpec((s) => ({
+        ...s,
+        backgroundVideo: {
+          url: data.url,
+          mobileUrl: data.mobileUrl,
+          posterUrl: data.posterUrl,
+          opacity: s.backgroundVideo?.opacity ?? 0.35,
+        },
+      }));
+      showAdminToast("Video latar siap dipakai (klik Simpan untuk menerbitkan).");
+    } finally {
+      setUploadingVideo(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+    }
   }
 
   if (loadError) return <p className="text-sm text-rose-700">{loadError}</p>;
@@ -230,7 +260,7 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="text-xs font-bold text-stone-800">Latar foto</h4>
+              <h4 className="text-xs font-bold text-stone-800">Latar foto &amp; video</h4>
               <Toggle label="Pakai foto sampul undangan sebagai latar" checked={spec.useCoverPhoto} onChange={(v) => setSpec((s) => ({ ...s, useCoverPhoto: v }))} />
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => setPicking(true)} className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-stone-300 cursor-pointer">{spec.backgroundImage ? "Ganti gambar latar" : "Pilih gambar latar"}</button>
@@ -247,6 +277,50 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
                   disabled={!spec.backgroundImage}
                 />
               )}
+              <div className="pt-2 border-t border-stone-100 space-y-1.5">
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/mp4,video/quicktime,video/webm"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void uploadTemplateVideo(f);
+                  }}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={uploadingVideo}
+                    onClick={() => videoInputRef.current?.click()}
+                    className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-stone-300 bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {uploadingVideo ? "Memproses video..." : spec.backgroundVideo ? "Ganti video latar" : "Unggah video latar (≤15d)"}
+                  </button>
+                  {spec.backgroundVideo && (
+                    <button
+                      type="button"
+                      onClick={() => setSpec((s) => ({ ...s, backgroundVideo: null }))}
+                      className="text-[11px] text-rose-700 hover:underline cursor-pointer"
+                    >
+                      Lepas video
+                    </button>
+                  )}
+                </div>
+                {spec.backgroundVideo && (
+                  <Slider
+                    label="Kekuatan video latar"
+                    value={spec.backgroundVideo.opacity}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onChange={(v) => setSpec((s) => ({ ...s, backgroundVideo: s.backgroundVideo ? { ...s.backgroundVideo, opacity: v } : null }))}
+                  />
+                )}
+                <p className="text-[10px] text-stone-500">
+                  Video dipangkas maks 15 detik tanpa suara dengan transisi loop otomatis yang mulus (crossfade), versi 720p ponsel, dan poster WebP.
+                </p>
+              </div>
               <p className="text-[10px] text-stone-500">Foto sampul undangan (bila dipakai) menggantikan gambar latar template. Kekuatan foto mengikuti gambar latar; tanpa gambar latar dipakai 0,3.</p>
             </section>
           </fieldset>

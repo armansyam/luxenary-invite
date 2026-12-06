@@ -3,7 +3,7 @@ import path from "path";
 import sharp from "sharp";
 import { fileTypeFromBuffer } from "file-type";
 import { listInvitationImageBases, uploadFile } from "@/lib/storage";
-import { optimizeWebVideo, optimizeWebAudio } from "@/lib/videoOptimizer";
+import { optimizeFeatureLoopVideo, optimizeWebVideo, optimizeWebAudio } from "@/lib/videoOptimizer";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { logger } from "@/lib/logger";
@@ -24,6 +24,7 @@ const SLOT_FILE_NAMES: Record<string, string> = {
   QRIS: "qris",
   MEMORIES_COVER: "memories-cover",
   WELCOME_BG: "welcome-bg",
+  WELCOME_BG_VIDEO: "welcome-bg-video",
   MUSIC: "wedding-song",
 };
 
@@ -79,7 +80,8 @@ export async function POST(req: NextRequest) {
     }
     // Kunci Studio yang sama dengan PUT undangan: nama berkas per slot tetap, jadi unggahan saat terkunci menimpa media
     // yang sedang tampil walau penyimpanannya ditolak. Sampul Momen & Latar Layar Sapa disimpan lewat PATCH yang boleh setelah terbit.
-    if (slotKey !== "MEMORIES_COVER" && slotKey !== "WELCOME_BG" && !isAdmin && getInvitationLockStatus(inv).isLocked) {
+    const POST_PUBLISH_UPLOAD_SLOTS = new Set(["MEMORIES_COVER", "WELCOME_BG", "WELCOME_BG_VIDEO"]);
+    if (!POST_PUBLISH_UPLOAD_SLOTS.has(slotKey) && !isAdmin && getInvitationLockStatus(inv).isLocked) {
       return NextResponse.json(
         { error: "Undangan ini telah diterbitkan dan studio terkunci. Silakan ajukan Buka Kunci Darurat kepada Administrator." },
         { status: 403 }
@@ -94,10 +96,22 @@ export async function POST(req: NextRequest) {
     const relativePathBase = `invitations/${safeInvitationId}`;
     const isAudio = file.type.startsWith("audio/") || file.name.endsWith(".mp3") || file.name.endsWith(".wav") || file.name.endsWith(".m4a") || slotKey === "MUSIC";
     const isVideo = !isAudio && (file.type.startsWith("video/") || file.name.endsWith(".mp4") || file.name.endsWith(".webm") || file.name.endsWith(".mov"));
-    // Sama dengan slot `allowVideo` di StudioThemeAndCoverSections.tsx.
-    const VIDEO_CAPABLE_SLOTS = new Set(["LANDING_COVER", "LANDING_COVER_DESKTOP", "HOME_PHOTO", "DESKTOP_SIDEBAR", "GLOBAL_FIXED_BG", "CLOSING_COVER"]);
+    const FEATURE_VIDEO_ONLY_SLOTS = new Set(["WELCOME_BG_VIDEO"]);
+    // Sama dengan slot `allowVideo` di StudioThemeAndCoverSections.tsx + slot video latar fitur.
+    const VIDEO_CAPABLE_SLOTS = new Set([
+      "LANDING_COVER",
+      "LANDING_COVER_DESKTOP",
+      "HOME_PHOTO",
+      "DESKTOP_SIDEBAR",
+      "GLOBAL_FIXED_BG",
+      "CLOSING_COVER",
+      "WELCOME_BG_VIDEO",
+    ]);
     if (isAudio && slotKey !== "MUSIC") {
       return NextResponse.json({ error: "Berkas audio hanya dapat diunggah pada slot Musik Latar." }, { status: 400 });
+    }
+    if (FEATURE_VIDEO_ONLY_SLOTS.has(slotKey) && !isVideo) {
+      return NextResponse.json({ error: "Slot video latar hanya menerima berkas video (MP4, WebM, atau MOV)." }, { status: 400 });
     }
     if (isVideo && !VIDEO_CAPABLE_SLOTS.has(slotKey)) {
       return NextResponse.json({ error: "Slot ini hanya menerima berkas foto/gambar (JPG, PNG, atau WebP)." }, { status: 400 });
@@ -183,6 +197,30 @@ export async function POST(req: NextRequest) {
         { error: "Ukuran audio musik melebihi batas maksimal 20 MB." },
         { status: 400 }
       );
+    }
+
+    if (FEATURE_VIDEO_ONLY_SLOTS.has(slotKey)) {
+      const { desktopMp4, mobileMp4, posterWebp } = await optimizeFeatureLoopVideo(buffer, baseSlug);
+      const desktopName = `${baseSlug}.mp4`;
+      const mobileName = `${baseSlug}-720p.mp4`;
+      const posterName = `${baseSlug}-poster.webp`;
+      const [desktopUrl, mobileUrl, posterUrl] = await Promise.all([
+        uploadFile(desktopMp4, `${relativePathBase}/${desktopName}`, "video/mp4"),
+        uploadFile(mobileMp4, `${relativePathBase}/${mobileName}`, "video/mp4"),
+        uploadFile(posterWebp, `${relativePathBase}/${posterName}`, "image/webp"),
+      ]);
+      const ts = Date.now();
+      return NextResponse.json({
+        success: true,
+        url: `${desktopUrl}?t=${ts}`,
+        mobileUrl: `${mobileUrl}?t=${ts}`,
+        posterUrl: `${posterUrl}?t=${ts}`,
+        fileName: desktopName,
+        folder: safeInvitationId,
+        sizeBytes: desktopMp4.length,
+        mobileSizeBytes: mobileMp4.length,
+        mediaType: "video",
+      });
     }
 
     let finalFileName = "";

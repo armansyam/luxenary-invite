@@ -939,6 +939,10 @@ export async function PUT(
       addIfOwned(fsObj.qrisImageUrl);
       addIfOwned(fsObj.memoriesCoverPhoto);
       addIfOwned(fsObj.openingCoverPhoto);
+      addIfOwned(fsObj.welcomeBgPhoto);
+      addIfOwned(fsObj.welcomeBgVideo);
+      addIfOwned(fsObj.welcomeBgVideoMobile);
+      addIfOwned(fsObj.welcomeBgPoster);
       if (Array.isArray(fsObj.vendors)) {
         for (const v of fsObj.vendors) {
           if (v && typeof v === "object") {
@@ -1105,6 +1109,9 @@ export async function PATCH(
           "welcomeScreenLayout",
           "welcomeGreetingText",
           "welcomeBgPhoto",
+          "welcomeBgVideo",
+          "welcomeBgVideoMobile",
+          "welcomeBgPoster",
           "welcomeBgAnimation",
           "welcomeArrivalShimmer",
         ]);
