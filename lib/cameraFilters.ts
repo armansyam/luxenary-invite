@@ -48,7 +48,6 @@ export function toCameraFilter(row: PresetRow): CameraFilter {
 /** Semua preset, termasuk yang nonaktif, urut sesuai admin. */
 export async function listCameraFilters(): Promise<CameraFilter[]> {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.filters;
-  // Kolom disebut satu per satu: `planTypes` tidak dipakai lagi dan akan dihapus; halaman kamera tidak boleh bergantung padanya.
   const rows = await prisma.cameraFilterPreset.findMany({
     select: { id: true, key: true, name: true, subName: true, description: true, badge: true, look: true, isActive: true, sortOrder: true },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
