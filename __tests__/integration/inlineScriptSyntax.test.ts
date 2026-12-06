@@ -88,7 +88,7 @@ describe.skipIf(!IS_TEST_DB)("Sintaks JavaScript inline pada seluruh tema", () =
           failures.push(`${themeId} (${path}): render mengembalikan null`);
           continue;
         }
-        if (html.includes("luxSelectedMemoryFile")) memoryScriptSeen++;
+        if (html.includes("luxOpenMemoryPreview")) memoryScriptSeen++;
         for (const failure of brokenInlineScripts(html)) failures.push(`${themeId} (${path}): ${failure}`);
       }
     }

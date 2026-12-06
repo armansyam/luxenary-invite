@@ -13,6 +13,7 @@ import { getLocaleDict, normalizeInvitationLocale } from "@/lib/themeEngine/loca
 import { buildGiftRegistryHtml } from "@/lib/themeEngine/giftRegistry";
 import { parseGiftRegistryFromSettings } from "@/lib/giftRegistry";
 import { resolvePublicAppOrigin } from "@/lib/domainUtils";
+import { getPrimaryEventEnd } from "@/lib/lifecycleDates";
 import { buildCheckinQrBaseUrl, firstLetter } from "@/lib/checkinQr";
 import {
   nl2br,
@@ -521,7 +522,33 @@ async function buildModeOutputPayload(
     countdownTarget: countdownTargetOf(primary),
     musicPlayerHtml: buildUniversalMusicPlayer(data.audioUrl || ""),
     qrPassHtml: showQr ? buildUniversalQrPass(inv, meta.eventLabel, identity.name || "", dateLabel, locale) : "",
-    memoriesSectionHtml: showMemories ? buildUniversalMemoriesCta(inv, customLabels, locale) : "",
+    memoriesSectionHtml: showMemories
+      ? await (async () => {
+          const darkroomEnd = getPrimaryEventEnd(events);
+          const isDarkroomActive = Boolean(featureSettings.memoriesDelayedReveal) && darkroomEnd !== null && new Date() < darkroomEnd;
+          const guestMemories = isDarkroomActive
+            ? []
+            : Array.isArray(inv.guestMemories)
+              ? inv.guestMemories
+              : inv.id
+                ? await prisma.guestMemory.findMany({ where: { invitationId: inv.id }, orderBy: { createdAt: "desc" }, take: 40 })
+                : [];
+          const messageByToken =
+            guestMemories.length > 0 && !Array.isArray(inv.guestMemories) && inv.id
+              ? new Map(
+                  (await prisma.guestMemoryMessage.findMany({ where: { invitationId: inv.id }, select: { senderEmail: true, message: true } })).map((m) => [
+                    m.senderEmail,
+                    m.message,
+                  ]),
+                )
+              : new Map<string, string>();
+          const ordered =
+            featureSettings.memoriesWebLayout === "grid"
+              ? guestMemories
+              : [...guestMemories].sort(() => 0.5 - Math.random());
+          return buildUniversalMemoriesCta(inv, customLabels, locale, featureSettings.memoriesWebLayout, ordered, messageByToken);
+        })()
+      : "",
     extraSectionsHtml: buildUniversalExtraSections(inv, featureSettings),
     invitationLocale: locale,
     featureSettings: { ...featureSettings, customLabels: mergedLabels },

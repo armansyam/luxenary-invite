@@ -7,6 +7,7 @@ import { getEventTimezoneOffset, resolveEventTimezone } from "@/lib/lifecycleDat
 import { buildCalendarButtonsHtml } from "@/lib/calendarLinks";
 import { buildUniversalWishesSectionHtml } from "@/lib/themeEngine/wishes";
 import { getLocaleDict, normalizeInvitationLocale } from "@/lib/themeEngine/locale";
+import { buildGuestMemoriesSectionHtml } from "@/lib/themeEngine/memoriesSection";
 
 export function nl2br(str: string): string {
   if (!str) return "";
@@ -303,18 +304,48 @@ export function buildUniversalQrPass(inv: any, eventLabel: string, mainName: str
 }
 
 /** Ajakan kamera tamu dan tautan galeri; alamat mengikuti subdomain atau slug undangan. */
-export function buildUniversalMemoriesCta(inv: any, customLabels: Record<string, string>, locale: "id" | "en" = "id"): string {
+export function buildUniversalMemoriesCta(
+  inv: any,
+  customLabels: Record<string, string>,
+  locale: "id" | "en" = "id",
+  layout: unknown = "stories",
+  memories: Array<{ id?: string; senderName?: string | null; senderEmail?: string | null; message?: string | null; mediaUrl: string; thumbnailUrl?: string | null }> = [],
+  messageByToken: Map<string, string> = new Map(),
+): string {
   const dict = getLocaleDict(locale);
-  const base = inv.subdomain ? `/s/${encodeURIComponent(inv.subdomain)}` : `/${encodeURIComponent(inv.invitationSlug)}`;
-  return `
-    <section class="sec-block" id="memories">
-      <span class="sec-lbl">${escapeHtml(customLabels.memoriesEyebrow || dict.memoriesEyebrow)}</span>
-      <h2 class="sec-h2 serif">${escapeHtml(customLabels.memoriesTitle || dict.memoriesTitle)}</h2>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 18px;">${escapeHtml(customLabels.memoriesSubtitle || dict.memoriesSubtitle)}</p>
-      <a href="${base}/sharemoment" style="display: inline-block; padding: 12px 28px; border-radius: var(--radius-full, 9999px); background: linear-gradient(135deg, var(--primary), var(--secondary, var(--primary))); color: var(--on-primary, var(--text-main)); font-size: 13px; font-weight: 700; text-decoration: none;">${escapeHtml(dict.memoriesOpenCam)}</a>
-      <div style="margin-top: 12px;"><a href="${base}/memories" style="font-size: 12px; color: var(--canvas-accent, var(--primary)); text-decoration: underline;">${escapeHtml(dict.memoriesViewGallery)}</a></div>
-    </section>
-  `;
+  const isDemo = Array.isArray(inv.guestMemories);
+  const themeKey = String(inv.themeId || "festivo").toLowerCase();
+  const shareMomentUrl =
+    inv.subdomain && inv.subdomain !== "demo"
+      ? `/s/${encodeURIComponent(inv.subdomain)}/sharemoment`
+      : inv.invitationSlug
+        ? `/${encodeURIComponent(inv.invitationSlug)}/sharemoment`
+        : `/demo/sharemoment?theme=${encodeURIComponent(themeKey)}`;
+  const fullGalleryUrl =
+    inv.subdomain && inv.subdomain !== "demo"
+      ? `/s/${encodeURIComponent(inv.subdomain)}/memories`
+      : inv.invitationSlug
+        ? `/${encodeURIComponent(inv.invitationSlug)}/memories`
+        : `/demo/memories?theme=${encodeURIComponent(themeKey)}`;
+
+  return buildGuestMemoriesSectionHtml({
+    invitationId: String(inv.id || ""),
+    isDemo: isDemo || inv.status === "DRAFT" || Boolean(inv.isFreeDraft),
+    layout,
+    eyebrow: customLabels.memoriesEyebrow || dict.memoriesEyebrow,
+    title: customLabels.memoriesTitle || dict.memoriesTitle,
+    subtitle: customLabels.memoriesSubtitle || dict.memoriesSubtitle,
+    openCameraLabel: dict.memoriesOpenCam,
+    viewGalleryLabel: dict.memoriesViewGallery,
+    shareMomentUrl,
+    fullGalleryUrl,
+    memories,
+    messageByToken,
+    locale,
+    sectionClassName: "sec-block",
+    sectionId: "memories",
+    editableLabels: true,
+  });
 }
 
 /** Seksi opsional dari studio: dress code, siaran langsung, filter Instagram, turut mengundang, vendor. */

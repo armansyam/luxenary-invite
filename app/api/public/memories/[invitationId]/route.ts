@@ -51,19 +51,35 @@ export async function GET(
       return NextResponse.json([], { headers: { "Cache-Control": "no-store" } });
     }
 
-    const memories = await prisma.guestMemory.findMany({
-      where: { invitationId },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        senderName: true,
-        mediaUrl: true,
-        thumbnailUrl: true,
-      },
-    });
+    const [memories, guestMessages] = await Promise.all([
+      prisma.guestMemory.findMany({
+        where: { invitationId },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: {
+          id: true,
+          senderName: true,
+          senderEmail: true,
+          message: true,
+          mediaUrl: true,
+          thumbnailUrl: true,
+        },
+      }),
+      prisma.guestMemoryMessage.findMany({
+        where: { invitationId },
+        select: { senderEmail: true, message: true },
+      }),
+    ]);
 
+    const messageByToken = new Map(guestMessages.map((m) => [m.senderEmail, m.message]));
+
+    // Jangan pernah menyertakan senderEmail pada respons publik.
     const mappedMemories = memories.map((m) => ({
-      ...m,
+      id: m.id,
+      senderName: m.senderName,
+      message: messageByToken.get(m.senderEmail) || m.message || "",
+      mediaUrl: m.mediaUrl,
+      thumbnailUrl: m.thumbnailUrl,
       source: "GUEST",
     }));
 

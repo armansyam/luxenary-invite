@@ -443,7 +443,7 @@ export function StudioExtrasSections() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-stone-800 block">Aktifkan Seksi Galeri Kenangan Tamu:</span>
-                <span className="text-[11px] text-stone-500">Menampilkan tombol pop-up modal &ldquo;Bagikan Momen&rdquo; di halaman undangan</span>
+                <span className="text-[11px] text-stone-500">Menampilkan seksi kamera kenangan &amp; galeri momen tamu di halaman undangan</span>
               </div>
               <SectionHeaderToggle
                 label=""
@@ -467,19 +467,58 @@ export function StudioExtrasSections() {
                         id: "stories",
                         name: "Circle Stories",
                         tag: "Instagram-Style",
-                        desc: "Lingkaran avatar bertumpuk dengan ring gradient emas dan cuplikan foto terkini.",
+                        desc: "Lingkaran avatar bertumpuk dengan ring aksen tema dan cuplikan foto terkini.",
+                        preview: (
+                          <svg viewBox="0 0 220 76" className="w-full h-16 rounded-xl bg-stone-50 border border-stone-200/80 text-stone-700 mb-2.5" aria-hidden="true">
+                            <rect x="68" y="8" width="84" height="4.5" rx="2.25" fill="currentColor" opacity="0.2" />
+                            <rect x="52" y="16" width="116" height="8.5" rx="4.25" fill="currentColor" opacity="0.78" />
+                            <g transform="translate(27, 31)">
+                              <circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" />
+                              <circle cx="14" cy="14" r="9.5" fill="currentColor" opacity="0.16" />
+                              <circle cx="50" cy="14" r="12.5" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" />
+                              <circle cx="50" cy="14" r="9.5" fill="currentColor" opacity="0.26" />
+                              <circle cx="86" cy="14" r="12.5" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" />
+                              <circle cx="86" cy="14" r="9.5" fill="currentColor" opacity="0.2" />
+                              <circle cx="122" cy="14" r="12.5" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" />
+                              <circle cx="122" cy="14" r="9.5" fill="currentColor" opacity="0.28" />
+                              <circle cx="158" cy="14" r="12.5" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" />
+                              <circle cx="158" cy="14" r="9.5" fill="currentColor" opacity="0.16" />
+                            </g>
+                            <rect x="72" y="64" width="76" height="5" rx="2.5" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.1" />
+                          </svg>
+                        ),
                       },
                       {
                         id: "grid",
                         name: "Modern Masonry",
                         tag: "Populer",
-                        desc: "Grid mosaik foto candid bertumpuk artistik dengan rasio foto dinamis.",
+                        desc: "Grid mosaik 3 kolom foto candid terbaru dengan rasio potret & persegi.",
+                        preview: (
+                          <svg viewBox="0 0 220 76" className="w-full h-16 rounded-xl bg-stone-50 border border-stone-200/80 text-stone-700 mb-2.5" aria-hidden="true">
+                            <rect x="52" y="7" width="116" height="8" rx="4" fill="currentColor" opacity="0.78" />
+                            <rect x="34" y="20" width="46" height="24" rx="4" fill="currentColor" opacity="0.24" />
+                            <rect x="34" y="47" width="46" height="16" rx="4" fill="currentColor" opacity="0.14" />
+                            <rect x="87" y="20" width="46" height="16" rx="4" fill="currentColor" opacity="0.16" />
+                            <rect x="87" y="39" width="46" height="24" rx="4" fill="currentColor" opacity="0.28" />
+                            <rect x="140" y="20" width="46" height="25" rx="4" fill="currentColor" opacity="0.22" />
+                            <rect x="140" y="48" width="46" height="15" rx="4" fill="currentColor" opacity="0.15" />
+                            <rect x="72" y="66.5" width="76" height="4.5" rx="2.25" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.1" />
+                          </svg>
+                        ),
                       },
                       {
                         id: "minimal",
                         name: "Clean Minimalist",
                         tag: "Elegan",
-                        desc: "Banner kartu ringkas dengan tombol aksi 'Kirim Foto Momen' yang anggun.",
+                        desc: "Tanpa cuplikan foto di undangan, fokus ke tombol kamera & galeri penuh.",
+                        preview: (
+                          <svg viewBox="0 0 220 76" className="w-full h-16 rounded-xl bg-stone-50 border border-stone-200/80 text-stone-700 mb-2.5" aria-hidden="true">
+                            <rect x="76" y="13" width="68" height="4" rx="2" fill="currentColor" opacity="0.22" />
+                            <rect x="54" y="21" width="112" height="7" rx="3.5" fill="currentColor" opacity="0.4" />
+                            <rect x="44" y="35" width="132" height="13.5" rx="6.75" fill="currentColor" opacity="0.82" />
+                            <rect x="64" y="53.5" width="92" height="9.5" rx="4.75" fill="none" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" />
+                          </svg>
+                        ),
                       },
                     ].map((lay) => {
                       const isSelected = getFeatureSetting("memoriesWebLayout", "stories") === lay.id;
@@ -494,11 +533,14 @@ export function StudioExtrasSections() {
                               : "bg-white border-stone-200 hover:border-stone-300 hover:bg-stone-50/60"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-1 mb-1.5">
-                            <span className="text-xs font-bold text-stone-900">{lay.name}</span>
-                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
-                              {lay.tag}
-                            </span>
+                          <div>
+                            {lay.preview}
+                            <div className="flex items-center justify-between gap-1 mb-1.5">
+                              <span className="text-xs font-bold text-stone-900">{lay.name}</span>
+                              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                                {lay.tag}
+                              </span>
+                            </div>
                           </div>
                           <p className="text-[11px] text-stone-500 leading-relaxed">
                             {lay.desc}

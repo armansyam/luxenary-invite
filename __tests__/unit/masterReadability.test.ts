@@ -22,6 +22,7 @@ describe("keterbacaan teks master (18 Nov 2026)", () => {
       "lib/themeEngine/weddingComposer.ts",
       "lib/themeEngine/modeComposers.ts",
       "lib/themeEngine/universalSections.ts",
+      "lib/themeEngine/memoriesSection.ts",
       "lib/themeEngine/wishes.ts",
     ].map(read).join("\n");
     for (const fn of ["function buildUniversalGiftSection(", "function buildUniversalQrPass(", "function buildUniversalCountdown(", "function buildUniversalWishesSectionHtml("]) {
@@ -33,9 +34,9 @@ describe("keterbacaan teks master (18 Nov 2026)", () => {
     for (const fn of ["function buildUniversalQrPass(", "function buildUniversalCountdown("]) {
       expect(block(engine, fn), fn).not.toMatch(/style="[^"]*(?<![-\w])color: var\(--text-main\)/);
     }
-    const memories = block(engine, "function buildUniversalMemoriesCta(");
-    expect(memories).toContain("color: var(--on-primary, var(--text-main))");
-    expect(memories).toContain("color: var(--canvas-accent, var(--primary))");
+    const memories = block(engine, "export function buildGuestMemoriesSectionHtml(");
+    expect(memories).toContain("color: var(--on-primary, var(--bg-light, var(--text-main)))");
+    expect(memories).toContain("color: var(--canvas-accent, var(--primary, currentColor))");
   });
 
   it("Burgundy Royale memakai lapisan krem di atas tekstur merah (teksnya gelap)", () => {

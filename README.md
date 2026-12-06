@@ -348,7 +348,7 @@ Luxenary-Invite/
 │   ├── robots.ts / sitemap.ts # SEO crawler & dynamic XML sitemap
 │   └── page.tsx / globals.css / landing.css
 ├── lib/
-│   ├── themeEngine.ts         # ⭐ Facade mesin render tema (70 baris) -> lib/themeEngine/{shared,weddingComposer,modeComposers,universalSections}.ts
+│   ├── themeEngine.ts         # ⭐ Facade mesin render tema (70 baris) -> lib/themeEngine/{shared,weddingComposer,modeComposers,memoriesSection,universalSections}.ts
 │   ├── renderTemplate.ts      # Injeksi data & runtime -> lib/renderTemplate/{runtimeAssets,clientRuntime}.ts
 │   ├── themePaths.ts          # Peta folder tunggal 81 tema lintas 3 mode (wedding/personal/event)
 │   ├── themeDefaults.ts       # Kamus narasi budaya & editorial per tema
