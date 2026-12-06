@@ -11,7 +11,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn(async () => (session.user ? { user: sessi
 
 import { prisma, pool } from "@/lib/prisma";
 import { cardTemplateUsage, invalidateCardTemplates, listCardTemplates, resolveCardTemplate } from "@/lib/cardTemplates";
-import { applyOpeningOverrides } from "@/lib/openingTemplate/spec";
+import { applyOpeningOverrides, isDarkOpeningSpec } from "@/lib/openingTemplate/spec";
 import { applyWelcomeOverrides } from "@/lib/welcomeTemplate/spec";
 import { PATCH as patchMemories } from "@/app/api/client/invitations/[id]/memories/route";
 import { PATCH as patchInvitation } from "@/app/api/client/invitations/[id]/route";
@@ -301,6 +301,55 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     );
     expect(unsafeOpVid.status).toBe(400);
 
+    // Opsi desain bebas A Layar Pembuka: struktur baru (arch_window, typographic_poster) & batas aman layout.
+    asAdmin();
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: {
+              ...resolvedOpTpl,
+              structure: "arch_window",
+              layout: { verticalAlign: "bottom", textAlign: "left", photoWidthPct: 80, headingScale: 1.2, offsetY: -12 },
+            },
+          }),
+          params(ids.opening),
+        )
+      ).status,
+    ).toBe(200);
+    invalidateCardTemplates();
+    const archSpec = (await resolveCardTemplate(OPENING_KEY, "OPENING")).spec;
+    expect(archSpec.structure).toBe("arch_window");
+    expect(archSpec.layout).toEqual({
+      verticalAlign: "bottom",
+      textAlign: "left",
+      photoWidthPct: 80,
+      headingScale: 1.2,
+      offsetY: -12,
+    });
+    expect(isDarkOpeningSpec({ ...archSpec, structure: "typographic_poster", gallery: { ...archSpec.gallery, bg: "#141210" } })).toBe(true);
+    expect(isDarkOpeningSpec({ ...archSpec, structure: "typographic_poster", gallery: { ...archSpec.gallery, bg: "#f9f6f0" } })).toBe(false);
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: { ...archSpec, layout: { ...archSpec.layout!, offsetY: 999 } },
+          }),
+          params(ids.opening),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: { ...archSpec, layout: { ...archSpec.layout!, photoWidthPct: 10 } },
+          }),
+          params(ids.opening),
+        )
+      ).status,
+    ).toBe(400);
+
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.opening))).status).toBe(409);
     await prisma.invitation.update({ where: { id: ids.invitation }, data: { featureSettings: { showGuestMemories: true } } });
@@ -501,6 +550,53 @@ describe.skipIf(!IS_TEST_DB)("template Kartu Meja QR di database", () => {
     );
     expect(unsafeVid.status).toBe(200);
     expect(((await unsafeVid.json()).featureSettings ?? {}).welcomeBgVideo).toBe("");
+
+    // Opsi desain bebas A Layar Sapa TV: struktur split_editorial / minimal_cinema & batas aman layout.
+    asAdmin();
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: {
+              ...tplWithVid,
+              structure: "split_editorial",
+              layout: { verticalAlign: "center", textAlign: "left", headingScale: 1.15, panelOpacity: 0.7, offsetY: 16 },
+            },
+          }),
+          params(ids.welcome),
+        )
+      ).status,
+    ).toBe(200);
+    invalidateCardTemplates();
+    const splitWelcome = (await resolveCardTemplate(WELCOME_KEY, "WELCOME")).spec;
+    expect(splitWelcome.structure).toBe("split_editorial");
+    expect(splitWelcome.layout).toEqual({
+      verticalAlign: "center",
+      textAlign: "left",
+      headingScale: 1.15,
+      panelOpacity: 0.7,
+      offsetY: 16,
+    });
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: { ...splitWelcome, layout: { ...splitWelcome.layout!, panelOpacity: 0.05 } },
+          }),
+          params(ids.welcome),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await updateTemplate(
+          json("PATCH", {
+            spec: { ...splitWelcome, layout: { ...splitWelcome.layout!, offsetY: -200 } },
+          }),
+          params(ids.welcome),
+        )
+      ).status,
+    ).toBe(400);
 
     asAdmin();
     expect((await deleteTemplate(json("DELETE"), params(ids.welcome))).status).toBe(409);

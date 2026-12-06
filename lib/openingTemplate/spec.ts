@@ -9,12 +9,39 @@ import { parseFeatureVideoSpec, resolveClientFeatureVideo, type FeatureVideoSpec
 
 export type { FeatureVideoSpec };
 
-export const OPENING_STRUCTURES = ["photo_card", "full_bleed", "polaroid"] as const;
+export const OPENING_STRUCTURES = ["photo_card", "full_bleed", "polaroid", "arch_window", "typographic_poster"] as const;
 export type OpeningStructure = (typeof OPENING_STRUCTURES)[number];
 export const OPENING_STRUCTURE_LABELS: Record<OpeningStructure, string> = {
   photo_card: "Foto + judul (terang)",
   full_bleed: "Foto penuh layar (gelap)",
   polaroid: "Bingkai polaroid",
+  arch_window: "Jendela lengkung (arch)",
+  typographic_poster: "Poster tipografi (tanpa bingkai foto)",
+};
+
+export const OPENING_VERTICAL_ALIGNS = ["top", "center", "bottom"] as const;
+export type OpeningVerticalAlign = (typeof OPENING_VERTICAL_ALIGNS)[number];
+
+export const OPENING_TEXT_ALIGNS = ["left", "center", "right"] as const;
+export type OpeningTextAlign = (typeof OPENING_TEXT_ALIGNS)[number];
+
+export interface OpeningLayoutSpec {
+  verticalAlign: OpeningVerticalAlign;
+  textAlign: OpeningTextAlign;
+  /** Lebar bingkai foto terhadap kolom utama (60–100%). */
+  photoWidthPct: number;
+  /** Skala ukuran judul nama (0,8–1,35). */
+  headingScale: number;
+  /** Geser vertikal halus blok utama dalam batas aman (-32 s.d. 32 px). */
+  offsetY: number;
+}
+
+export const DEFAULT_OPENING_LAYOUT: OpeningLayoutSpec = {
+  verticalAlign: "center",
+  textAlign: "center",
+  photoWidthPct: 100,
+  headingScale: 1,
+  offsetY: 0,
 };
 
 export const OPENING_PHOTO_ASPECTS = ["4/5", "1/1", "3/4"] as const;
@@ -58,6 +85,8 @@ export interface OpeningSpec {
   backgroundImage: { url: string; opacity: number } | null;
   /** Video latar pendek (maks 15 dtk, tanpa suara, loop mulus + 720p ponsel + poster). */
   backgroundVideo?: FeatureVideoSpec | null;
+  /** Tata letak & posisi aman blok utama (bawaan terpusat penuh). */
+  layout?: OpeningLayoutSpec;
   gallery: OpeningGalleryPalette;
 }
 
@@ -111,6 +140,34 @@ export function parseOpeningSpec(input: unknown): Result {
       backgroundImage = { url, opacity: num(input.backgroundImage.opacity, "Transparansi gambar latar", 0, 1) };
     }
     const backgroundVideo = parseFeatureVideoSpec(input.backgroundVideo, input.structure === "full_bleed" ? 1 : 0.35);
+    let layout: OpeningLayoutSpec = { ...DEFAULT_OPENING_LAYOUT };
+    if (input.layout !== undefined && input.layout !== null) {
+      if (!isObject(input.layout)) throw new Error("Pengaturan posisi layar pembuka tidak valid.");
+      const va = input.layout.verticalAlign ?? DEFAULT_OPENING_LAYOUT.verticalAlign;
+      if (!OPENING_VERTICAL_ALIGNS.includes(va as OpeningVerticalAlign)) {
+        throw new Error("Posisi vertikal layar pembuka tidak dikenal.");
+      }
+      const ta = input.layout.textAlign ?? DEFAULT_OPENING_LAYOUT.textAlign;
+      if (!OPENING_TEXT_ALIGNS.includes(ta as OpeningTextAlign)) {
+        throw new Error("Perataan teks layar pembuka tidak dikenal.");
+      }
+      layout = {
+        verticalAlign: va as OpeningVerticalAlign,
+        textAlign: ta as OpeningTextAlign,
+        photoWidthPct:
+          input.layout.photoWidthPct === undefined
+            ? DEFAULT_OPENING_LAYOUT.photoWidthPct
+            : num(input.layout.photoWidthPct, "Lebar bingkai foto", 60, 100),
+        headingScale:
+          input.layout.headingScale === undefined
+            ? DEFAULT_OPENING_LAYOUT.headingScale
+            : num(input.layout.headingScale, "Ukuran judul", 0.8, 1.35),
+        offsetY:
+          input.layout.offsetY === undefined
+            ? DEFAULT_OPENING_LAYOUT.offsetY
+            : num(input.layout.offsetY, "Geser vertikal", -32, 32),
+      };
+    }
     return {
       ok: true,
       value: {
@@ -136,6 +193,7 @@ export function parseOpeningSpec(input: unknown): Result {
         },
         backgroundImage,
         backgroundVideo,
+        layout,
         gallery: Object.fromEntries(
           (Object.keys(GALLERY_LABELS) as Array<keyof OpeningGalleryPalette>).map((k) => [k, color(gallery[k], GALLERY_LABELS[k])]),
         ) as unknown as OpeningGalleryPalette,
@@ -179,4 +237,15 @@ export function applyOpeningOverrides(
     },
     resolvedVideo,
   };
+}
+
+/** Menentukan apakah palet galeri/kamera bertema gelap untuk kontras teks layar bidik. */
+export function isDarkOpeningSpec(spec: OpeningSpec): boolean {
+  if (spec.structure === "full_bleed") return true;
+  const hex = spec.gallery?.bg || "";
+  if (!HEX.test(hex)) return false;
+  const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
+  const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
+  const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
 }

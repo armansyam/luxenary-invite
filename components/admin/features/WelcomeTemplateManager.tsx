@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import WelcomePreview, { type WelcomePreviewState } from "@/components/welcomeTemplate/WelcomePreview";
 import { useFeedback } from "@/components/ui/Feedback";
 import { CARD_FONTS } from "@/lib/tableCard/spec";
-import type { WelcomeSpec } from "@/lib/welcomeTemplate/spec";
+import {
+  DEFAULT_WELCOME_LAYOUT, WELCOME_STRUCTURES, WELCOME_STRUCTURE_LABELS,
+  WELCOME_TEXT_ALIGNS, WELCOME_VERTICAL_ALIGNS,
+  type WelcomeLayoutSpec, type WelcomeSpec, type WelcomeStructure, type WelcomeTextAlign, type WelcomeVerticalAlign,
+} from "@/lib/welcomeTemplate/spec";
 import { AssetPicker, ColorField, Slider, Toggle } from "./controls";
 
 interface AdminWelcomeTemplate {
@@ -76,6 +80,8 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
   const spec = draft?.spec;
   const setSpec = (fn: (s: WelcomeSpec) => WelcomeSpec) => setDraft((d) => (d ? { ...d, spec: fn(d.spec) } : d));
   const setBehavior = (patch: Partial<WelcomeSpec["behavior"]>) => setSpec((s) => ({ ...s, behavior: { ...s.behavior, ...patch } }));
+  const setLayout = (patch: Partial<WelcomeLayoutSpec>) =>
+    setSpec((s) => ({ ...s, layout: { ...(s.layout ?? DEFAULT_WELCOME_LAYOUT), ...patch } }));
 
   function duplicate() {
     if (!draft) return;
@@ -214,6 +220,75 @@ export default function WelcomeTemplateManager({ showAdminToast }: { showAdminTo
           </div>
 
           <fieldset disabled={locked} className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 min-w-0 disabled:opacity-60">
+            <section className="space-y-1.5 md:col-span-2 pb-2 border-b border-stone-100">
+              <h4 className="text-xs font-bold text-stone-800">Struktur &amp; Posisi Panggung</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label className="block text-[11px] text-stone-600">Struktur panggung
+                  <select
+                    value={spec.structure ?? "classic_stage"}
+                    onChange={(e) => setSpec((s) => ({ ...s, structure: e.target.value as WelcomeStructure }))}
+                    aria-label="Struktur layar sapa"
+                    className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                  >
+                    {WELCOME_STRUCTURES.map((k) => (
+                      <option key={k} value={k}>{WELCOME_STRUCTURE_LABELS[k]}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-[11px] text-stone-600">Posisi vertikal
+                  <select
+                    value={(spec.layout ?? DEFAULT_WELCOME_LAYOUT).verticalAlign}
+                    onChange={(e) => setLayout({ verticalAlign: e.target.value as WelcomeVerticalAlign })}
+                    className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                  >
+                    {WELCOME_VERTICAL_ALIGNS.map((v) => (
+                      <option key={v} value={v}>{v === "top" ? "Atas" : v === "bottom" ? "Bawah" : "Tengah (bawaan)"}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-[11px] text-stone-600">Perataan teks
+                  <select
+                    value={(spec.layout ?? DEFAULT_WELCOME_LAYOUT).textAlign}
+                    onChange={(e) => setLayout({ textAlign: e.target.value as WelcomeTextAlign })}
+                    className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                  >
+                    {WELCOME_TEXT_ALIGNS.map((v) => (
+                      <option key={v} value={v}>{v === "left" ? "Kiri" : v === "right" ? "Kanan" : "Tengah (bawaan)"}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <Slider
+                  label="Ukuran nama tamu & acara"
+                  value={(spec.layout ?? DEFAULT_WELCOME_LAYOUT).headingScale}
+                  min={0.8}
+                  max={1.35}
+                  step={0.05}
+                  onChange={(v) => setLayout({ headingScale: v })}
+                />
+                <Slider
+                  label="Kepekatan kartu panel"
+                  value={(spec.layout ?? DEFAULT_WELCOME_LAYOUT).panelOpacity}
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  onChange={(v) => setLayout({ panelOpacity: v })}
+                />
+                <Slider
+                  label="Geser vertikal halus (px)"
+                  value={(spec.layout ?? DEFAULT_WELCOME_LAYOUT).offsetY}
+                  min={-40}
+                  max={40}
+                  step={2}
+                  onChange={(v) => setLayout({ offsetY: v })}
+                />
+              </div>
+              <p className="text-[10px] text-stone-500">
+                Indikator Live Sync, tombol nada/fullscreen/kunci PIN, nama tamu, nomor meja, dan ticker kehadiran terbaru dijamin selalu utuh.
+              </p>
+            </section>
+
             <section className="space-y-1.5">
               <h4 className="text-xs font-bold text-stone-800">Warna</h4>
               {COLOR_FIELDS.map(([k, label]) => (

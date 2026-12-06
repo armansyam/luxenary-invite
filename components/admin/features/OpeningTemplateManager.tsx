@@ -5,8 +5,10 @@ import OpeningPreview, { type OpeningPreviewState } from "@/components/openingTe
 import { useFeedback } from "@/components/ui/Feedback";
 import { CARD_FONTS } from "@/lib/tableCard/spec";
 import {
-  OPENING_PHOTO_ASPECTS, OPENING_STRUCTURES, OPENING_STRUCTURE_LABELS,
-  type OpeningGalleryPalette, type OpeningPhotoAspect, type OpeningSpec, type OpeningStructure,
+  DEFAULT_OPENING_LAYOUT, OPENING_PHOTO_ASPECTS, OPENING_STRUCTURES, OPENING_STRUCTURE_LABELS,
+  OPENING_TEXT_ALIGNS, OPENING_VERTICAL_ALIGNS,
+  type OpeningGalleryPalette, type OpeningLayoutSpec, type OpeningPhotoAspect, type OpeningSpec, type OpeningStructure,
+  type OpeningTextAlign, type OpeningVerticalAlign,
 } from "@/lib/openingTemplate/spec";
 import { AssetPicker, ColorField, Slider, Toggle } from "./controls";
 
@@ -88,6 +90,8 @@ export default function OpeningTemplateManager({ showAdminToast }: { showAdminTo
   const locked = !!draft?.isBuiltin;
   const spec = draft?.spec;
   const setSpec = (fn: (s: OpeningSpec) => OpeningSpec) => setDraft((d) => (d ? { ...d, spec: fn(d.spec) } : d));
+  const setLayout = (patch: Partial<OpeningLayoutSpec>) =>
+    setSpec((s) => ({ ...s, layout: { ...(s.layout ?? DEFAULT_OPENING_LAYOUT), ...patch } }));
 
   function duplicate() {
     if (!draft) return;
@@ -231,11 +235,51 @@ export default function OpeningTemplateManager({ showAdminToast }: { showAdminTo
 
             <fieldset disabled={locked} className="space-y-4 min-w-0 disabled:opacity-60">
               <section className="space-y-1.5">
-                <h4 className="text-xs font-bold text-stone-800">Struktur</h4>
+                <h4 className="text-xs font-bold text-stone-800">Struktur &amp; Posisi Aman</h4>
                 <select value={spec.structure} onChange={(e) => setSpec((s) => ({ ...s, structure: e.target.value as OpeningStructure }))} aria-label="Struktur layar pembuka" className="w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5">
                   {OPENING_STRUCTURES.map((k) => <option key={k} value={k}>{OPENING_STRUCTURE_LABELS[k]}</option>)}
                 </select>
-                <p className="text-[10px] text-stone-500">Struktur juga menentukan gaya layar kamera (terang, gelap, atau polaroid).</p>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <label className="block text-[11px] text-stone-600">Posisi vertikal
+                    <select
+                      value={(spec.layout ?? DEFAULT_OPENING_LAYOUT).verticalAlign}
+                      onChange={(e) => setLayout({ verticalAlign: e.target.value as OpeningVerticalAlign })}
+                      className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                    >
+                      {OPENING_VERTICAL_ALIGNS.map((v) => (
+                        <option key={v} value={v}>{v === "top" ? "Atas" : v === "bottom" ? "Bawah" : "Tengah (bawaan)"}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-[11px] text-stone-600">Perataan teks
+                    <select
+                      value={(spec.layout ?? DEFAULT_OPENING_LAYOUT).textAlign}
+                      onChange={(e) => setLayout({ textAlign: e.target.value as OpeningTextAlign })}
+                      className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5"
+                    >
+                      {OPENING_TEXT_ALIGNS.map((v) => (
+                        <option key={v} value={v}>{v === "left" ? "Kiri" : v === "right" ? "Kanan" : "Tengah (bawaan)"}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <Slider
+                  label="Ukuran judul nama"
+                  value={(spec.layout ?? DEFAULT_OPENING_LAYOUT).headingScale}
+                  min={0.8}
+                  max={1.35}
+                  step={0.05}
+                  onChange={(v) => setLayout({ headingScale: v })}
+                />
+                <Slider
+                  label="Geser vertikal halus (px)"
+                  value={(spec.layout ?? DEFAULT_OPENING_LAYOUT).offsetY}
+                  min={-32}
+                  max={32}
+                  step={2}
+                  onChange={(v) => setLayout({ offsetY: v })}
+                />
+                <p className="text-[10px] text-stone-500">Navigasi atas, tombol kamera, dan hitung mundur sesi dijamin selalu utuh di dalam layar.</p>
               </section>
 
               <section className="space-y-1.5">
@@ -263,13 +307,21 @@ export default function OpeningTemplateManager({ showAdminToast }: { showAdminTo
 
               <section className="space-y-1.5">
                 <h4 className="text-xs font-bold text-stone-800">Foto</h4>
-                {spec.structure !== "full_bleed" && (
+                {spec.structure !== "full_bleed" && spec.structure !== "typographic_poster" && (
                   <>
                     <label className="block text-[11px] text-stone-600">Rasio foto
                       <select value={spec.photo.aspect} onChange={(e) => setSpec((s) => ({ ...s, photo: { ...s.photo, aspect: e.target.value as OpeningPhotoAspect } }))} className="mt-0.5 w-full text-xs border border-stone-200 rounded-lg px-2 py-1.5">
                         {OPENING_PHOTO_ASPECTS.map((a) => <option key={a} value={a}>{a.replace("/", " : ")}</option>)}
                       </select>
                     </label>
+                    <Slider
+                      label="Lebar bingkai foto (%)"
+                      value={(spec.layout ?? DEFAULT_OPENING_LAYOUT).photoWidthPct}
+                      min={60}
+                      max={100}
+                      step={5}
+                      onChange={(v) => setLayout({ photoWidthPct: v })}
+                    />
                     <Slider label="Sudut membulat (px)" value={spec.photo.radius} min={0} max={48} step={1} onChange={(v) => setSpec((s) => ({ ...s, photo: { ...s.photo, radius: v } }))} />
                     <Slider label="Kemiringan (derajat)" value={spec.photo.tilt} min={-6} max={6} step={0.5} onChange={(v) => setSpec((s) => ({ ...s, photo: { ...s.photo, tilt: v } }))} />
                   </>

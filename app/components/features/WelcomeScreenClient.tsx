@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, type CSSProperties } from "re
 import { useStaffAuth } from "./StaffLockScreen";
 import { BrandLogo } from "@/components/BrandLogo";
 import FeatureVideoBackdrop from "@/components/welcomeTemplate/FeatureVideoBackdrop";
-import type { WelcomeSpec } from "@/lib/welcomeTemplate/spec";
+import { DEFAULT_WELCOME_LAYOUT, type WelcomeSpec } from "@/lib/welcomeTemplate/spec";
 
 export interface CheckinArrival {
   guestId: string;
@@ -138,6 +138,10 @@ export default function WelcomeScreenClient({
   const backdrop = customBgUrl || (spec.useCoverPhoto && coverUrl ? coverUrl : spec.backgroundImage?.url);
   const bgAnimation = behavior.bgAnimation ?? "none";
   const arrivalShimmer = Boolean(behavior.arrivalShimmer);
+  const structure = spec.structure ?? "classic_stage";
+  const layout = spec.layout ?? DEFAULT_WELCOME_LAYOUT;
+  const panelPct = Math.round(layout.panelOpacity * 100);
+  const panelDeepPct = Math.max(15, Math.round(layout.panelOpacity * 78));
   const rootStyle = {
     colorScheme: "dark",
     // Pratinjau dirender di bingkai bertinggi tetap, bukan setinggi layar peramban.
@@ -149,10 +153,23 @@ export default function WelcomeScreenClient({
     "--w-heading": colors.heading,
     "--w-glow": colors.glow,
     "--w-glow-deep": colors.glowDeep,
+    "--w-panel-fill": `color-mix(in oklab, var(--w-panel) ${panelPct}%, transparent)`,
+    "--w-panel-fill-deep": `color-mix(in oklab, var(--w-panel) ${panelDeepPct}%, transparent)`,
   } as CSSProperties;
   const headingFont: CSSProperties | undefined = spec.headingFont
     ? { fontFamily: FONT_GENERIC.has(spec.headingFont) ? spec.headingFont : `"${spec.headingFont}", serif` }
     : undefined;
+  const headingScaleStyle: CSSProperties | undefined =
+    layout.headingScale !== 1 ? { fontSize: `${layout.headingScale}em` } : undefined;
+  const stageVerticalClass =
+    layout.verticalAlign === "top" ? "items-start" : layout.verticalAlign === "bottom" ? "items-end" : "items-center";
+  const stageTextAlignClass =
+    layout.textAlign === "left" ? "text-left" : layout.textAlign === "right" ? "text-right" : "text-center";
+  const stageJustifyClass =
+    layout.textAlign === "left" ? "justify-start" : layout.textAlign === "right" ? "justify-end" : "justify-center";
+  const stageOffsetStyle: CSSProperties | undefined =
+    layout.offsetY !== 0 ? { transform: `translateY(${layout.offsetY}px)` } : undefined;
+  const isMinimalCinema = structure === "minimal_cinema";
 
   // Font nama lokal harus dimuat; halaman layar sapa tidak memuat public/fonts/fonts.css secara bawaan.
   useEffect(() => {
@@ -355,7 +372,13 @@ export default function WelcomeScreenClient({
       </div>
 
       {/* Header */}
-      <header className="relative z-10 px-6 sm:px-10 py-5 border-b border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] flex items-center justify-between bg-[color-mix(in_oklab,var(--w-bg)_70%,transparent)] backdrop-blur-md">
+      <header
+        className={`relative z-10 px-6 sm:px-10 py-5 flex items-center justify-between ${
+          isMinimalCinema
+            ? "bg-transparent border-b border-transparent"
+            : "border-b border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] bg-[color-mix(in_oklab,var(--w-bg)_70%,transparent)] backdrop-blur-md"
+        }`}
+      >
         <div className="flex items-center gap-3">
           <BrandLogo size="sm" showName brandName={platformName || "Layar Sapa"} />
         </div>
@@ -427,12 +450,126 @@ export default function WelcomeScreenClient({
       </header>
 
       {/* Center Stage */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10">
-        {activeGuest ? (
+      <main
+        data-welcome-structure={structure}
+        className={`relative z-10 flex-1 flex ${stageVerticalClass} justify-center px-6 py-10`}
+      >
+        {structure === "split_editorial" ? (
+          <div
+            className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+            style={stageOffsetStyle}
+          >
+            <div className={`lg:col-span-5 ${stageTextAlignClass} space-y-5`}>
+              {clientInitials && (
+                <div
+                  className={`w-20 h-20 rounded-full bg-[var(--w-panel-fill)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] flex items-center justify-center font-serif text-2xl text-[var(--w-accent)] shadow-lg ${
+                    layout.textAlign === "left" ? "mr-auto" : layout.textAlign === "right" ? "ml-auto" : "mx-auto"
+                  }`}
+                >
+                  {clientInitials}
+                </div>
+              )}
+              {texts.idleGreeting && (
+                <p className="text-xs uppercase tracking-[0.3em] text-[color-mix(in_oklab,var(--w-accent)_85%,transparent)] font-semibold">
+                  {texts.idleGreeting}
+                </p>
+              )}
+              <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[var(--w-heading)] tracking-tight leading-tight" style={headingFont}>
+                <span style={headingScaleStyle}>{clientNames || "Tamu Undangan"}</span>
+              </h1>
+              {texts.idleInstruction && (
+                <p className="text-sm text-stone-400 leading-relaxed">
+                  {texts.idleInstruction}
+                </p>
+              )}
+              {(behavior.showCounter || behavior.showClock) && (
+                <div className={`pt-2 flex flex-wrap items-center ${stageJustifyClass} gap-3`}>
+                  {behavior.showCounter && (
+                    <div className="px-5 py-3.5 rounded-2xl bg-[var(--w-panel-fill)] border border-[var(--w-border)] min-w-[140px]">
+                      <div className="text-2xl font-bold text-[var(--w-heading)]">{checkedInCount}</div>
+                      <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-0.5">
+                        Tamu Hadir {totalGuestsCount > 0 ? `/ ${totalGuestsCount}` : ""}
+                      </div>
+                    </div>
+                  )}
+                  {behavior.showClock && (
+                    <div className="px-5 py-3.5 rounded-2xl bg-[var(--w-panel-fill)] border border-[var(--w-border)] min-w-[140px]">
+                      <div className="text-2xl font-mono font-bold text-[var(--w-accent)]">{currentTime || "--:--:--"}</div>
+                      <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-0.5">Waktu Lokal</div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-7">
+              {activeGuest ? (
+                <div
+                  key={activeGuest.guestId}
+                  data-arrival-shimmer={arrivalShimmer ? "on" : "off"}
+                  className={`relative overflow-hidden w-full rounded-3xl bg-gradient-to-b from-[var(--w-panel-fill)] to-[var(--w-panel-fill-deep)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)] px-8 py-10 sm:p-12 ${stageTextAlignClass} backdrop-blur-md transition-all duration-300`}
+                >
+                  {arrivalShimmer && (
+                    <div
+                      aria-hidden="true"
+                      className="lux-welcome-shimmer-bar pointer-events-none absolute inset-y-0 left-0 w-1/3"
+                      style={{
+                        background: "linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--w-accent) 22%, transparent) 50%, transparent 100%)",
+                      }}
+                    />
+                  )}
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[color-mix(in_oklab,var(--w-glow)_15%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] text-[var(--w-accent)] text-xs font-bold uppercase tracking-[0.2em] mb-5">
+                    <span>{texts.spotlightLabel}</span>
+                  </div>
+                  <h2 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold text-[var(--w-heading)] tracking-tight leading-tight mb-5" style={headingFont}>
+                    <span style={headingScaleStyle}>{activeGuest.name}</span>
+                  </h2>
+                  <div className={`flex flex-wrap items-center ${stageJustifyClass} gap-3 mb-7`}>
+                    <span className="px-4 py-1.5 rounded-full bg-[var(--w-border)] border border-stone-700 text-[var(--w-accent)] text-xs font-bold uppercase tracking-widest">
+                      {activeGuest.category || "TAMU"}
+                    </span>
+                    {activeGuest.sessionInfo && (
+                      <span className="px-4 py-1.5 rounded-full bg-[var(--w-border)] border border-stone-700 text-stone-300 text-xs font-medium">
+                        {activeGuest.sessionInfo}
+                      </span>
+                    )}
+                  </div>
+                  <div className="inline-flex flex-col items-center px-8 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-bg)_80%,transparent)] border border-[var(--w-border)]">
+                    {texts.seatLabel && (
+                      <span className="text-[11px] uppercase tracking-[0.2em] text-stone-400 font-semibold mb-1">
+                        {texts.seatLabel}
+                      </span>
+                    )}
+                    <span className="text-2xl sm:text-3xl font-bold text-[var(--w-accent)]">
+                      {tableLabel(activeGuest.tableNumber)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className={`w-full rounded-3xl bg-[var(--w-panel-fill)] border border-[var(--w-border)] backdrop-blur-md px-8 py-12 ${stageTextAlignClass} space-y-3`}>
+                  <p className="text-xs uppercase tracking-[0.25em] text-[var(--w-accent)] font-semibold">
+                    {texts.spotlightLabel}
+                  </p>
+                  <p className="text-xl sm:text-2xl font-serif text-[var(--w-heading)]" style={headingFont}>
+                    Silakan pindai QR tiket undangan di meja resepsionis
+                  </p>
+                  <p className="text-xs text-stone-400">
+                    Nama tamu &amp; nomor meja akan otomatis tampil di layar ini saat check-in.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : activeGuest ? (
           <div
             key={activeGuest.guestId}
             data-arrival-shimmer={arrivalShimmer ? "on" : "off"}
-            className="relative overflow-hidden w-full max-w-4xl rounded-3xl bg-gradient-to-b from-[color-mix(in_oklab,var(--w-panel)_95%,transparent)] to-[color-mix(in_oklab,var(--w-panel)_75%,transparent)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)] px-8 py-12 sm:p-16 text-center transition-all duration-300"
+            style={stageOffsetStyle}
+            className={`relative overflow-hidden w-full max-w-4xl rounded-3xl ${
+              isMinimalCinema
+                ? "bg-[var(--w-panel-fill)] backdrop-blur-md border border-[color-mix(in_oklab,var(--w-glow)_28%,transparent)]"
+                : "bg-gradient-to-b from-[var(--w-panel-fill)] to-[var(--w-panel-fill-deep)] border border-[color-mix(in_oklab,var(--w-glow)_40%,transparent)] shadow-[0_0_80px_color-mix(in_srgb,var(--w-glow)_12%,transparent)]"
+            } px-8 py-12 sm:p-16 ${stageTextAlignClass} transition-all duration-300`}
           >
             {arrivalShimmer && (
               <div
@@ -448,10 +585,10 @@ export default function WelcomeScreenClient({
             </div>
 
             <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold text-[var(--w-heading)] tracking-tight leading-tight mb-6" style={headingFont}>
-              {activeGuest.name}
+              <span style={headingScaleStyle}>{activeGuest.name}</span>
             </h1>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
+            <div className={`flex flex-wrap items-center ${stageJustifyClass} gap-3 mb-8`}>
               <span className="px-4 py-1.5 rounded-full bg-[var(--w-border)] border border-stone-700 text-[var(--w-accent)] text-xs font-bold uppercase tracking-widest">
                 {activeGuest.category || "TAMU"}
               </span>
@@ -474,9 +611,13 @@ export default function WelcomeScreenClient({
             </div>
           </div>
         ) : (
-          <div className="w-full max-w-3xl text-center space-y-6">
+          <div className={`w-full max-w-3xl ${stageTextAlignClass} space-y-6`} style={stageOffsetStyle}>
             {clientInitials && (
-              <div className="w-24 h-24 rounded-full bg-[var(--w-panel)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] flex items-center justify-center mx-auto font-serif text-3xl text-[var(--w-accent)] shadow-lg">
+              <div
+                className={`w-24 h-24 rounded-full bg-[var(--w-panel-fill)] border border-[color-mix(in_oklab,var(--w-glow)_30%,transparent)] flex items-center justify-center font-serif text-3xl text-[var(--w-accent)] shadow-lg ${
+                  layout.textAlign === "left" ? "mr-auto" : layout.textAlign === "right" ? "ml-auto" : "mx-auto"
+                }`}
+              >
                 {clientInitials}
               </div>
             )}
@@ -486,18 +627,22 @@ export default function WelcomeScreenClient({
               </p>
             )}
             <h1 className="font-serif text-4xl sm:text-6xl font-bold text-[var(--w-heading)] tracking-tight leading-tight" style={headingFont}>
-              {clientNames || "Tamu Undangan"}
+              <span style={headingScaleStyle}>{clientNames || "Tamu Undangan"}</span>
             </h1>
             {texts.idleInstruction && (
-              <p className="text-sm sm:text-base text-stone-400 max-w-lg mx-auto">
+              <p
+                className={`text-sm sm:text-base text-stone-400 max-w-lg ${
+                  layout.textAlign === "left" ? "mr-auto" : layout.textAlign === "right" ? "ml-auto" : "mx-auto"
+                }`}
+              >
                 {texts.idleInstruction}
               </p>
             )}
 
             {(behavior.showCounter || behavior.showClock) && (
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+              <div className={`pt-4 flex flex-wrap items-center ${stageJustifyClass} gap-4`}>
                 {behavior.showCounter && (
-                  <div className="px-6 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-panel)_90%,transparent)] border border-[var(--w-border)] min-w-[160px]">
+                  <div className="px-6 py-4 rounded-2xl bg-[var(--w-panel-fill)] border border-[var(--w-border)] min-w-[160px]">
                     <div className="text-3xl font-bold text-[var(--w-heading)]">{checkedInCount}</div>
                     <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">
                       Tamu Hadir {totalGuestsCount > 0 ? `/ ${totalGuestsCount}` : ""}
@@ -505,7 +650,7 @@ export default function WelcomeScreenClient({
                   </div>
                 )}
                 {behavior.showClock && (
-                  <div className="px-6 py-4 rounded-2xl bg-[color-mix(in_oklab,var(--w-panel)_90%,transparent)] border border-[var(--w-border)] min-w-[160px]">
+                  <div className="px-6 py-4 rounded-2xl bg-[var(--w-panel-fill)] border border-[var(--w-border)] min-w-[160px]">
                     <div className="text-3xl font-mono font-bold text-[var(--w-accent)]">{currentTime || "--:--:--"}</div>
                     <div className="text-[11px] uppercase tracking-wider text-stone-400 mt-1">Waktu Lokal</div>
                   </div>
@@ -517,7 +662,13 @@ export default function WelcomeScreenClient({
       </main>
 
       {/* Footer Recent Arrivals Ticker */}
-      <footer className="relative z-10 px-6 sm:px-10 py-4 border-t border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] bg-[color-mix(in_oklab,var(--w-bg)_80%,transparent)] backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer
+        className={`relative z-10 px-6 sm:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 ${
+          isMinimalCinema
+            ? "bg-transparent border-t border-transparent"
+            : "border-t border-[color-mix(in_oklab,var(--w-border)_80%,transparent)] bg-[color-mix(in_oklab,var(--w-bg)_80%,transparent)] backdrop-blur-md"
+        }`}
+      >
         <div className="flex items-center gap-3 overflow-x-auto max-w-full">
           {behavior.showRecent && (
             <>
