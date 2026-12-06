@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, type CSSProperties } from "react";
+import FeatureVideoBackdrop from "@/components/welcomeTemplate/FeatureVideoBackdrop";
 import type { OpeningSpec } from "@/lib/openingTemplate/spec";
 
 /** Foto sampul layar pembuka; tanpa foto (atau gagal dimuat) tampil bidang polos, bukan foto pasangan lain. */
@@ -25,7 +26,7 @@ function headingFontStyle(spec: OpeningSpec): CSSProperties | undefined {
  */
 function pageBackground(spec: OpeningSpec): CSSProperties {
   const style: CSSProperties = { backgroundColor: spec.colors.background };
-  if (spec.backgroundImage) {
+  if (spec.backgroundImage && !spec.backgroundVideo) {
     const veil = `color-mix(in srgb, ${spec.colors.background} ${Math.round((1 - spec.backgroundImage.opacity) * 100)}%, transparent)`;
     style.backgroundImage = `linear-gradient(${veil}, ${veil}), url("${spec.backgroundImage.url}")`;
     style.backgroundSize = "cover";
@@ -192,14 +193,24 @@ export default function GuestMomentOpening({
   if (spec.structure === "full_bleed") {
     return (
       <div className="relative min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden text-white" style={frameHeight}>
-        {/* Background Fullscreen Image with Overlay */}
+        {/* Background Fullscreen Image / Loop Video with Overlay */}
         <div className="fixed inset-0 z-0">
-          <MomentCoverImage
-            src={coverUrl}
-            alt={coupleName}
-            className="w-full h-full object-cover object-center"
-            style={{ filter: photoFilter(spec) }}
-          />
+          {spec.backgroundVideo ? (
+            <div className="absolute inset-0" style={{ filter: photoFilter(spec) }}>
+              <FeatureVideoBackdrop
+                video={spec.backgroundVideo}
+                fallbackImageUrl={coverUrl ?? null}
+                fallbackOpacity={1}
+              />
+            </div>
+          ) : (
+            <MomentCoverImage
+              src={coverUrl}
+              alt={coupleName}
+              className="w-full h-full object-cover object-center"
+              style={{ filter: photoFilter(spec) }}
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-stone-950/70" />
         </div>
 
@@ -343,9 +354,18 @@ export default function GuestMomentOpening({
   // Struktur "polaroid": foto dalam bingkai polaroid miring (template bawaan Polaroid).
   if (spec.structure === "polaroid") {
     return (
-      <div className="min-h-screen text-stone-900 flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden" style={{ ...pageBackground(spec), ...frameHeight }}>
+      <div className="relative min-h-screen text-stone-900 flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden" style={{ ...pageBackground(spec), ...frameHeight }}>
+        {spec.backgroundVideo && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            <FeatureVideoBackdrop
+              video={spec.backgroundVideo}
+              fallbackImageUrl={spec.backgroundImage?.url ?? null}
+              fallbackOpacity={spec.backgroundImage?.opacity ?? 0.35}
+            />
+          </div>
+        )}
         {/* Top Bar Minimalis */}
-        <header className="w-full max-w-sm flex items-center justify-between py-2 text-stone-600 text-xs">
+        <header className="relative z-10 w-full max-w-sm flex items-center justify-between py-2 text-stone-600 text-xs">
           <a
             href={backUrl}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-300/60 hover:bg-stone-300 text-stone-800 font-medium transition cursor-pointer"
@@ -368,7 +388,7 @@ export default function GuestMomentOpening({
         </header>
 
         {/* Polaroid Card */}
-        <main className="w-full max-w-sm my-auto py-4 flex flex-col items-center">
+        <main className="relative z-10 w-full max-w-sm my-auto py-4 flex flex-col items-center">
           <div
             className="w-full p-4 pb-6 rounded-2xl shadow-2xl border border-stone-300/80 rotate-[var(--op-tilt)] hover:rotate-0 transition-transform duration-300"
             style={{ backgroundColor: colors.surface, "--op-tilt": `${photo.tilt}deg` } as CSSProperties}
@@ -487,7 +507,7 @@ export default function GuestMomentOpening({
           </div>
         </main>
 
-        <footer className="w-full max-w-sm text-center py-2">
+        <footer className="relative z-10 w-full max-w-sm text-center py-2">
           {texts.footer && (
             <span className="text-[10px] font-mono tracking-widest text-stone-500 uppercase">
               {texts.footer}
@@ -502,7 +522,7 @@ export default function GuestMomentOpening({
   const [footerLead, ...footerRest] = texts.footer.split("·");
   return (
     <div
-      className="min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden"
+      className="relative min-h-screen flex flex-col justify-between items-center px-4 sm:px-6 py-6 sm:py-10 select-none overflow-x-hidden"
       style={{
         ...pageBackground(spec),
         ...frameHeight,
@@ -510,8 +530,17 @@ export default function GuestMomentOpening({
         fontFamily: "var(--font-sans, system-ui, -apple-system, sans-serif)",
       }}
     >
+      {spec.backgroundVideo && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <FeatureVideoBackdrop
+            video={spec.backgroundVideo}
+            fallbackImageUrl={spec.backgroundImage?.url ?? null}
+            fallbackOpacity={spec.backgroundImage?.opacity ?? 0.35}
+          />
+        </div>
+      )}
       {/* Top Bar Minimalis */}
-      <header className="w-full max-w-sm flex items-center justify-between py-1 text-stone-400 text-xs">
+      <header className="relative z-10 w-full max-w-sm flex items-center justify-between py-1 text-stone-400 text-xs">
         <a
           href={backUrl}
           className="inline-flex items-center gap-1 text-stone-500 hover:text-stone-900 transition text-xs font-medium"
@@ -534,7 +563,7 @@ export default function GuestMomentOpening({
       </header>
 
       {/* Main Content Showcase */}
-      <main className="w-full max-w-sm flex flex-col items-center my-auto py-2 space-y-5">
+      <main className="relative z-10 w-full max-w-sm flex flex-col items-center my-auto py-2 space-y-5">
         {/* Foto Mempelai Murni (Tanpa Frame Card / Tanpa Border Putih) */}
         <div
           className="relative w-full overflow-hidden shadow-md"
@@ -651,7 +680,7 @@ export default function GuestMomentOpening({
       </main>
 
       {/* Teks bawah: bagian sebelum "·" tebal, sisanya kecil (mis. "GUEST · Moments"). */}
-      <footer className="w-full max-w-sm text-center py-2">
+      <footer className="relative z-10 w-full max-w-sm text-center py-2">
         {texts.footer && (
           <div className="inline-flex items-center gap-1.5 text-stone-400 hover:text-stone-600 transition text-xs font-serif tracking-widest uppercase">
             <span className="font-bold text-stone-600">{footerLead.trim()}</span>

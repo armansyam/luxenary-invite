@@ -1,6 +1,7 @@
 "use client";
 
 import OpeningPreview, { type ClientOpeningTemplate } from "@/components/openingTemplate/OpeningPreview";
+import { applyOpeningOverrides } from "@/lib/openingTemplate/spec";
 import { getPrimaryEventDateString } from "@/lib/lifecycleDates";
 import type { MemoriesFilterPreset } from "@/lib/memoriesFilters";
 import FilterPicker from "@/components/client/moments/FilterPicker";
@@ -162,7 +163,14 @@ export function MomentsStudioPanels({ ctx, section = "all" }: {
           <div className="hidden sm:flex lg:col-span-5 flex-col items-center justify-center py-4 select-none">
             {activeOpening ? (
               <OpeningPreview
-                spec={activeOpening.spec}
+                spec={
+                  applyOpeningOverrides(activeOpening.spec, {
+                    bgPhoto: getFeatureSetting("memoriesCoverPhoto", "") || null,
+                    bgVideo: getFeatureSetting("openingBgVideo", "") || null,
+                    bgVideoMobile: getFeatureSetting("openingBgVideoMobile", "") || null,
+                    bgPoster: getFeatureSetting("openingBgPoster", "") || null,
+                  }).spec
+                }
                 coupleName={coupleTitle}
                 coverUrl={coverPhoto || undefined}
                 helperText={getFeatureSetting("memoriesCardInstruction", null)}

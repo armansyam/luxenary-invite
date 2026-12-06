@@ -5,6 +5,9 @@
  * `add_opening_templates` dengan nilai tampilan sebelum builder; key-nya sama dengan `featureSettings.memoriesOpeningLayout`.
  */
 import { CARD_FONTS, type CardFont } from "@/lib/tableCard/spec";
+import { parseFeatureVideoSpec, resolveClientFeatureVideo, type FeatureVideoSpec } from "@/lib/featureVideo";
+
+export type { FeatureVideoSpec };
 
 export const OPENING_STRUCTURES = ["photo_card", "full_bleed", "polaroid"] as const;
 export type OpeningStructure = (typeof OPENING_STRUCTURES)[number];
@@ -53,6 +56,8 @@ export interface OpeningSpec {
   texts: { eyebrow: string; subtitle: string; button: string; helper: string; footer: string };
   photo: { aspect: OpeningPhotoAspect; radius: number; tilt: number; sepia: number; brightness: number };
   backgroundImage: { url: string; opacity: number } | null;
+  /** Video latar pendek (maks 15 dtk, tanpa suara, loop mulus + 720p ponsel + poster). */
+  backgroundVideo?: FeatureVideoSpec | null;
   gallery: OpeningGalleryPalette;
 }
 
@@ -105,6 +110,7 @@ export function parseOpeningSpec(input: unknown): Result {
       }
       backgroundImage = { url, opacity: num(input.backgroundImage.opacity, "Transparansi gambar latar", 0, 1) };
     }
+    const backgroundVideo = parseFeatureVideoSpec(input.backgroundVideo, input.structure === "full_bleed" ? 1 : 0.35);
     return {
       ok: true,
       value: {
@@ -129,6 +135,7 @@ export function parseOpeningSpec(input: unknown): Result {
           brightness: num(photo.brightness, "Kecerahan foto", 0.3, 1.2),
         },
         backgroundImage,
+        backgroundVideo,
         gallery: Object.fromEntries(
           (Object.keys(GALLERY_LABELS) as Array<keyof OpeningGalleryPalette>).map((k) => [k, color(gallery[k], GALLERY_LABELS[k])]),
         ) as unknown as OpeningGalleryPalette,
@@ -137,4 +144,39 @@ export function parseOpeningSpec(input: unknown): Result {
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+export interface OpeningClientOverrides {
+  bgPhoto?: string | null;
+  bgVideo?: string | null;
+  bgVideoMobile?: string | null;
+  bgPoster?: string | null;
+}
+
+/**
+ * Menerapkan video latar kustom klien di atas `OpeningSpec`.
+ * Urutan prioritas: video klien > (pada struktur `full_bleed`, foto sampul kustom klien mematikan video bawaan template) > video template.
+ */
+export function applyOpeningOverrides(
+  spec: OpeningSpec,
+  overrides?: OpeningClientOverrides | null,
+): { spec: OpeningSpec; resolvedVideo: FeatureVideoSpec | null } {
+  const defaultOpacity = spec.backgroundVideo?.opacity ?? (spec.structure === "full_bleed" ? 1 : 0.35);
+  const clientVideo = resolveClientFeatureVideo(
+    overrides?.bgVideo,
+    overrides?.bgVideoMobile,
+    overrides?.bgPoster,
+    defaultOpacity,
+  );
+  const hasCustomCoverPhoto = typeof overrides?.bgPhoto === "string" && Boolean(overrides.bgPhoto.trim());
+  const resolvedVideo: FeatureVideoSpec | null =
+    clientVideo ?? (spec.structure === "full_bleed" && hasCustomCoverPhoto ? null : spec.backgroundVideo ?? null);
+
+  return {
+    spec: {
+      ...spec,
+      backgroundVideo: resolvedVideo,
+    },
+    resolvedVideo,
+  };
 }

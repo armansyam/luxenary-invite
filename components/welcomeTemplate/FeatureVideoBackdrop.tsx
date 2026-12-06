@@ -25,6 +25,7 @@ export default function FeatureVideoBackdrop({
   className?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [mounted, setMounted] = useState<boolean>(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
   const [suppressVideo, setSuppressVideo] = useState<boolean>(false);
   const [videoFailed, setVideoFailed] = useState<boolean>(false);
@@ -40,6 +41,7 @@ export default function FeatureVideoBackdrop({
     const sync = () => {
       setIsMobileViewport(phoneMq.matches);
       setSuppressVideo(motionMq.matches || saveData);
+      setMounted(true);
     };
     sync();
 
@@ -51,11 +53,12 @@ export default function FeatureVideoBackdrop({
     };
   }, []);
 
-  const activeSrc = video
-    ? isMobileViewport && video.mobileUrl
-      ? video.mobileUrl
-      : video.url
-    : "";
+  const activeSrc =
+    mounted && video
+      ? isMobileViewport && video.mobileUrl
+        ? video.mobileUrl
+        : video.url
+      : "";
 
   useEffect(() => {
     setVideoFailed(false);
@@ -129,7 +132,9 @@ export default function FeatureVideoBackdrop({
           tabIndex={-1}
           onPlaying={() => setVideoReady(true)}
           onLoadedData={() => setVideoReady(true)}
-          onError={() => setVideoFailed(true)}
+          onError={(e) => {
+            if (e.currentTarget === videoRef.current) setVideoFailed(true);
+          }}
           className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ease-out ${
             videoReady ? "opacity-100" : "opacity-0"
           }`}

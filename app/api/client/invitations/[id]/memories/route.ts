@@ -299,6 +299,9 @@ export async function PATCH(
       "openingTitle",
       "openingSubtitle",
       "openingCoverPhoto",
+      "openingBgVideo",
+      "openingBgVideoMobile",
+      "openingBgPoster",
     ];
 
     const fieldsToUpdate: Record<string, any> = {};
@@ -314,12 +317,12 @@ export async function PATCH(
       fieldsToUpdate.memoriesMaxContributors = Number(fieldsToUpdate.memoriesMaxContributors);
     }
 
-    // Foto sampul kamera tamu dipakai sebagai src/latar di halaman publik: aturannya sama dengan URL media undangan.
-    for (const key of ["memoriesCoverPhoto", "openingCoverPhoto"]) {
+    // Foto/video sampul kamera tamu dipakai sebagai src/latar di halaman publik: aturannya sama dengan URL media undangan.
+    for (const key of ["memoriesCoverPhoto", "openingCoverPhoto", "openingBgVideo", "openingBgVideoMobile", "openingBgPoster"]) {
       const value = fieldsToUpdate[key];
       if (value === undefined || value === "" || value === null) continue;
       const safe = safeMediaUrl(value);
-      if (!safe) return NextResponse.json({ error: "URL foto sampul tidak valid." }, { status: 400 });
+      if (!safe) return NextResponse.json({ error: "URL media layar pembuka tidak valid." }, { status: 400 });
       fieldsToUpdate[key] = safe;
     }
 

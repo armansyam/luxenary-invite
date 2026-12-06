@@ -6,7 +6,7 @@ import { resolveInvitationDisplayName } from "@/lib/invitationUtils";
 import { getPrimaryEventDateString } from "@/lib/lifecycleDates";
 import { MomentCoverImage } from "@/app/components/features/GuestMomentOpening";
 import OpeningPreview, { type ClientOpeningTemplate, type OpeningPreviewState } from "@/components/openingTemplate/OpeningPreview";
-import { DEFAULT_OPENING_TEMPLATE_KEY } from "@/lib/openingTemplate/spec";
+import { applyOpeningOverrides, DEFAULT_OPENING_TEMPLATE_KEY } from "@/lib/openingTemplate/spec";
 
 export interface GuestOpeningSetupModalProps {
   isOpen: boolean;
@@ -31,20 +31,33 @@ export default function GuestOpeningSetupModal({
 }: GuestOpeningSetupModalProps) {
   const feedback = useFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   // Parse Feature Settings
   const initialFs: Record<string, any> = invitation?.featureSettings ?? {};
+  const isFreeDraft = Boolean(invitation?.isFreeDraft);
 
   const [selectedOpeningLayout, setSelectedOpeningLayout] = useState<string>(
     initialFs?.memoriesOpeningLayout || DEFAULT_OPENING_TEMPLATE_KEY
   );
   const [previewState, setPreviewState] = useState<OpeningPreviewState>("active");
   const [instructionText, setInstructionText] = useState(initialFs?.memoriesCardInstruction || DEFAULT_INSTRUCTION);
+  const defaultLandingCover = invitation?.media?.find((m: any) => m.mediaSlot === "LANDING_COVER")?.localPath || "";
   const [coverPhoto, setCoverPhoto] = useState<string>(
-    initialFs?.memoriesCoverPhoto || invitation?.media?.find((m: any) => m.mediaSlot === "LANDING_COVER")?.localPath || ""
+    initialFs?.memoriesCoverPhoto || defaultLandingCover
+  );
+  const [bgVideoUrl, setBgVideoUrl] = useState<string>(
+    typeof initialFs?.openingBgVideo === "string" ? initialFs.openingBgVideo : ""
+  );
+  const [bgVideoMobileUrl, setBgVideoMobileUrl] = useState<string>(
+    typeof initialFs?.openingBgVideoMobile === "string" ? initialFs.openingBgVideoMobile : ""
+  );
+  const [bgPosterUrl, setBgPosterUrl] = useState<string>(
+    typeof initialFs?.openingBgPoster === "string" ? initialFs.openingBgPoster : ""
   );
 
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -54,6 +67,14 @@ export default function GuestOpeningSetupModal({
   const activeTemplate = templates.find((t) => t.key === selectedOpeningLayout)
     ?? templates.find((t) => t.key === DEFAULT_OPENING_TEMPLATE_KEY)
     ?? null;
+  const resolvedOpeningSpec = activeTemplate
+    ? applyOpeningOverrides(activeTemplate.spec, {
+        bgPhoto: coverPhoto && coverPhoto !== defaultLandingCover ? coverPhoto : initialFs?.memoriesCoverPhoto || null,
+        bgVideo: bgVideoUrl || null,
+        bgVideoMobile: bgVideoMobileUrl || null,
+        bgPoster: bgPosterUrl || null,
+      }).spec
+    : null;
 
   // Simpan Perubahan Pengaturan ke Database
   const persistFeatureSettings = async (overrides: Record<string, any>) => {
@@ -66,6 +87,9 @@ export default function GuestOpeningSetupModal({
         memoriesOpeningLayout: selectedOpeningLayout,
         memoriesCardInstruction: instructionText,
         memoriesCoverPhoto: coverPhoto,
+        openingBgVideo: bgVideoUrl,
+        openingBgVideoMobile: bgVideoMobileUrl,
+        openingBgPoster: bgPosterUrl,
         ...overrides,
       };
 
@@ -131,6 +155,67 @@ export default function GuestOpeningSetupModal({
     }
   };
 
+  // Upload Video Latar Layar Pembuka (maks 15 detik, loop mulus otomatis + 720p ponsel + poster)
+  const handleUploadOpeningVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !invitation?.id || isUploadingVideo) return;
+
+    setIsUploadingVideo(true);
+    setStatusNotice(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("invitationId", invitation.id);
+      formData.append("slot", "OPENING_BG_VIDEO");
+
+      const uploadRes = await fetch("/api/client/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadRes.json().catch(() => ({}));
+      if (!uploadRes.ok || !uploadData.url) {
+        throw new Error(uploadData.error || "Gagal mengunggah video latar pembuka.");
+      }
+
+      const nextVideo = uploadData.url;
+      const nextMobile = typeof uploadData.mobileUrl === "string" ? uploadData.mobileUrl : nextVideo;
+      const nextPoster = typeof uploadData.posterUrl === "string" ? uploadData.posterUrl : "";
+      setBgVideoUrl(nextVideo);
+      setBgVideoMobileUrl(nextMobile);
+      setBgPosterUrl(nextPoster);
+      await persistFeatureSettings({
+        openingBgVideo: nextVideo,
+        openingBgVideoMobile: nextMobile,
+        openingBgPoster: nextPoster,
+      });
+      setStatusNotice("Video latar pembuka tersimpan (loop mulus otomatis)!");
+    } catch (err: any) {
+      feedback.notify(err.message || "Gagal mengunggah video latar.", "error");
+    } finally {
+      setIsUploadingVideo(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveOpeningVideo = async () => {
+    if (!invitation?.id || isUploadingVideo) return;
+    setIsUploadingVideo(true);
+    setStatusNotice(null);
+    try {
+      setBgVideoUrl("");
+      setBgVideoMobileUrl("");
+      setBgPosterUrl("");
+      await persistFeatureSettings({
+        openingBgVideo: "",
+        openingBgVideoMobile: "",
+        openingBgPoster: "",
+      });
+      setStatusNotice("Video latar dihapus; kembali ke foto sampul pembuka.");
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
+
   // Pilih Model Layar Opening
   const handleSelectOpeningLayout = (layoutId: string) => {
     setSelectedOpeningLayout(layoutId);
@@ -187,9 +272,9 @@ export default function GuestOpeningSetupModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* SISI KIRI: MOCKUP SMARTPHONE HP TAMU (Tanpa Card Wrapper) */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center py-2 select-none">
-            {activeTemplate ? (
+            {resolvedOpeningSpec ? (
               <OpeningPreview
-                spec={activeTemplate.spec}
+                spec={resolvedOpeningSpec}
                 coupleName={coupleTitle}
                 coverUrl={coverPhoto || undefined}
                 helperText={initialFs?.memoriesCardInstruction || instructionText !== DEFAULT_INSTRUCTION ? instructionText : null}
@@ -304,6 +389,57 @@ export default function GuestOpeningSetupModal({
                     Format JPG, PNG, WEBP (Maksimal 5MB). Foto langsung tampak di Mockup HP.
                   </p>
                 </div>
+              </div>
+
+              <div className="pt-3 border-t border-stone-200/80 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-stone-800">
+                    Video Latar Pendek (Opsional · Loop Mulus ≤15 Detik)
+                  </span>
+                  {isUploadingVideo && (
+                    <span className="text-[10px] text-amber-700 font-mono animate-pulse">Memproses...</span>
+                  )}
+                </div>
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/mp4,video/quicktime,video/webm"
+                  onChange={handleUploadOpeningVideo}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => videoInputRef.current?.click()}
+                    disabled={isUploadingVideo || isUploadingPhoto || isFreeDraft}
+                    className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    {isUploadingVideo ? "Memproses Video..." : bgVideoUrl ? "Ganti Video Latar" : "Unggah Video (≤15d)"}
+                  </button>
+                  {bgVideoUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveOpeningVideo}
+                      disabled={isUploadingVideo || isUploadingPhoto}
+                      className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                    >
+                      Hapus Video
+                    </button>
+                  )}
+                </div>
+                {isFreeDraft ? (
+                  <p className="text-[10px] text-amber-800">
+                    Unggah video latar tersedia setelah paket undangan diaktifkan.
+                  </p>
+                ) : bgVideoUrl ? (
+                  <p className="text-[10px] text-emerald-700 font-medium">
+                    Video latar aktif (tanpa suara, loop mulus otomatis + 720p ponsel &amp; poster WebP).
+                  </p>
+                ) : (
+                  <p className="text-[10px] text-stone-400">
+                    MP4/MOV/WebM maks 15 detik, tanpa suara, transisi putar ulang diperhalus otomatis &amp; ringan 720p di HP tamu.
+                  </p>
+                )}
               </div>
             </div>
 
