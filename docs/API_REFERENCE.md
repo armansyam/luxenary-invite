@@ -1,7 +1,7 @@
 # DOKUMENTASI RESMI: PANDUAN REFERENSI API (API REFERENCE)
 **Luxenary Invite Platform — Katalog Lengkap REST Endpoints, SSE Stream, & Webhooks**
 
-Dokumen ini memuat katalog **150 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 136 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
+Dokumen ini memuat katalog **151 route handlers** (`app/api/**/route.ts`) yang tersedia di platform Luxenary Invite v1.1.0, dikelompokkan berdasarkan domain otorisasi dan fungsionalitas. 137 rute memakai pelacakan error terpusat (`routeError` / `forwardException`); 14 sisanya (SSE, health, NextAuth, dan utilitas) menangani galatnya sendiri.
 
 ---
 
@@ -185,6 +185,7 @@ Memerlukan autentikasi admin (`role: ADMIN` atau `SUPER_ADMIN`):
 | | `DELETE` | `/api/admin/card-templates/{id}` | Menghapus template yang tidak dipakai undangan; template bawaan atau yang dipakai ditolak 409. Audit `CARD_TEMPLATE_DELETE`. |
 | | `GET` | `/api/admin/card-templates/assets` | Pustaka gambar bersama Theme Builder (`uploads`, `builtin` per folder ornamen) untuk latar dan ornamen kartu, dengan modul `features`. |
 | | `POST` | `/api/admin/card-templates/assets` | Unggah gambar ke pustaka bersama (PNG/WebP/JPEG dari isi berkas, maks. 6 MB, diperkecil ke WebP bernama hash; logika sama dengan unggahan Theme Builder lewat `saveLibraryImage`). Audit `CARD_ASSET_UPLOAD`. Penghapusan tetap dari Theme Builder, yang kini juga memeriksa pemakaian di template kartu. |
+| | `POST` | `/api/admin/card-templates/video` | Unggah video latar pendek untuk template Layar Sapa TV dan Layar Pembuka (`multipart`, field `file`; isi berkas harus video menurut `file-type`, MP4/WebM/MOV, maks. 30 MB). `optimizeFeatureLoopVideo` memotong ke maks. 15 detik tanpa suara (crossfade ekor ke kepala bila durasi ≥ 2,4 detik), lalu menghasilkan MP4 1080p, MP4 720p untuk ponsel, dan poster WebP, disimpan lewat `uploadFile()` sebagai `theme-assets/vid_<hash>.mp4`, `-720p.mp4`, `-poster.webp`. Jawaban: `url`, `mobileUrl`, `posterUrl`, `sizeBytes`, `mobileSizeBytes`. 400 tanpa berkas, 413 di atas 30 MB, 415 bukan video. Modul izin `features`. Audit `CARD_VIDEO_UPLOAD`. |
 | **Tema** | `GET` | `/api/admin/themes` | Daftar seluruh 81 master tema di sistem lintas 3 mode (`WEDDING`, `PERSONAL`, `EVENT`). |
 | | `POST` | `/api/admin/themes` | Unggah tema fisik mandiri baru (`themes/{wedding,personal,event}/{style}/{id}.html`). |
 | | `DELETE` | `/api/admin/themes?id={id}` | Menghapus tema beserta berkas master dan demo-nya. Membalas HTTP 409 bila tema masih dipakai undangan (FK `ON DELETE RESTRICT`); nonaktifkan tema sebagai gantinya. |
