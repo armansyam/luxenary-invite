@@ -114,7 +114,8 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 360px; padding: 32px 24px 26px; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease; }
     .cover-screen.opened .cover-inner { transform: translateY(-18px) scale(1.06); opacity: 0; }
     .cover-badge { display: inline-block; padding: 5px 14px; border-radius: var(--radius-full); font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
-    .cover-name { font-size: clamp(30px, 9.5vw, 40px); line-height: 1.08; margin-top: 14px; color: var(--on-dark); font-weight: 600; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.65rem, min(12.309vw - 10.8px, 38.4px), 40px) * var(--lux-name-fit-single, 1)); line-height: 1.08; margin-top: 14px; color: var(--on-dark); font-weight: 600; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(40px * var(--lux-name-fit-single, 1)); } }
     .cover-spectrum { display: block; width: 96px; height: 3px; margin: 14px auto 0; border-radius: 3px; background: linear-gradient(90deg, var(--aura-1), var(--aura-3), var(--aura-4), var(--aura-2)); }
     .cover-info { margin-top: 12px; font-size: 14px; color: var(--text-muted); }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
@@ -147,7 +148,8 @@
     .slide-home { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 72px 20px 60px; text-align: center; }
     .home-card { width: 100%; max-width: 380px; padding: 30px 24px; }
     .home-eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--primary); }
-    .home-name { font-size: clamp(2rem, 9vw, 2.6rem); line-height: 1.1; font-weight: 600; margin-top: 10px; overflow-wrap: break-word; }
+    .home-name { font-size: calc(clamp(1.6rem, min(11.912vw - 10.5px, 39.5px), 2.6rem) * var(--lux-name-fit-single, 1)); line-height: 1.1; font-weight: 600; margin-top: 10px; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .home-name { font-size: calc(2.6rem * var(--lux-name-fit-single, 1)); } }
     .home-info { margin-top: 8px; font-size: 14px; color: var(--text-muted); }
     .home-quote { font-size: 16px; line-height: 1.6; max-width: 320px; margin: 20px auto 0; color: var(--text-main); }
     .home-quote-ref { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--secondary); margin-top: 12px; }
@@ -170,7 +172,7 @@
     .portrait-art .p2 { right: -20%; bottom: -40%; background: radial-gradient(circle, color-mix(in srgb, var(--aura-2) 60%, transparent), transparent 65%); animation-delay: -9s; }
     .portrait-art .p3 { left: 30%; top: 10%; width: 45%; background: radial-gradient(circle, color-mix(in srgb, var(--aura-3) 55%, transparent), transparent 65%); animation-delay: -16s; }
     .facet-body { padding: 20px 22px 24px; }
-    .star-name { font-size: 24px; line-height: 1.2; color: var(--text-main); font-weight: 600; overflow-wrap: break-word; }
+    .star-name { font-size: calc(clamp(0.95rem, 6.927vw - 5.8px, 24px) * var(--lux-name-fit, 1)); line-height: 1.2; color: var(--text-main); font-weight: 600; overflow-wrap: break-word; }
     .age-pill { display: block; margin-top: 6px; font-size: 14px; color: var(--text-muted); }
     .star-detail { display: inline-block; margin-top: 12px; padding: 5px 12px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-size: 12px; font-weight: 600; }
     .parents { margin-top: 14px; font-size: 13px; color: var(--text-muted); }
@@ -247,7 +249,7 @@
     html.lq-js .lq-reveal { opacity: 0; transform: translateY(22px) scale(0.985); transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
     html.lq-js .lq-reveal.is-visible { opacity: 1; transform: none; }
 
-    @media (max-width: 340px) { .star-name { font-size: 21px; } .sec-block { padding: 56px 16px; } .sec-h2 { font-size: 28px; } }
+    @media (max-width: 340px) { .sec-block { padding: 56px 16px; } .sec-h2 { font-size: 28px; } }
     @media (prefers-reduced-transparency: reduce) {
       .lq, .event-block-item, .bank-card, .rsvp-card-box { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bg-canvas) 92%, var(--glass)); }
       .lq::after { display: none; }

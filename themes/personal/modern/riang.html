@@ -58,7 +58,8 @@
     .ticket::before { left: -12px; } .ticket::after { right: -12px; }
     .balloon { width: 44px; height: 56px; margin: 0 auto 10px; color: var(--primary); }
     .cover-badge { display: inline-block; padding: 5px 14px; border-radius: var(--radius-full); background: var(--accent); color: var(--text-main); font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 14px; }
-    .cover-name { font-size: 40px; line-height: 1.05; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.6rem, min(12.682vw - 12.2px, 37.8px), 40px) * var(--lux-name-fit-single, 1)); line-height: 1.05; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(40px * var(--lux-name-fit-single, 1)); } }
     .cover-info { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--primary); }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 14px 0 18px; }
     .tear { border-top: 2px dashed color-mix(in srgb, var(--text-main) 30%, transparent); margin: 0 -24px 16px; }
@@ -118,7 +119,7 @@
 
     .star-card { margin-top: 22px; padding: 30px 22px 26px; border-radius: var(--radius-lg); background: var(--card-bg); border: 2px solid var(--text-main); box-shadow: 6px 6px 0 var(--accent); }
     .portrait { width: 160px; height: 160px; margin: 0 auto 18px; border-radius: var(--radius-full); object-fit: cover; border: 4px solid var(--card-bg); box-shadow: 0 0 0 3px var(--primary), 0 0 0 7px color-mix(in srgb, var(--accent) 60%, transparent); background: var(--bg-canvas); }
-    .star-name { font-size: 32px; line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
+    .star-name { font-size: calc(clamp(1.25rem, 9.584vw - 9.2px, 32px) * var(--lux-name-fit, 1)); line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
     .age-pill { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--secondary); font-weight: 700; font-size: 13px; }
     .star-detail { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
     .parents { margin-top: 18px; font-size: 13px; color: var(--text-muted); }
@@ -144,7 +145,7 @@
     .reveal { opacity: 0; transform: translateY(18px) scale(0.98); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name, .star-name { font-size: 32px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .sec-block { padding: 52px 18px; } }
 
     @media (min-width: 900px) {
       .left-hero { display: block; }

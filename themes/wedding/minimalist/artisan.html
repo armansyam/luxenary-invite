@@ -146,7 +146,7 @@
     }
 
     .cover-names {
-      font-size: clamp(3.2rem, 13vw, 5.8rem);
+      font-size: calc(clamp(1.7rem, 11.676vw - 7.5px, 5.8rem) * var(--lux-name-fit, 1));
       line-height: 1.0;
       color: #ffffff;
       text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
@@ -386,7 +386,7 @@
     }
 
     .opening-title {
-      font-size: clamp(2.8rem, 10vw, 4.5rem);
+      font-size: calc(clamp(1.7rem, 11.917vw - 8.3px, 4.5rem) * var(--lux-name-fit, 1));
       line-height: 1.05;
       color: #ffffff;
       font-weight: 300;
@@ -490,7 +490,7 @@
     }
 
     .couple-name {
-      font-size: clamp(2.4rem, 8vw, 3.6rem);
+      font-size: clamp(1.7rem, 11.917vw - 8.3px, 3.6rem);
       color: #fff;
       line-height: 1.05;
       margin-bottom: 0.5rem;
@@ -888,7 +888,7 @@
     }
 
     .pass-names {
-      font-size: 1.8rem;
+      font-size: calc(clamp(1rem, 9.42vw - 11.7px, 1.8rem) * var(--lux-name-fit, 1));
       color: #ffffff;
       margin-bottom: 0.2rem;
     }
@@ -1204,7 +1204,7 @@
     }
 
     .footer-name {
-      font-size: 1.8rem;
+      font-size: calc(clamp(1.15rem, 7.536vw - 3.6px, 1.8rem) * var(--lux-name-fit, 1));
       color: #ffffff;
       margin-bottom: 0.4rem;
     }
@@ -1639,7 +1639,7 @@
           Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
         </p>
         <p style="font-size:0.75rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--accent); font-weight:600; margin-bottom:0.5rem;">Kami Yang Berbahagia,</p>
-        <h2 class="footer-name serif" style="font-size:2.4rem; margin-bottom:0.4rem;">{{firstName}} <em>&amp;</em> {{secondName}}</h2>
+        <h2 class="footer-name serif" style="font-size:calc(clamp(1.55rem, 10.045vw - 4.8px, 2.4rem) * var(--lux-name-fit, 1)); margin-bottom:0.4rem;">{{firstName}} <em>&amp;</em> {{secondName}}</h2>
         <p class="footer-sub" style="font-size:0.85rem; opacity:0.8;">{{weddingDate}}</p>
       </div>
     </footer>

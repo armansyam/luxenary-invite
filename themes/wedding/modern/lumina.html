@@ -159,7 +159,7 @@
       animation: cinemaGlow 4s infinite ease-in-out;
     }
     .cover-names {
-      font-size: clamp(2.8rem, 10vw, 4.8rem); font-family: var(--lux-font-cinzel-decorative); font-weight: 300;
+      font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 4.8rem) * var(--lux-name-fit, 1)); font-family: var(--lux-font-cinzel-decorative); font-weight: 300;
       color: #fff; text-shadow: 0 4px 25px rgba(0,0,0,0.8); margin-bottom: 1.8rem; line-height: 1.1;
     }
     .cover-names em { font-style: italic; font-size: 0.75em; color: var(--silver-muted); display: inline-block; margin: 0 0.15em; }
@@ -561,7 +561,7 @@
       padding: 2.4rem 1.5rem; text-align: center; backdrop-filter: blur(20px); width: 100%; max-width: 440px;
     }
     .pass-tagline { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--silver-muted); display: block; margin-bottom: 0.4rem; }
-    .pass-names { font-size: 2rem; color: #fff; font-family: var(--lux-font-cinzel-decorative); margin-bottom: 0.2rem; }
+    .pass-names { font-size: calc(clamp(1.15rem, 10.113vw - 11.5px, 2rem) * var(--lux-name-fit, 1)); color: #fff; font-family: var(--lux-font-cinzel-decorative); margin-bottom: 0.2rem; }
     .pass-qr-wrapper { background: #ffffff; padding: 14px; display: inline-block; border-radius: 14px; margin: 1.2rem 0; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
     .pass-guest-name { font-size: 1.35rem; color: #ffffff; }
 
@@ -840,7 +840,7 @@
             Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu bagi kami.
           </p>
           <p style="font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--silver-muted); font-weight: 600; margin-bottom: 0.5rem;">Kami Yang Berbahagia,</p>
-          <h3 class="font-cinema-title" style="font-size: 2.4rem; color: #ffffff; font-weight: 300; margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
+          <h3 class="font-cinema-title" style="font-size: calc(clamp(1.65rem, 8.9vw, 2.4rem) * var(--lux-name-fit, 1)); color: #ffffff; font-weight: 300; margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
           <p style="font-size: 0.75rem; color: rgba(255,255,255,0.7); letter-spacing: 0.2em; text-transform: uppercase; margin-top: 0.5rem;">
             THANK YOU FOR CELEBRATING WITH US
           </p>

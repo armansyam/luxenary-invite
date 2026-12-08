@@ -92,7 +92,8 @@
     .medal-hang { width: 150px; height: 210px; margin: -10px auto 6px; }
     .cover-screen.has-photo .medal-hang { display: none; }
     .cover-badge { display: inline-block; padding: 6px 16px; border-radius: var(--radius-full); background: var(--primary); color: var(--on-primary); font-size: 10px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; }
-    .cover-name { font-size: 42px; line-height: 1.08; margin-top: 14px; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.95rem, min(5.104vw + 16.2px, 36.1px), 42px) * var(--lux-name-fit-single, 1)); line-height: 1.08; margin-top: 14px; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(42px * var(--lux-name-fit-single, 1)); } }
     .cover-screen.has-photo .cover-name, .cover-screen.has-photo .guest-name { color: var(--on-dark); }
     .cover-info { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
@@ -174,7 +175,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .md-spark, .swing, .spin-slow { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 32px; } .star-name { font-size: 22px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .star-name { font-size: 22px; } .sec-block { padding: 52px 18px; } }
     @media (max-height: 680px) { .medal-hang { width: 110px; height: 150px; } }
 
     @media (min-width: 900px) {

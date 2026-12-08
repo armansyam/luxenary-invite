@@ -85,7 +85,8 @@
     @media (max-height: 700px) { .rainbow-head { width: 200px; height: 108px; } }
     .cloud-card { position: relative; padding: 30px 22px 24px; border-radius: var(--radius-lg); background: var(--card-bg); box-shadow: 0 16px 40px color-mix(in srgb, var(--sky) 30%, transparent); }
     .cover-badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--secondary); }
-    .cover-name { font-size: 50px; line-height: 1; color: var(--text-main); margin-top: 8px; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(2rem, min(4.174vw + 19.5px, 35.8px), 50px) * var(--lux-name-fit-single, 1)); line-height: 1; color: var(--text-main); margin-top: 8px; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(50px * var(--lux-name-fit-single, 1)); } }
     .cover-info { display: inline-block; margin-top: 10px; padding: 6px 16px; border-radius: var(--radius-full); background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 30%, var(--card-bg)), color-mix(in srgb, var(--accent) 30%, var(--card-bg)), color-mix(in srgb, var(--tertiary) 30%, var(--card-bg)), color-mix(in srgb, var(--sky) 30%, var(--card-bg))); color: var(--text-main); font-size: 12px; font-weight: 600; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 12px 0 16px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-muted); }
@@ -167,7 +168,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .drift, .rain, .glow { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 38px; } .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
 
     /* Sampul desktop layar penuh (tanpa foto sampul): komposisi mendatar menggantikan gambar HP. */
     .cover-wide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

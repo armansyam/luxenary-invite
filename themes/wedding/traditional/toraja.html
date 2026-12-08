@@ -374,7 +374,7 @@
       opacity: 0.22;
     }
     .cover-names {
-      font-size: clamp(2.4rem, 8vw, 3.6rem); font-family: var(--lux-font-cinzel-2); color: var(--toraja-gold);
+      font-size: calc(clamp(1.6rem, 10.269vw - 4.9px, 3.6rem) * var(--lux-name-fit, 1)); font-family: var(--lux-font-cinzel-2); color: var(--toraja-gold);
       text-shadow: 0 4px 25px rgba(0,0,0,0.9); margin-bottom: 1.2rem; font-weight: 600; line-height: 1.15;
       letter-spacing: 0.08em;
     }
@@ -1619,7 +1619,7 @@
           <span style="font-size: 0.82rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--toraja-gold); font-weight: 600;" data-lux-field="customLabels.closingSub">
             {{closingSub}}
           </span>
-          <div class="font-toraja-title" style="font-size: 1.8rem; color: var(--text-main, #ffffff); margin-top: 1.8rem; font-weight: 600;">
+          <div class="font-toraja-title" style="font-size: calc(clamp(1.25rem, 6.7vw, 1.8rem) * var(--lux-name-fit, 1)); color: var(--text-main, #ffffff); margin-top: 1.8rem; font-weight: 600;">
             {{firstName}} &amp; {{secondName}}
           </div>
         </div>

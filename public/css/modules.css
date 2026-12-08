@@ -157,7 +157,7 @@
   margin-top: 1.2rem; text-align: center;
 }
 .pass-tagline { font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.7; display: block; margin-bottom: 0.3rem; }
-.pass-names { font-size: 1.8rem; margin-bottom: 0.2rem; }
+.pass-names { font-size: calc(clamp(1.25rem, 6.7vw, 1.8rem) * var(--lux-name-fit, 1)); margin-bottom: 0.2rem; }
 .pass-names em { font-style: italic; font-size: 0.7em; }
 .pass-date { font-size: 0.75rem; opacity: 0.7; letter-spacing: 0.05em; margin-bottom: 1.5rem; }
 .pass-qr-wrapper { background: #ffffff; padding: 14px; display: inline-block; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); margin-bottom: 1.4rem; }

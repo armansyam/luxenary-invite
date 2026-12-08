@@ -175,7 +175,7 @@
       font-size: 0.72rem; letter-spacing: 0.35em; text-transform: uppercase; color: var(--mayang-gold-light); margin-bottom: 0.5rem; font-weight: 600;
     }
     .cover-names {
-      font-size: clamp(3.2rem, 12vw, 5.2rem); font-family: var(--lux-font-pinyon-script-2); color: var(--mayang-gold);
+      font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 5.2rem) * var(--lux-name-fit, 1)); font-family: var(--lux-font-pinyon-script-2); color: var(--mayang-gold);
       text-shadow: 0 4px 25px rgba(0,0,0,0.9); margin-bottom: 1.5rem; font-weight: normal; line-height: 1.15;
     }
     .cover-guest-card {
@@ -527,7 +527,7 @@
     .sc-desc { font-size: 0.84rem; color: rgba(255,255,255,0.85); line-height: 1.7; font-style: italic; }
     .journey-footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin-top: 1.25rem; width: 100%; max-width: 440px; }
     .jf-line { flex: 1; height: 1px; background: var(--mayang-border); }
-    .jf-signature { font-family: var(--lux-font-pinyon-script-2); font-size: 2rem; color: var(--mayang-gold); }
+    .jf-signature { font-family: var(--lux-font-pinyon-script-2); font-size: calc(clamp(1.25rem, 8.991vw - 6.7px, 2rem) * var(--lux-name-fit, 1)); color: var(--mayang-gold); }
 
     /* GALLERY PUZZLE GRID & LIGHTBOX */
     .btn-show-gallery, .btn-outline-box {
@@ -591,7 +591,7 @@
       padding: 2.4rem 1.5rem; text-align: center; box-shadow: var(--border-glow); width: 100%; max-width: 440px;
     }
     .pass-tagline { font-family: var(--lux-font-plus-jakarta-sans); font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--mayang-gold-light); display: block; margin-bottom: 0.4rem; }
-    .pass-names { font-size: 2rem; color: var(--mayang-gold); font-family: var(--lux-font-pinyon-script-2); margin-bottom: 0.2rem; }
+    .pass-names { font-size: calc(clamp(1.15rem, 10.113vw - 11.5px, 2rem) * var(--lux-name-fit, 1)); color: var(--mayang-gold); font-family: var(--lux-font-pinyon-script-2); margin-bottom: 0.2rem; }
     .pass-qr-wrapper { background: #ffffff; padding: 14px; display: inline-block; border-radius: 14px; margin: 1.2rem 0; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
     .pass-guest-name { font-size: 1.35rem; color: #ffffff; font-family: var(--lux-font-cinzel-decorative-2); }
 
@@ -938,7 +938,7 @@
             Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu bagi kami.
           </p>
           <p class="font-mayang-sans" style="font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mayang-gold); font-weight: 600; margin-bottom: 0.5rem;">Kami Yang Berbahagia,</p>
-          <h3 class="font-mayang-script" style="font-size: 3.2rem; color: var(--mayang-gold); margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
+          <h3 class="font-mayang-script" style="font-size: calc(clamp(1.8rem, 9.6vw, 3.2rem) * var(--lux-name-fit, 1)); color: var(--mayang-gold); margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
           <p class="font-mayang-sans" style="font-size: 0.75rem; color: rgba(255,255,255,0.7); letter-spacing: 0.2em; text-transform: uppercase; margin-top: 0.5rem;">
             MATUR NUWUN INGKANG TANPA PEPINDHAN
           </p>

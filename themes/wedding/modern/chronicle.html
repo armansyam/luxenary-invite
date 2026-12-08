@@ -186,7 +186,7 @@
     }
 
     .cover-names {
-      font-size: clamp(3rem, 11vw, 5.5rem);
+      font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 5.5rem) * var(--lux-name-fit, 1));
       font-family: var(--lux-font-bellefair-2);
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -872,7 +872,7 @@
 
     .jf-signature {
       font-family: var(--lux-font-bellefair-2);
-      font-size: 1.5rem;
+      font-size: calc(clamp(0.95rem, 6.737vw - 5px, 1.5rem) * var(--lux-name-fit, 1));
       text-transform: uppercase;
       color: var(--editorial-cream);
     }
@@ -1082,7 +1082,7 @@
     }
 
     .pass-names {
-      font-size: 1.8rem;
+      font-size: calc(clamp(1.05rem, 9.12vw - 10.4px, 1.8rem) * var(--lux-name-fit, 1));
       color: #fff;
       font-family: var(--lux-font-bellefair-2);
       text-transform: uppercase;

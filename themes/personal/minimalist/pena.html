@@ -96,7 +96,8 @@
     .note { position: relative; padding: 34px 22px 24px 52px; border-radius: 4px; text-align: left; box-shadow: 0 18px 40px color-mix(in srgb, var(--secondary) 16%, transparent); transform: rotate(-1.5deg); }
     .note::before { content: ""; position: absolute; left: 50%; top: -14px; width: 90px; height: 26px; transform: translateX(-50%) rotate(2deg); background: color-mix(in srgb, var(--accent) 40%, transparent); }
     .cover-badge { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; color: var(--tertiary); line-height: 28px; }
-    .cover-name { font-size: 40px; line-height: 56px; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.6rem, min(13.61vw - 15.5px, 33.5px), 40px) * var(--lux-name-fit-single, 1)); line-height: 1.4; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(40px * var(--lux-name-fit-single, 1)); } }
     .cover-info { font-size: 13px; line-height: 28px; color: var(--text-muted); }
     .cover-sub { font-size: 13px; line-height: 28px; color: var(--text-muted); }
     .guest-lbl { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-muted); line-height: 28px; margin-top: 0; }
@@ -177,7 +178,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .pn-stroke, .bob { transition: none; animation: none; } .pn-stroke { stroke-dashoffset: 0; } }
-    @media (max-width: 340px) { .cover-name { font-size: 32px; line-height: 42px; } .star-name { font-size: 24px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .cover-name { line-height: 42px; } .star-name { font-size: 24px; } .sec-block { padding: 52px 18px; } }
 
     @media (min-width: 900px) {
       .cover-screen:not(.has-photo) { padding-bottom: 130px; }

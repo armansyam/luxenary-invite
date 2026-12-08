@@ -68,7 +68,8 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 330px; }
     .cover-dome { width: 120px; height: 92px; margin: 0 auto 10px; }
     .cover-badge { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
-    .cover-name { font-size: 44px; line-height: 1.05; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.95rem, min(5.104vw + 16.2px, 36.1px), 44px) * var(--lux-name-fit-single, 1)); line-height: 1.05; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(44px * var(--lux-name-fit-single, 1)); } }
     .cover-info { display: block; margin-top: 8px; font-size: 13px; color: var(--secondary); }
     .cover-branch { width: 150px; height: 26px; margin: 16px auto; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; }
@@ -118,7 +119,7 @@
     .portrait-frame { position: relative; width: 168px; height: 168px; margin: 0 auto 20px; padding: 7px; border-radius: var(--radius-full); border: 1px dashed color-mix(in srgb, var(--primary) 60%, transparent); }
     .portrait { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-full); background: var(--bg-canvas); }
     .portrait-art { width: 100%; height: 100%; border-radius: var(--radius-full); background: var(--bg-canvas); }
-    .star-name { font-size: 32px; line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
+    .star-name { font-size: calc(clamp(1.25rem, 9.584vw - 9.2px, 32px) * var(--lux-name-fit, 1)); line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
     .age-pill { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--secondary); font-size: 13px; font-weight: 600; }
     .star-detail { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
     .parents { margin-top: 18px; font-size: 13px; color: var(--text-muted); }
@@ -146,7 +147,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.8s ease, transform 0.8s ease; }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name, .star-name { font-size: 34px; } .corner { width: 64px; height: 64px; } .sec-block { padding: 54px 18px; } }
+    @media (max-width: 340px) { .corner { width: 64px; height: 64px; } .sec-block { padding: 54px 18px; } }
 
     @media (min-width: 900px) {
       .left-hero { display: block; }

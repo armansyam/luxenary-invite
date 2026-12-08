@@ -97,7 +97,8 @@
         radial-gradient(circle 3.5px, var(--accent) 95%, transparent) 0 100% / 20px 20px repeat-x;
       animation: blink 1.4s steps(2, jump-none) infinite; }
     .cover-badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; color: var(--cream); }
-    .cover-name { font-size: 40px; line-height: 1.1; margin-top: 8px; overflow-wrap: break-word; color: var(--cream); }
+    .cover-name { font-size: calc(clamp(1.95rem, min(4.043vw + 18.9px, 34.7px), 40px) * var(--lux-name-fit-single, 1)); line-height: 1.1; margin-top: 8px; overflow-wrap: break-word; color: var(--cream); }
+    @media (min-width: 600px) { .cover-name { font-size: calc(40px * var(--lux-name-fit-single, 1)); } }
     .cover-info { display: inline-block; margin-top: 10px; padding: 6px 16px; border-radius: var(--radius-full); background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 700; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 14px auto 8px; max-width: 290px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-muted); }
@@ -180,7 +181,7 @@
     .reveal { opacity: 0; transform: translateY(18px) scale(0.98); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .bob, .spin, .blink, .marquee::before { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 32px; } .star-name { font-size: 24px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .star-name { font-size: 24px; } .sec-block { padding: 52px 18px; } }
 
     /* Sampul desktop layar penuh (tanpa foto sampul): komposisi mendatar menggantikan gambar HP. */
     .cover-wide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

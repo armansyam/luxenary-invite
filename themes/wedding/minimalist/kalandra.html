@@ -473,7 +473,7 @@
     .jf-signature {
       font-family: var(--lux-font-cormorant-garamond);
       font-style: italic;
-      font-size: 1.4rem;
+      font-size: calc(clamp(0.85rem, 6.387vw - 5.1px, 1.4rem) * var(--lux-name-fit, 1));
       color: var(--gold-light);
       letter-spacing: 0.04em;
     }
@@ -534,7 +534,7 @@
       box-shadow: 0 15px 40px rgba(0,0,0,0.4); margin-top: 1.2rem; text-align: center;
     }
     .pass-tagline { font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255,255,255,0.6); display: block; margin-bottom: 0.3rem; }
-    .pass-names { font-size: 1.8rem; color: #ffffff; margin-bottom: 0.2rem; }
+    .pass-names { font-size: calc(clamp(1rem, 9.42vw - 11.7px, 1.8rem) * var(--lux-name-fit, 1)); color: #ffffff; margin-bottom: 0.2rem; }
     .pass-names em { font-style: italic; font-size: 0.7em; }
     .pass-date { font-size: 0.75rem; color: rgba(255,255,255,0.65); letter-spacing: 0.05em; margin-bottom: 1.5rem; }
     .pass-qr-wrapper { background: #ffffff; padding: 14px; display: inline-block; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 1.4rem; }
@@ -702,7 +702,7 @@
     }
     /* Seksi vendor dari engine memakai --accent (emas gelap); di atas foto latar dipakai emas terang tema ini. */
     #section-vendors .sec-eyebrow, #section-vendors .sec-main-title { color: var(--gold-light) !important; }
-    .footer-name { font-size: 1.8rem; color: #ffffff; margin-bottom: 0.4rem; }
+    .footer-name { font-size: calc(clamp(1.15rem, 7.536vw - 3.6px, 1.8rem) * var(--lux-name-fit, 1)); color: #ffffff; margin-bottom: 0.4rem; }
     .footer-sub { font-size: 0.65rem; letter-spacing: 0.25em; text-transform: uppercase; color: rgba(255,255,255,0.5); }
 
     .bottom-dock {
@@ -1032,7 +1032,7 @@
           Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
         </p>
         <p style="font-size:0.75rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--gold-light); font-weight:600; margin-bottom:0.5rem;">Kami Yang Berbahagia,</p>
-        <h2 class="footer-name serif" style="font-size:2.4rem; margin-bottom:0.4rem;">{{firstName}} <em>&amp;</em> {{secondName}}</h2>
+        <h2 class="footer-name serif" style="font-size:calc(clamp(1.55rem, 10.045vw - 4.8px, 2.4rem) * var(--lux-name-fit, 1)); margin-bottom:0.4rem;">{{firstName}} <em>&amp;</em> {{secondName}}</h2>
         <p class="footer-sub" style="font-size:0.85rem; opacity:0.8;">{{weddingDate}}</p>
       </div>
     </footer>

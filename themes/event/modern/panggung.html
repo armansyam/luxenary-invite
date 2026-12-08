@@ -97,7 +97,8 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 340px; text-align: left; }
     .cover-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--primary); }
     .cover-badge::before { content: ""; width: 26px; height: 3px; border-radius: 2px; background: var(--accent); }
-    .cover-name { font-size: clamp(32px, 10vw, 44px); line-height: 1.06; margin-top: 12px; color: var(--text-main); font-weight: 700; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.75rem, min(11.077vw - 5.3px, 37.7px), 44px) * var(--lux-name-fit-single, 1)); line-height: 1.06; margin-top: 12px; color: var(--text-main); font-weight: 700; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(44px * var(--lux-name-fit-single, 1)); } }
     .cover-screen.has-photo .cover-badge { color: var(--accent); }
     .cover-screen.has-photo .cover-name, .cover-screen.has-photo .guest-name { color: var(--on-dark); }
     .cover-info { margin-top: 10px; font-size: 14px; color: var(--text-muted); }

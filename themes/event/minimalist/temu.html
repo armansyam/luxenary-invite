@@ -68,7 +68,7 @@
     .cover-art { position: absolute; top: 0; left: 0; width: 100%; height: 44%; pointer-events: none; }
     .cover-inner { position: relative; z-index: 2; }
     .cover-badge { display: inline-block; padding: 6px 14px; border-radius: var(--radius-full); border: 1.5px solid var(--text-main); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; }
-    .cover-name { font-size: 46px; line-height: 1; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 46px) * var(--lux-name-fit-single, 1)); line-height: 1; color: var(--text-main); overflow-wrap: break-word; }
     .cover-info { display: block; margin-top: 10px; font-size: 14px; color: var(--secondary); font-weight: 500; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 14px 0 18px; }
     .cover-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
@@ -142,7 +142,7 @@
     .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.65s ease, transform 0.65s ease; }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .spin { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 38px; } .btn-open { width: 64px; height: 64px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .btn-open { width: 64px; height: 64px; } .sec-block { padding: 52px 18px; } }
 
     @media (min-width: 900px) {
       .left-hero { display: block; }

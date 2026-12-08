@@ -82,7 +82,8 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 270px; margin-top: 40px; }
     .cover-badge { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--primary); }
     .cover-ornament { display: block; width: 90px; height: 14px; margin: 10px auto; }
-    .cover-name { font-size: 54px; line-height: 1; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.7rem, min(12.8vw - 11.5px, 34.6px), 54px) * var(--lux-name-fit-single, 1)); line-height: 1; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(54px * var(--lux-name-fit-single, 1)); } }
     .cover-info { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 12px 0 14px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-muted); }
@@ -164,7 +165,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .drip, .breathe, .shine { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 42px; } .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
 
     /* Sampul desktop layar penuh (tanpa foto sampul): gerbang tetap di tengah, sulur dan embun mengisi kedua sisi. */
     .cover-wide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

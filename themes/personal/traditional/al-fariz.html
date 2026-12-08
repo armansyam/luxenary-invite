@@ -188,7 +188,7 @@
       border: 3px solid var(--primary);
       box-shadow: 0 0 20px color-mix(in srgb, var(--lux-c-10b981) 30%, transparent);
     }
-    .child-fullname { font-size: 22px; font-weight: 800; color: #ffffff; margin-bottom: 4px; }
+    .child-fullname { font-size: calc(clamp(0.85rem, 6.465vw - 5.8px, 22px) * var(--lux-name-fit, 1)); font-weight: 800; color: #ffffff; margin-bottom: 4px; }
     .child-info { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
     .parents-info { font-size: 13px; color: var(--text-main); line-height: 1.6; }
 

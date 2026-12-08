@@ -9,7 +9,8 @@ import { shareFile, unshareFiles } from "@/lib/sharedFiles";
 import { themeThumbnails } from "@/lib/publicAsset";
 import { EventType, Prisma } from "@prisma/client";
 import { validateThemeDefaultMedia, type ThemeDefaultMedia } from "@/lib/themeDefaultMedia";
-import { validateThemeMediaSlots, type ThemeMediaSlots } from "@/lib/themeMediaSlots";
+import { parseThemeMediaSlots, validateThemeMediaSlots, type ThemeMediaSlots } from "@/lib/themeMediaSlots";
+import { getCatalogMediaSlots } from "@/lib/themeMediaSlotsCatalog";
 import { masterDir, masterPathOf } from "@/lib/themePaths";
 import { sanitizeSubEvent } from "@/lib/invitationUtils";
 
@@ -153,7 +154,9 @@ export async function POST(req: NextRequest) {
     await fs.writeFile(targetFilePath, buffer, "utf-8");
     await shareFile(targetFilePath);
 
-    // 2. Simpan record tema ke database
+    // 2. Simpan record tema ke database. Unggahan tanpa entri katalog belum punya deklarasi slot, jadi dibuat nonaktif;
+    // admin mengaktifkannya setelah mengisi deklarasi di Editor Master (PUT di bawah menolak aktivasi tanpa deklarasi).
+    const catalogMediaSlots = getCatalogMediaSlots(cleanId);
     const newTheme = await prisma.theme.create({
       data: {
         id: cleanId,
@@ -163,9 +166,10 @@ export async function POST(req: NextRequest) {
         subEvent: eventType === "WEDDING" ? null : subEvent,
         description: description || "",
         series: series || (cat === "traditional" ? "Traditional" : cat === "minimalist" ? "Minimalist" : "Modern"),
-        isActive: isActive !== false,
+        isActive: isActive !== false && catalogMediaSlots !== null,
         sortOrder: Number(sortOrder || 99),
         defaultMusicUrl: defaultMusicUrl || null,
+        ...(catalogMediaSlots && { mediaSlots: catalogMediaSlots as unknown as Prisma.InputJsonValue }),
       },
     });
 
@@ -262,6 +266,15 @@ export async function PUT(req: NextRequest) {
     const existing = await prisma.theme.findUnique({ where: { id: cleanId } });
     if (!existing) {
       return NextResponse.json({ error: "Tema tidak ditemukan" }, { status: 404 });
+    }
+
+    // Tema aktif wajib punya deklarasi slot: tanpa itu Studio menampilkan semua form unggah, termasuk slot yang tidak
+    // pernah dirender tema. Tema aktif lama tanpa deklarasi tetap bisa disunting kolom lainnya.
+    const activeAfter = isActive ?? existing.isActive;
+    const slotsAfter = mediaSlots !== undefined ? mediaSlots : parseThemeMediaSlots(existing.mediaSlots);
+    if (activeAfter && !slotsAfter && ((isActive === true && !existing.isActive) || mediaSlots === null)) {
+      const where = existing.builderSpec ? "Simpan ulang tema di Theme Builder" : "Isi deklarasi slot di Editor Master";
+      return NextResponse.json({ error: `Tema aktif wajib punya deklarasi slot media. ${where} sebelum mengaktifkannya.` }, { status: 422 });
     }
 
     if (isActive === true && !existing.isActive) {

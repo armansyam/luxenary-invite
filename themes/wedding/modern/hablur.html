@@ -118,7 +118,8 @@
     }
     .cover-screen.opened .cover-card { transform: translateY(-18px) scale(1.06); opacity: 0; }
     .cover-tagline { font-size: 10.5px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase; color: var(--secondary); }
-    .cover-names { font-family: var(--font-heading); font-weight: 500; font-size: clamp(40px, 12vw, 54px); line-height: 1.02; margin: 14px 0 6px; color: var(--on-dark); overflow-wrap: break-word; }
+    .cover-names { font-family: var(--font-heading); font-weight: 500; font-size: calc(clamp(1.7rem, min(12.896vw - 11.9px, 39.7px), 54px) * var(--lux-name-fit, 1)); line-height: 1.02; margin: 14px 0 6px; color: var(--on-dark); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-names { font-size: calc(54px * var(--lux-name-fit, 1)); } }
     .cover-names .amp { display: block; font-family: var(--font-script); font-size: 0.62em; color: var(--primary); margin: 2px 0; }
     .cover-date { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--primary); }
     .cover-subtitle { font-size: 13px; line-height: 1.6; color: var(--text-muted); margin: 12px auto 0; max-width: 290px; }
@@ -166,7 +167,7 @@
     .opening-photo { width: 220px; aspect-ratio: 4 / 5; margin: 0 auto 18px; border-radius: 120px 120px var(--radius-lg) var(--radius-lg); overflow: hidden; padding: 6px; }
     .opening-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 114px 114px 22px 22px; }
     .opening-sub-title { font-size: 10.5px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: var(--secondary); }
-    .opening-names { font-family: var(--font-heading); font-weight: 500; font-size: clamp(44px, 13vw, 58px); line-height: 1; margin-top: 8px; color: var(--text-main); overflow-wrap: break-word; }
+    .opening-names { font-family: var(--font-heading); font-weight: 500; font-size: calc(clamp(1.75rem, 10.8vw - 4.3px, 58px) * var(--lux-name-fit, 1)); line-height: 1; margin-top: 8px; color: var(--text-main); overflow-wrap: break-word; }
     .opening-names em { display: block; font-style: normal; font-family: var(--font-script); font-size: 0.6em; color: var(--primary); }
     .opening-quote-card { max-width: 360px; margin: 0 auto; padding: 26px 24px; }
     .opening-quote-title { font-size: 22px; color: var(--text-main); margin-bottom: 10px; font-weight: 600; }
@@ -279,7 +280,7 @@
     .closing-content { position: relative; z-index: 1; max-width: 380px; padding: 30px 24px; }
     .closing-quote { font-family: var(--font-heading); font-size: 18px; font-style: italic; line-height: 1.55; color: var(--text-main); }
     .closing-sub { font-size: 10.5px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--secondary); margin-top: 16px; }
-    .closing-names { font-family: var(--font-heading); font-weight: 500; font-size: 42px; line-height: 1.05; margin: 8px 0 6px; color: var(--primary); }
+    .closing-names { font-family: var(--font-heading); font-weight: 500; font-size: calc(clamp(1.7rem, min(12.646vw - 11.1px, 42px), 42px) * var(--lux-name-fit, 1)); line-height: 1.05; margin: 8px 0 6px; color: var(--primary); }
     .closing-family { font-size: 12.5px; color: var(--text-muted); }
 
     /* ── Dock kaca ──

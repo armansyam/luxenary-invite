@@ -69,7 +69,8 @@
     .cover-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 340px; padding: 42px 26px 34px; border: 1px solid color-mix(in srgb, var(--primary) 60%, transparent); outline: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); outline-offset: 6px; background: color-mix(in srgb, var(--bg-dark) 72%, transparent); }
     .cover-badge { display: block; font-size: 10px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--primary); margin-bottom: 14px; }
-    .cover-name { font-size: 42px; line-height: 1.05; color: var(--text-main); margin-top: 6px; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.75rem, min(10.553vw - 3.4px, 37.7px), 42px) * var(--lux-name-fit-single, 1)); line-height: 1.05; color: var(--text-main); margin-top: 6px; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(42px * var(--lux-name-fit-single, 1)); } }
     .cover-info { display: block; margin-top: 8px; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
     .cover-rule { width: 120px; height: 14px; margin: 18px auto; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; }
@@ -122,7 +123,7 @@
     .portrait-frame { position: relative; width: 176px; height: 222px; margin: 0 auto 20px; padding: 6px; border: 1px solid var(--primary); border-radius: 88px 88px 0 0; }
     .portrait { width: 100%; height: 100%; object-fit: cover; border-radius: 82px 82px 0 0; background: var(--bg-dark); }
     .portrait-art { width: 100%; height: 100%; border-radius: 82px 82px 0 0; background: var(--bg-dark); }
-    .star-name { font-size: 34px; line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
+    .star-name { font-size: calc(clamp(1.25rem, 10.353vw - 10.5px, 34px) * var(--lux-name-fit, 1)); line-height: 1.1; color: var(--text-main); overflow-wrap: break-word; }
     .age-pill { display: inline-block; margin-top: 10px; font-family: var(--lux-font-cinzel); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); }
     .star-detail { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
     .parents { margin-top: 18px; font-size: 13px; color: var(--text-muted); }
@@ -149,7 +150,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.8s ease, transform 0.8s ease; }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .sparkle { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name, .star-name { font-size: 32px; } .sec-block { padding: 54px 18px; } }
+    @media (max-width: 340px) { .sec-block { padding: 54px 18px; } }
 
     @media (min-width: 900px) {
       .left-hero { display: block; }

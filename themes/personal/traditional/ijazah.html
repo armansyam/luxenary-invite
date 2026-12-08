@@ -96,7 +96,8 @@
     .cover-seal { position: absolute; right: -14px; bottom: 28px; width: 74px; height: 92px; }
     .cover-badge { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: var(--primary); }
     .cover-ornament { display: block; width: 160px; height: 18px; margin: 10px auto; }
-    .cover-name { font-size: 46px; line-height: 1.04; color: var(--text-main); overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.9rem, min(6.827vw + 10px, 36.6px), 46px) * var(--lux-name-fit-single, 1)); line-height: 1.04; color: var(--text-main); overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(46px * var(--lux-name-fit-single, 1)); } }
     .cover-info { margin-top: 6px; font-size: 14px; font-style: italic; color: var(--text-muted); }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-muted); margin-top: 16px; }
@@ -180,7 +181,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .float { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 36px; } .cover-inner { padding: 36px 18px 30px; } .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .cover-inner { padding: 36px 18px 30px; } .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
 
     @media (min-width: 900px) {
       .cover-screen:not(.has-photo) .cover-wide { display: block; }
