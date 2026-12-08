@@ -4,6 +4,7 @@ import { isSafePathSegment } from "@/lib/fsSafe";
 import { logger } from "@/lib/logger";
 import { requireAnyAdmin } from "@/lib/adminAuth";
 import { ADMIN_PREVIEW_PARAM } from "@/lib/csp";
+import { withCanonicalLink } from "@/lib/canonicalLink";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,8 @@ export async function GET(
       } else {
         html += bannerHtml;
       }
+    } else {
+      html = withCanonicalLink(html, `/demo/${cleanTheme}`);
     }
     return new NextResponse(html, {
       headers: {

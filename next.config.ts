@@ -146,6 +146,17 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      // Varian tema mode acara (<id>-acara) dihapus 21 Nov 2026 (82010c42); Google masih merayapi URL lamanya.
+      // Tujuannya tema dasar dengan desain yang sama.
+      {
+        source: "/demo/:base([a-z0-9-]+)-acara/:rest*",
+        destination: "/demo/:base/:rest*",
+        statusCode: 301,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
