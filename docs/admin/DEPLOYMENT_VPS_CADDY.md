@@ -51,6 +51,28 @@ sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
+### 1.3 Firewall (ufw) Aktif dan Tetap Aktif Setelah Reboot
+Hanya buka SSH, HTTP, dan HTTPS:
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+Pastikan layanannya ikut menyala saat boot. Aturan bisa aktif sementara layanan `ufw` berstatus `disabled`; setelah reboot
+firewall tidak dimuat lagi (terjadi di produksi sampai 8 Des 2026):
+```bash
+systemctl is-enabled ufw       # harus: enabled
+sudo systemctl enable ufw      # bila hasilnya disabled
+sudo ufw status verbose        # Default: deny (incoming)
+```
+**Tailscale melewati ufw.** Bila Tailscale terpasang, rantai `ts-input` miliknya dipasang sebelum aturan ufw dan menerima
+semua lalu lintas di antarmuka `tailscale0` serta UDP 41641 dari mana saja (`sudo iptables -S INPUT` lalu
+`sudo iptables -S ts-input`). Aturan `ufw allow in on tailscale0 ...` karena itu tidak membatasi apa pun. Batasi akses
+antar-node dengan ACL Tailscale dan dengan alamat dengar layanan (Tahap 10.4).
+
 ---
 
 ## Tahap 2: Instalasi Node.js 22 LTS, PM2 & PostgreSQL
@@ -401,7 +423,7 @@ symlink tidak dipakai.
 ```
                 [ Pengunjung ]
                       │
-       [ Pembagi beban (Cloudflare LB / Caddy) ]
+   [ Pembagi beban: Caddy di server utama (10.3) ]
           │ /admin, /api/admin           │ sisanya
           ▼                              ▼
    [ Server utama ] ◄──── sama ────► [ Replika ]
@@ -432,52 +454,189 @@ symlink tidak dipakai.
    selama deploy. `scripts/check-migrations.ts` menolak deploy bila aturan ini dilanggar; migrasi tahap penghapusan yang
    kodenya sudah tidak memakai objek itu sejak rilis sebelumnya ditandai baris `-- lux:contract <alasan>`.
 5. **Database tidak boleh terbuka ke internet.** Replika di luar jaringan server utama tersambung lewat jaringan privat
-   terenkripsi (WireGuard/Tailscale), bukan port 5432 publik.
+   terenkripsi (WireGuard/Tailscale), bukan port 5432 publik. ufw tidak menyaring lalu lintas Tailscale (Tahap 1.3), jadi
+   batasnya ACL Tailscale, `listen_addresses`, dan `pg_hba.conf` (10.4).
+6. **Koneksi SSE tidak ikut dibagi rata.** Stream Layar Sapa TV, galeri kenangan, dan status pembayaran terbuka selama
+   acara berlangsung. Rute ini dilayani server utama dan baru pindah ke replika bila server utama tidak sehat (10.6
+   langkah 5).
 
-### 10.3 `.env` replika
+### 10.3 Peran server bantuan dan syarat jaringan
+Rancangan yang disepakati pemilik (8 Des 2026): server utama (VPS) tetap melayani lebih dulu; server bantuan di rumah
+(homelab) menerima limpahan saat server utama penuh, mengambil pekerjaan berat yang bisa diarahkan ke sana, dan menjadi
+cadangan bila server utama sedang deploy.
+
+- **Tanpa IP statis.** Homelab cukup tersambung ke Tailscale. Caddy di server utama menjangkaunya lewat alamat Tailscale
+  `100.x.y.z`; pengunjung tidak pernah tersambung langsung ke rumah. Cloudflare Tunnel dan Cloudflare Load Balancer tidak
+  diperlukan.
+- **Pembagi beban gratis = Caddy di server utama.** Database tetap satu di server utama; bila server utama mati, replika
+  juga tidak dapat melayani. Pembagi beban berbayar di depan dua server tidak menambah ketahanan selama database belum
+  dipindah.
+- **Spesifikasi (rencana: RAM 32 GB, SSD/NVMe).** Membantu enkode ffmpeg, Chrome headless, dan banyak proses sekaligus. Tidak
+  memperpendek jeda database: setiap query dari replika menempuh Tailscale ke server utama. Diukur 8 Des 2026 dari VPS:
+  35 ms per bolak-balik untuk node rumah dengan koneksi langsung, 44 ms untuk node yang lewat relay DERP Singapura. Kode
+  belum mendukung salinan database khusus baca.
+- **Ukur sebelum memasang:** dari server utama jalankan `tailscale ping -c 10 <nama-node>`. Hasil `via <ip>:<port>` berarti
+  koneksi langsung; `via DERP(...)` berarti lewat relay (lebih lambat dan bergantung pada relay).
+- **Perangkat:** kabel LAN (bukan Wi-Fi) dan UPS. Kecepatan **upload** internet rumah menentukan seberapa cepat hasil kerja
+  homelab (mis. video hasil enkode) sampai ke R2.
+- **Yang tidak bisa dikerjakan replika tanpa ubah kode:** rute admin (`proxy.ts` menjawab 503 untuk `/admin` dan
+  `/api/admin` di replika), termasuk enkode ffmpeg musik admin (`/api/admin/music`), aset demo tema
+  (`/api/admin/themes/[id]/demo-asset`), video template kartu (`/api/admin/card-templates/video`), dan antrean thumbnail
+  Chrome (`lib/themeThumbnailJob.ts`). Memindahkannya ke homelab butuh antrean pekerjaan di database yang diambil worker
+  homelab; rancang setelah beban terukur. Enkode video/audio unggahan klien (`POST /api/client/upload`) bisa diarahkan ke
+  homelab lewat Caddy (10.6 langkah 5).
+
+### 10.4 Keamanan jaringan: ACL Tailscale dan PostgreSQL
+Kerjakan sebelum replika dinyalakan. Urutan ini juga melindungi server utama dari perangkat tailnet lain yang hilang atau
+disusupi, jadi langkah 1 boleh dikerjakan sebelum homelab ada.
+
+1. **ACL Tailscale** (konsol admin Tailscale → Access controls). Beri tag pada server, lalu izinkan hanya jalur yang perlu.
+   Contoh:
+   ```json
+   {
+     "tagOwners": {
+       "tag:lux-utama":   ["autogroup:admin"],
+       "tag:lux-replika": ["autogroup:admin"]
+     },
+     "acls": [
+       { "action": "accept", "src": ["tag:lux-replika"], "dst": ["tag:lux-utama:5432"] },
+       { "action": "accept", "src": ["tag:lux-utama"],   "dst": ["tag:lux-replika:3001", "tag:lux-replika:22"] },
+       { "action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self:*"] }
+     ]
+   }
+   ```
+   Kebijakan ini menggantikan kebijakan bawaan "semua boleh ke semua". Baris ketiga mempertahankan akses antar-perangkat
+   pribadi pemilik, tetapi perangkat pribadi tidak lagi bisa menjangkau server bertag; tambahkan baris eksplisit bila perlu
+   (mis. laptop ke `tag:lux-utama:22`). Periksa node lain di tailnet (mis. node agen dan homelab lain) dan tulis jalur yang
+   mereka butuhkan sebelum menyimpan. Pasang tag dari konsol (Machines → menu mesin → Edit ACL tags): `tag:lux-utama` untuk
+   VPS (`luxvite-utama`) dan `tag:lux-replika` untuk homelab. Jangan memakai `tailscale up --advertise-tags` tanpa
+   mengulang flag yang sudah aktif, karena perintah itu mengatur ulang flag lain. Uji dengan `tailscale ping`, lalu hapus
+   perangkat yang lama tidak aktif dari daftar mesin.
+2. **PostgreSQL di server utama mendengar di alamat Tailscale-nya juga.** `/etc/postgresql/17/main/postgresql.conf`:
+   ```
+   listen_addresses = 'localhost,100.100.104.38'
+   ```
+   Alamat VPS saat ini `100.100.104.38` (`tailscale ip -4`). Port 5432 tetap tidak terbuka ke internet karena tidak
+   mendengar di alamat publik.
+3. **Pengguna database khusus replika**, supaya aksesnya bisa dicabut tanpa mengganggu server utama:
+   ```bash
+   sudo -u postgres psql -c "CREATE ROLE lux_replika LOGIN PASSWORD '<sandi acak>' IN ROLE lux_user;"
+   ```
+   `IN ROLE lux_user` mewariskan hak tabel milik `lux_user`. Migrasi tetap hanya dijalankan server utama.
+4. **`pg_hba.conf` hanya untuk alamat replika** (`/etc/postgresql/17/main/pg_hba.conf`, di bawah baris
+   `host all all ::1/128`). SSL dan `scram-sha-256` sudah aktif di produksi (`show ssl` = `on`):
+   ```
+   hostssl  luxenary_db  lux_replika  100.x.y.z/32  scram-sha-256
+   ```
+   Lalu `sudo systemctl restart postgresql` dan periksa `sudo ss -tlnp | grep 5432` (harus `127.0.0.1`, `[::1]`, dan alamat
+   Tailscale saja).
+5. **Uji dari replika:** `psql "postgresql://lux_replika:<sandi>@100.100.104.38:5432/luxenary_db?sslmode=require" -c 'select 1'`.
+   Dari perangkat tailnet lain koneksi yang sama harus gagal.
+
+### 10.5 `.env` replika
 Salin `.env` server utama, lalu ubah:
 ```bash
 LUX_SERVER_ROLE="replica"
 LUX_SERVER_NAME="homelab"          # unik per replika; tampil di header X-Lux-Server
 LB_DRAIN_SECONDS="10"              # >= jeda cek kesehatan Caddy; isi juga di .env server utama
 LUX_BIND_HOST="100.x.y.z"          # alamat Tailscale replika ini (tailscale ip -4); hanya 127.0.0.1 atau 100.64.0.0/10
-DATABASE_URL="postgresql://lux_user:...@<alamat privat server utama>:5432/luxenary_db"
+DATABASE_URL="postgresql://lux_replika:...@100.100.104.38:5432/luxenary_db?sslmode=require"   # pengguna dari 10.4
 ```
 Nilai berikut **wajib sama** dengan server utama: `AUTH_SECRET`/`NEXTAUTH_SECRET`, `PIN_ENCRYPTION_KEY`, `CRON_SECRET`,
 `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (dibuat otomatis oleh `deploy.sh` server utama), seluruh `S3_*` termasuk
 `S3_BACKUP_BUCKET_NAME`, dan `NEXT_PUBLIC_*`.
 
-### 10.4 Langkah pemasangan replika
+### 10.6 Langkah pemasangan replika
 1. Tahap 1–2 (Node 22, PM2, ffmpeg, Chrome). PostgreSQL dan Caddy publik tidak diperlukan bila pembagi beban berada di depan.
-2. Clone repo ke `~/luxenary-invite`, isi `.env` seperti 10.3.
+2. Clone repo ke `~/luxenary-invite`, isi `.env` seperti 10.5.
 3. Jalankan `./deploy.sh`. Di replika skrip ini: build, menolak jalan bila ada migrasi tertunda, mengosongkan cache HTML
    terbit/demo, menarik berkas bersama, reload PM2, smoke test, lalu memasang cron replika.
-4. Firewall replika: port aplikasi hanya untuk server utama lewat Tailscale.
-   ```bash
-   sudo ufw allow in on tailscale0 from 100.100.104.38 to any port 3001 proto tcp
+4. Batasi port aplikasi replika. `LUX_BIND_HOST` (10.5) membuat Next hanya mendengar di alamat Tailscale, jadi 3001 tidak
+   terbuka ke LAN rumah maupun internet. Siapa yang boleh menjangkaunya di tailnet diatur ACL (10.4 langkah 1:
+   `tag:lux-utama` → `tag:lux-replika:3001`); aturan `ufw allow in on tailscale0 ...` tidak berpengaruh (Tahap 1.3).
+   Pasang ufw di replika seperti Tahap 1.3, cukup dengan OpenSSH (80/443 tidak perlu karena replika tidak menerima
+   pengunjung langsung). Periksa dari perangkat lain di LAN rumah: `curl -m 5 http://<ip-lan-homelab>:3001/api/health`
+   harus gagal.
+5. Pembagi beban di Caddyfile server utama. Server utama melayani lebih dulu (`lb_policy first`); replika menerima
+   permintaan baru hanya saat server utama sedang menangani lebih dari N permintaan bersamaan (`unhealthy_request_count`,
+   tentukan N lewat 10.7) atau saat server utama tidak sehat (deploy membuat `/api/health` menjawab 503 `draining`).
+   Ganti `100.x.y.z` dengan alamat Tailscale replika:
    ```
-5. Pembagi beban di Caddyfile server utama (blok `luxvite.id, *.luxvite.id` yang sudah ada; arahan lain di blok itu tetap):
-   ```
+   (lux_upstreams) {
+       health_uri /api/health
+       health_interval 5s
+       health_timeout 3s
+       fail_duration 30s
+   }
+
    luxvite.id, *.luxvite.id {
-       @admin path /admin* /api/admin*
+       tls internal
+       encode zstd gzip
+
+       # Panel admin hanya di server utama (replika menjawab 503).
+       @admin path /admin /admin/* /api/admin /api/admin/*
        handle @admin {
            reverse_proxy 127.0.0.1:3001 {
                header_up X-Real-IP {client_ip}
            }
        }
+
+       # SSE: server utama; replika hanya cadangan. Tanpa batas jumlah permintaan karena stream terbuka berjam-jam.
+       # localhost:3001 (bukan 127.0.0.1:3001) agar stream tidak ikut hitungan permintaan blok terakhir.
+       @sse path /api/sse/* /api/payments/status-stream/*
+       handle @sse {
+           reverse_proxy localhost:3001 100.x.y.z:3001 {
+               header_up X-Real-IP {client_ip}
+               import lux_upstreams
+               lb_policy first
+           }
+       }
+
+       # Opsional: unggahan klien (enkode ffmpeg) dikerjakan replika lebih dulu.
+       @upload path /api/client/upload
+       handle @upload {
+           reverse_proxy 100.x.y.z:3001 127.0.0.1:3001 {
+               header_up X-Real-IP {client_ip}
+               import lux_upstreams
+               lb_policy first
+           }
+       }
+
        handle {
            reverse_proxy 127.0.0.1:3001 100.x.y.z:3001 {
                header_up X-Real-IP {client_ip}
-               lb_policy least_conn
+               import lux_upstreams
+               lb_policy first
                lb_try_duration 5s
-               health_uri /api/health
-               health_interval 5s
-               health_timeout 3s
-               fail_duration 30s
+               unhealthy_request_count 40
            }
        }
    }
    ```
+   Blok `https://` (custom domain klien, On-Demand TLS) diberi `handle` yang sama, dengan `header_up X-Real-IP {remote_host}`
+   dan `header_up -CF-Connecting-IP` seperti aslinya. Tanpa itu trafik custom domain tidak pernah sampai ke replika.
+   Catatan:
+   - **Kenapa SSE dipisah:** stream yang terbuka lama akan terhitung sebagai permintaan bersamaan. Layar TV dan galeri
+     kenangan yang dibuka tamu selama acara bisa membuat server utama terus dianggap penuh, sehingga semua pengunjung baru
+     terlempar ke replika. SSE yang dilayani replika juga bergantung pada internet rumah dan koneksi `LISTEN` replika ke
+     database lewat Tailscale. Dengan replika sebagai cadangan, stream tersambung ulang ke replika saat server utama
+     deploy, dan event tetap sampai karena NOTIFY lewat database yang sama.
+   - **Hitungan permintaan dibagi per alamat dial, bukan per blok.** Caddy menyimpan status upstream (termasuk jumlah
+     permintaan yang sedang berjalan) di pool global berkunci string alamat (`modules/caddyhttp/reverseproxy/hosts.go`:
+     `hosts.LoadOrStore(u.String(), host)`). Bila blok SSE memakai `127.0.0.1:3001` seperti blok terakhir, stream tetap
+     ikut terhitung. Karena itu blok SSE memakai `localhost:3001`. Di VPS `localhost` diresolusi ke `::1` lalu
+     `127.0.0.1`; `::1` ditolak seketika dan Caddy tersambung ke `127.0.0.1` (diuji: `curl http://localhost:3001/api/health`
+     200). Alamat replika sama di kedua blok, jadi stream yang pindah ke replika saat server utama deploy ikut terhitung di
+     replika selama itu.
+   - **N berlaku untuk setiap upstream di blok itu, termasuk replika.** Bila server utama dan replika sama-sama menangani N
+     permintaan, permintaan baru menunggu `lb_try_duration` lalu dijawab 503 `no upstreams available`. Batas per server yang
+     berbeda hanya bisa lewat konfigurasi JSON (`max_requests` per upstream); Caddyfile tidak punya sub-arahan untuk itu.
+   - **Rute unggahan:** berkas mengalir server utama → replika lewat Tailscale, lalu replika mengunggah hasilnya ke R2 dengan
+     kecepatan upload rumah. Pakai bila upload rumah cukup besar; bila tidak, hapus blok `@upload`.
+   - **Alternatif pembagian tetap:** `lb_policy weighted_round_robin 3 1` (utama 3 bagian, replika 1) bila ingin replika
+     selalu ikut melayani. `least_conn` membagi rata dan tidak cocok karena replika lebih lambat per query database.
+   - Contoh di atas sudah divalidasi dengan Caddy 2.11.7 (`caddy validate`, 8 Des 2026).
+
    Uji dengan `sudo caddy validate --config /etc/caddy/Caddyfile`, lalu `sudo systemctl reload caddy`. Header `X-Lux-Server`
    pada respons menunjukkan server yang melayani.
 6. Deploy otomatis: isi `REPLICA_HOSTS="luxenary@100.x.y.z"` di `.env` server utama dan pasang kunci SSH server utama di
@@ -485,9 +644,36 @@ Nilai berikut **wajib sama** dengan server utama: `AUTH_SECRET`/`NEXTAUTH_SECRET
 7. Uji: buka `/demo/<tema builder>` dan satu undangan terbit lewat replika; ubah demo di admin (server utama), lalu muat
    ulang lewat replika dan pastikan perubahannya tampil.
 
-### 10.5 Batas yang diketahui
+### 10.7 Menentukan batas overflow (N)
+Angka 40 di contoh belum diukur. Tentukan dengan uji beban terhadap server uji yang spesifikasinya sama dengan server utama
+(jangan terhadap produksi yang sedang melayani klien):
+1. Pilih halaman yang paling sering dibuka tamu (undangan terbit) dan satu rute API ringan.
+2. Naikkan jumlah permintaan bersamaan bertahap (10, 20, 40, 80) dengan alat uji beban seperti `oha` atau `hey`, sambil
+   mencatat p95 waktu respons dan pemakaian CPU.
+3. Ambil jumlah bersamaan tepat sebelum p95 melonjak atau CPU menempel 100%, lalu pakai sekitar 70% dari angka itu sebagai N.
+4. Uji ulang setelah memasang replika: pada beban di atas N, header `X-Lux-Server` harus mulai menunjukkan nama replika.
+
+### 10.8 Batas yang diketahui
 - Replika bergantung pada server utama untuk database: bila server utama mati, replika ikut tidak dapat melayani.
-- Setiap query dari replika ke database menempuh jaringan antar server; ukur jedanya sebelum memakai server di lokasi jauh.
+- Setiap query dari replika ke database menempuh jaringan antar server; ukur jedanya sebelum memakai server di lokasi jauh
+  (10.3: 35–44 ms dari VPS ke node rumah).
+- Rute admin dan pekerjaan admin (ffmpeg musik/aset demo/video template, thumbnail Chrome) hanya berjalan di server utama
+  (10.3).
+- Event SSE tidak disimpan. Klien yang terputus saat berpindah server tidak menerima event selama jeda itu; Layar Sapa TV
+  membetulkan angka hadir setelah tersambung lagi (SYSTEM_ARCHITECTURE butir 140), galeri kenangan belum diperiksa untuk
+  hal yang sama.
 - Cache memori per proses (pengaturan 30–60 detik, resolusi slug/subdomain 60 detik) dapat basi sebentar di server lain.
 - Berkas yang diletakkan manual di disk server utama (mis. scp foto demo) baru sampai ke replika setelah
   `npx tsx scripts/share-existing-files.ts --apply` (dijalankan otomatis setiap deploy server utama).
+
+### 10.9 Urutan aktivasi server bantuan (ringkas)
+| # | Langkah | Di mana | Bukti selesai |
+|---|---|---|---|
+| 1 | ACL Tailscale + tag, hapus perangkat lama | Konsol Tailscale | `tailscale ping` replika ↔ utama berhasil; ponsel/laptop tidak bisa menjangkau `luxvite-utama:5432` |
+| 2 | Pasang homelab: Ubuntu, Tailscale, ufw (Tahap 1.3, hanya OpenSSH), Node 22, PM2, ffmpeg, Chrome | Homelab | `tailscale ping` dari VPS `via <ip>:<port>` (langsung) |
+| 3 | `listen_addresses`, `lux_replika`, `pg_hba.conf` | Server utama | `psql ... sslmode=require` dari replika berhasil, dari node lain gagal |
+| 4 | `.env` replika (10.5), `./deploy.sh` | Homelab | Smoke test lulus; `curl http://100.x.y.z:3001/api/health` dari VPS 200 |
+| 5 | Uji beban, tetapkan N (10.7) | Server uji | Angka N tercatat |
+| 6 | Caddy overflow, kedua blok (10.6 langkah 5) | Server utama | `caddy validate` lulus; `X-Lux-Server` menunjukkan replika saat beban > N |
+| 7 | `REPLICA_HOSTS` untuk deploy otomatis | Server utama | Deploy berikutnya menulis `logs/deploy-replica-<ip>.log` |
+| 8 | Uji Layar Sapa TV saat server utama deploy | Keduanya | Layar tersambung ulang (ke replika), angka hadir tepat |

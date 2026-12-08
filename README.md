@@ -542,6 +542,7 @@ Satu server utama dan satu atau lebih replika (`LUX_SERVER_ROLE=replica`) di bel
 - HTML terbit dan demo di-cache per server dan dibangun ulang bila versinya di `render_versions` berubah (`lib/renderVersion.ts`).
 - Berkas buatan aplikasi (master Theme Builder, aset tema, font, aset demo, musik, logo, arsip) disalin ke bucket privat `shared/` dan ditarik server lain (dua arah) (`lib/sharedFiles.ts`).
 - Panel admin, migrasi, cron pemeliharaan, dan backup hanya di server utama; deploy server utama lebih dulu.
+- Server bantuan di rumah tanpa IP statis cukup lewat Tailscale; pembagi bebannya Caddy di server utama (gratis): server utama melayani lebih dulu, replika menerima limpahan di atas N permintaan bersamaan, SSE dilayani server utama dengan replika sebagai cadangan. Urutan keamanan (ACL Tailscale, `pg_hba.conf`) dan daftar aktivasi ada di Tahap 10.3–10.9.
 - *Panduan lengkap:* [Tahap 10: DEPLOYMENT_VPS_CADDY.md](docs/admin/DEPLOYMENT_VPS_CADDY.md#tahap-10-server-aplikasi-tambahan-replika) dan [SYSTEM_ARCHITECTURE.md (17.13)](docs/SYSTEM_ARCHITECTURE.md#1713--arsitektur-multi-server-server-utama-dan-replika).
 
 ---
