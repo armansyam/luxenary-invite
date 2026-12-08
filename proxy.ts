@@ -170,6 +170,16 @@ export async function proxy(originalReq: NextRequest, ctx?: unknown) {
     requestHeaders.set("x-nonce", nonce);
     // Simpan host asli sebelum rewrite (Auth.js mengubah origin req.url menjadi NEXTAUTH_URL sehingga rewrite lintas-origin menimpa header Host).
     requestHeaders.set("x-lux-host", cleanHost);
+    // Root layout membentuk <link rel="canonical"> dari path ini. Hanya halaman platform di domain utama yang diberi
+    // canonical (undangan diberi noindex); header kiriman klien selalu ditimpa atau dibuang.
+    if (isRootDomain && !pathname.startsWith("/s/")) {
+      requestHeaders.set("x-lux-pathname", pathname);
+    } else {
+      requestHeaders.delete("x-lux-pathname");
+    }
+    // Undangan klien memuat nama tuan rumah dan tamu (?to=Nama), jadi tidak diindeks. Host subdomain dan custom domain hanya
+    // melayani undangan; di domain utama penandanya dipasang untuk /s/<subdomain> dan oleh routing slug datar di bawah.
+    let robotsNoindex = isSubdomainOfOurs || isCustomDomain || pathname.startsWith("/s/");
     // Strict nonce CSP hanya untuk halaman aplikasi platform di domain utama (apex).
     // Host subdomain/custom domain merender undangan terbit yang memerlukan inline script tema.
     const strictNonceCsp =
@@ -182,12 +192,16 @@ export async function proxy(originalReq: NextRequest, ctx?: unknown) {
       requestHeaders.set("Content-Security-Policy", strictNonceCsp);
     }
 
+    const withRobots = (res: NextResponse) => {
+      if (robotsNoindex) res.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return res;
+    };
     const passNext = () =>
-      applyCspHeaders(NextResponse.next({ request: { headers: requestHeaders } }), pathname, req.nextUrl.searchParams, strictNonceCsp);
+      withRobots(applyCspHeaders(NextResponse.next({ request: { headers: requestHeaders } }), pathname, req.nextUrl.searchParams, strictNonceCsp));
     const passRewrite = (url: URL | string) => {
       const parsed = typeof url === "string" ? new URL(url, internalOrigin) : url;
       const internalTarget = new URL(`${parsed.pathname}${parsed.search}`, internalOrigin);
-      return applyCspHeaders(NextResponse.rewrite(internalTarget, { request: { headers: requestHeaders } }), pathname, req.nextUrl.searchParams, strictNonceCsp);
+      return withRobots(applyCspHeaders(NextResponse.rewrite(internalTarget, { request: { headers: requestHeaders } }), pathname, req.nextUrl.searchParams, strictNonceCsp));
     };
 
     // HTML terbit tersimpan di public/published hanya untuk dibaca rute slug/subdomain, yang memeriksa status undangan.
@@ -504,6 +518,9 @@ export async function proxy(originalReq: NextRequest, ctx?: unknown) {
 
       if (segments.length >= 1 && !SYSTEM_PATHS.includes(segments[0])) {
         let slug = segments[0]; // Default slug is the first segment
+        // Segmen bertitik adalah berkas rute (robots.txt, sitemap.xml), bukan slug undangan.
+        robotsNoindex = !slug.includes(".");
+        if (robotsNoindex) requestHeaders.delete("x-lux-pathname");
 
         // Sub-routes di bawah slug (memories, sharemoment, galery) ATAU SEO URL (couple-slug/invitation-slug)
         if (segments.length >= 2) {

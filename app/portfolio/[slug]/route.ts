@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { STORAGE_PROVIDER, s3Client } from "@/lib/storage";
 import { portfolioHtmlCache } from "@/lib/cache";
 import { isSafePathSegment } from "@/lib/fsSafe";
+import { withCanonicalLink } from "@/lib/canonicalLink";
 import { logger } from "@/lib/logger";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import fs from "fs";
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   if (STORAGE_PROVIDER === "r2" || STORAGE_PROVIDER === "s3") {
     const cachedHtml = portfolioHtmlCache.get(slug);
     if (cachedHtml !== null) {
-      return new NextResponse(cachedHtml, {
+      return new NextResponse(withCanonicalLink(cachedHtml, `/portfolio/${slug}`), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       const bodyString = await data.Body.transformToString();
       portfolioHtmlCache.set(slug, bodyString);
 
-      return new NextResponse(bodyString, {
+      return new NextResponse(withCanonicalLink(bodyString, `/portfolio/${slug}`), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       await fs.promises.access(localHtmlPath);
       const htmlContent = await fs.promises.readFile(localHtmlPath, "utf-8");
       
-      return new NextResponse(htmlContent, {
+      return new NextResponse(withCanonicalLink(htmlContent, `/portfolio/${slug}`), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
