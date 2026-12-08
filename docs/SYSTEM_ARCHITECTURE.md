@@ -2400,7 +2400,7 @@ Untuk memberikan pengalaman interaktif penuh bagi calon klien sebelum memesan pa
      ```
    - **Evaluasi Truthiness:** Blok dipertahankan jika nilai variabel truthy (bukan `undefined`, `null`, `false`, `"false"`, `0`, atau `"0"`). Jika klien menonaktifkan sakelar fitur di dashboard, seluruh blok dihapus bersih dari dokumen (*zero ghost elements* / tanpa menyisakan tag kosong).
    - Mendukung blok invers `{{#unless condition}} ... {{/unless}}`.
-   - Sejak 8 Des 2026 kedua blok menerima `{{else}}` (`splitElse` di `lib/renderTemplate.ts`; `{{else}}` milik `{{#unless}}` bersarang dilewati). Lihat butir 144.
+   - Sejak 8 Des 2026 kedua blok menerima `{{else}}` (`splitElse` di `lib/renderTemplate.ts`; `{{else}}` milik `{{#unless}}` bersarang dilewati). Lihat butir 145.
 3. **Penerapan Pilot pada Tema Candani (`themes/wedding/modern/candani.html`):**
    - Menggantikan injeksi kartu hitam generik `.journey-card-container` dengan tata letak native `.candani-story-flow` yang terintegrasi dengan ornamen floral, pembatas SVG melengkung, tipografi *Italiana* / *Playfair Display*, dan tanda tangan *Parisienne*.
 4. **Pembaruan Starter Blueprint (`themes/_blueprints/wedding/starter-blueprint.html` & `public/downloads/starter-blueprint.html`):**
