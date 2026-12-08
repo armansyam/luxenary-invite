@@ -301,9 +301,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Kode kupon wajib diisi" }, { status: 400 });
       }
 
-      const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-      if (cleanCode.length < 3 || cleanCode.length > 20) {
-        return NextResponse.json({ error: "Kode kupon harus berupa 3-20 karakter huruf, angka, atau tanda minus" }, { status: 400 });
+      // Kode ditolak, bukan dibersihkan diam-diam: pembeli mengetik kode persis seperti yang dipromosikan, dan
+      // /api/public/promo/validate hanya merapikan spasi tepi dan huruf besar.
+      const cleanCode = code.trim().toUpperCase();
+      if (!/^[A-Z0-9][A-Z0-9.-]{1,18}[A-Z0-9]$/.test(cleanCode)) {
+        return NextResponse.json({ error: "Kode kupon harus 3–20 karakter: huruf, angka, titik, atau tanda minus, diawali dan diakhiri huruf atau angka (contoh: SOREHARI.STORY)" }, { status: 400 });
       }
 
       const couponError = couponInputError({ discountType, discountValue, maxDiscountAmount, quotaLimit, validFrom, validUntil });
