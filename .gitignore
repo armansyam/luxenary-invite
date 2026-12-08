@@ -104,3 +104,8 @@ public/portfolio/assets/
 
 # Keluaran skrip QA (ditimpa tiap dijalankan)
 /reports/
+
+# Aset video & screenshot konten lokal (tidak masuk repo Git)
+/videos-demo/
+/screenshots-demo/
+/marketing/reels-disposable-camera/

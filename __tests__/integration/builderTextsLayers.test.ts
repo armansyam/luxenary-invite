@@ -150,6 +150,8 @@ describe.skipIf(!IS_TEST_DB)("teks bawaan lewat engine dan alur klien", () => {
     }));
     expect(res.status).toBe(200);
     const inv = await prisma.invitation.findFirstOrThrow({ where: { userId: user.id } });
+    // Teks seksi kisah hanya tampil bila klien mengisi kisah.
+    await prisma.invitation.update({ where: { id: inv.id }, data: { loveStory: [{ title: "Awal", content: "Bertemu di kampus." }] } });
 
     const preview = await previewGet(request(`/api/client/invitations/${inv.id}/preview`, "GET"), { params: Promise.resolve({ id: inv.id }) });
     const html = await preview.text();

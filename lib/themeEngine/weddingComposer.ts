@@ -26,7 +26,7 @@ import {
   primaryEventOf,
   collectGalleryPhotos,
   NUMBER_WORDS,
-  parseVideoEmbed,
+  buildVideoTeaserHtml,
   generateInitialAvatarSvg,
 } from "@/lib/themeEngine/shared";
 
@@ -317,13 +317,14 @@ export async function composeWeddingData(inv: any) {
 
     storyItemsHtml = rawStories.map((st: any, idx: number) => {
       const numWord = NUMBER_WORDS[idx] || String(idx + 1);
+      const chapterDate = String(st.date || "").trim();
       let heading = st.title || "";
       if (!heading.toLowerCase().startsWith("chapter")) {
         heading = `Chapter ${numWord}: ${heading}`;
       }
       return `
         <div class="story-chapter-block journey-chapter-item">
-          <span class="sc-label chapter-eyebrow">CHAPTER ${numWord}</span>
+          <span class="sc-label chapter-eyebrow">CHAPTER ${numWord}${chapterDate ? `<span class="sc-date"> · ${escapeHtml(chapterDate)}</span>` : ""}</span>
           <h4 class="sc-title chapter-heading serif" data-lux-field="stories.${idx}.title">${escapeHtml(st.title || heading)}</h4>
           <p class="sc-desc chapter-desc" data-lux-field="stories.${idx}.content">${nl2br(st.content || st.description || "")}</p>
         </div>
@@ -349,34 +350,7 @@ export async function composeWeddingData(inv: any) {
   const allPhotos = await collectGalleryPhotos(inv, featureSettings);
 
   // 4. Video Player HTML
-  const videoGalleryRawUrl = safeExternalUrl(featureSettings.videoGalleryUrl);
-  const embedVideoUrl = parseVideoEmbed(videoGalleryRawUrl);
-  let videoPlayerHtml = "";
-  if (embedVideoUrl) {
-    if (embedVideoUrl.includes("youtube.com/embed") || embedVideoUrl.includes("player.vimeo.com")) {
-      videoPlayerHtml = `
-        <div class="video-teaser-box" style="margin: 1.5rem auto 2rem; max-width: 480px; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15);">
-          <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
-            <iframe 
-              src="${escapeHtml(embedVideoUrl)}"
-              title="Pre-Wedding Teaser"
-              style="position: absolute; top:0; left:0; width:100%; height:100%; border:0;" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-              allowfullscreen>
-            </iframe>
-          </div>
-        </div>
-      `;
-    } else {
-      videoPlayerHtml = `
-        <div class="video-teaser-box" style="margin: 1.5rem auto 2rem; max-width: 480px; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15);">
-          <video controls playsinline style="width:100%; display:block;">
-            <source src="${escapeHtml(videoGalleryRawUrl)}" type="video/mp4">
-          </video>
-        </div>
-      `;
-    }
-  }
+  const videoPlayerHtml = buildVideoTeaserHtml(featureSettings.videoGalleryUrl, featureSettings.videoGalleryPoster, "Pre-Wedding Teaser");
 
   // 5. OUR MOMENT Section (Max 10 photos on page + button to open full lightbox)
   let gallerySectionHtml = "";
@@ -420,43 +394,44 @@ export async function composeWeddingData(inv: any) {
         </div>
 
         <button type="button" class="btn-outline-box btn-show-gallery" onclick="luxOpenFullGallery()">
-          LIHAT SEMUA FOTO (${allPhotos.length} FOTO)
+          ${escapeHtml(dict.galleryViewAll)} (${allPhotos.length} ${escapeHtml(dict.galleryPhotoUnit)})
         </button>
         ` : ""}
 
         <style>
-          /* OUR MOMENT UNIVERSAL 4-COLUMN SMART PUZZLE GRID */
-          .moments-grid-10 {
-            display: grid !important; grid-template-columns: repeat(4, 1fr) !important; grid-auto-flow: dense !important;
-            gap: 5px !important; margin-bottom: 2.2rem !important; width: 100% !important;
+          /* Tanpa !important: selector master berawalan #moments (ID) selalu menang. Awalan atribut ini tetap mengalahkan
+             reset umum master seperti img { height: auto } atau .sec-flow div. */
+          [data-lux-section="gallery"] .moments-grid-10 {
+            display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-flow: dense;
+            gap: 5px; margin-bottom: 2.2rem; width: 100%;
           }
-          .moment-photo-item {
-            position: relative !important; overflow: hidden !important; border-radius: 6px !important; cursor: pointer !important;
-            border: 1px solid rgba(255,255,255,0.12) !important; box-shadow: 0 4px 12px rgba(0,0,0,0.35) !important;
-            transition: border-color 0.25s ease, filter 0.25s ease !important; aspect-ratio: 3/4 !important;
+          [data-lux-section="gallery"] .moment-photo-item {
+            position: relative; overflow: hidden; border-radius: 6px; cursor: pointer;
+            border: 1px solid color-mix(in srgb, currentColor 12%, transparent); box-shadow: 0 4px 12px color-mix(in srgb, var(--bg-dark, #000) 35%, transparent);
+            transition: border-color 0.25s ease, filter 0.25s ease; aspect-ratio: 3/4;
           }
-          .moment-photo-item.is-landscape { grid-column: span 2 !important; aspect-ratio: 3/2 !important; }
-          .moment-photo-item:hover { border-color: rgba(255,255,255,0.35) !important; filter: brightness(1.08) !important; }
-          .moment-photo-item:hover img { transform: none !important; }
-          .moment-photo-item img { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important; }
-          .btn-show-gallery { display: inline-block !important; margin-bottom: 0 !important; }
+          [data-lux-section="gallery"] .moment-photo-item.is-landscape { grid-column: span 2; aspect-ratio: 3/2; }
+          [data-lux-section="gallery"] .moment-photo-item:hover { border-color: color-mix(in srgb, currentColor 35%, transparent); filter: brightness(1.08); }
+          [data-lux-section="gallery"] .moment-photo-item:hover img { transform: none; }
+          [data-lux-section="gallery"] .moment-photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+          [data-lux-section="gallery"] .btn-show-gallery { display: inline-block; margin-bottom: 0; }
 
           /* LIGHTBOX MODALS UNIVERSAL */
           .gallery-modal-backdrop {
             position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
             width: 100vw !important; max-width: 100vw !important; height: 100vh !important; min-height: 100% !important; margin: 0 !important;
             border: none !important; border-radius: 0 !important; box-shadow: none !important; z-index: 99990 !important;
-            background: rgba(7,7,9,0.96) !important; backdrop-filter: blur(20px) !important;
+            background: color-mix(in srgb, var(--bg-dark, #000) 96%, transparent) !important; backdrop-filter: blur(20px) !important; color: var(--lux-overlay-fg, #fff) !important;
             display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important;
             opacity: 0 !important; visibility: hidden !important; transition: all 0.3s ease !important;
             overflow-y: auto !important; padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1rem calc(2rem + env(safe-area-inset-bottom, 0px)) !important; box-sizing: border-box !important;
           }
           .gallery-modal-backdrop.open { opacity: 1 !important; visibility: visible !important; }
           .gallery-modal-container { max-width: 600px !important; width: 100% !important; margin: 0 auto !important; }
-          .gallery-modal-header { display: flex !important; justify-content: space-between !important; align-items: center !important; margin-bottom: 1.5rem !important; padding-bottom: 0.8rem !important; border-bottom: 1px solid rgba(255,255,255,0.15) !important; }
-          .modal-gallery-title { font-size: 1.6rem !important; color: #fff !important; letter-spacing: 0.1em !important; margin: 0 !important; }
+          .gallery-modal-header { display: flex !important; justify-content: space-between !important; align-items: center !important; margin-bottom: 1.5rem !important; padding-bottom: 0.8rem !important; border-bottom: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 15%, transparent) !important; }
+          .modal-gallery-title { font-size: 1.6rem !important; color: var(--lux-overlay-fg, #fff) !important; letter-spacing: 0.1em !important; margin: 0 !important; }
           .gallery-modal-close {
-            background: rgba(255,255,255,0.1) !important; border: 1px solid rgba(255,255,255,0.1) !important; color: #ffffff !important;
+            background: color-mix(in srgb, var(--lux-overlay-fg, #fff) 10%, transparent) !important; border: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 10%, transparent) !important; color: var(--lux-overlay-fg, #fff) !important;
             width: 38px !important; height: 38px !important; border-radius: 50% !important; font-size: 1.1rem !important; cursor: pointer !important;
             display: flex !important; align-items: center !important; justify-content: center !important;
           }
@@ -464,31 +439,31 @@ export async function composeWeddingData(inv: any) {
           @media (max-width: 480px) { .gallery-modal-grid { columns: 3 !important; } }
           .full-gallery-item {
             break-inside: avoid !important; margin-bottom: 8px !important; overflow: hidden !important; border-radius: 6px !important; cursor: pointer !important;
-            border: 1px solid rgba(255,255,255,0.12) !important; transition: border-color 0.25s ease, filter 0.25s ease !important;
+            border: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 12%, transparent) !important; transition: border-color 0.25s ease, filter 0.25s ease !important;
           }
           .full-gallery-item img { width: 100% !important; height: auto !important; display: block !important; }
-          .full-gallery-item:hover { border-color: rgba(255,255,255,0.35) !important; filter: brightness(1.08) !important; }
+          .full-gallery-item:hover { border-color: color-mix(in srgb, var(--lux-overlay-fg, #fff) 35%, transparent) !important; filter: brightness(1.08) !important; }
 
           /* ZOOM LIGHTBOX UNIVERSAL */
           .lux-zoom-backdrop {
-            position: fixed !important; inset: 0 !important; z-index: 99999 !important; background: rgba(0,0,0,0.96) !important; backdrop-filter: blur(16px) !important;
+            position: fixed !important; inset: 0 !important; z-index: 99999 !important; background: color-mix(in srgb, var(--bg-dark, #000) 96%, transparent) !important; backdrop-filter: blur(16px) !important;
             display: flex !important; align-items: center !important; justify-content: center !important; opacity: 0 !important; visibility: hidden !important; transition: all 0.3s ease !important;
             padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) !important; touch-action: none !important; overscroll-behavior: contain !important;
           }
           .lux-zoom-backdrop.open { opacity: 1 !important; visibility: visible !important; }
           .lux-zoom-close {
-            position: fixed !important; top: calc(18px + env(safe-area-inset-top, 0px)) !important; right: calc(18px + env(safe-area-inset-right, 0px)) !important; background: rgba(35,35,38,0.85) !important; backdrop-filter: blur(10px) !important;
-            border: 1px solid rgba(255,255,255,0.1) !important; color: #fff !important; width: 44px !important; height: 44px !important; border-radius: 50% !important;
+            position: fixed !important; top: calc(18px + env(safe-area-inset-top, 0px)) !important; right: calc(18px + env(safe-area-inset-right, 0px)) !important; background: color-mix(in srgb, color-mix(in srgb, var(--lux-overlay-fg, #fff) 13%, var(--bg-dark, #000)) 85%, transparent) !important; backdrop-filter: blur(10px) !important;
+            border: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 10%, transparent) !important; color: var(--lux-overlay-fg, #fff) !important; width: 44px !important; height: 44px !important; border-radius: 50% !important;
             font-size: 1.2rem !important; cursor: pointer !important; z-index: 100000 !important; display: flex !important; align-items: center !important; justify-content: center !important;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.6) !important; transition: transform 0.2s !important;
+            box-shadow: 0 4px 20px color-mix(in srgb, var(--bg-dark, #000) 60%, transparent) !important; transition: transform 0.2s !important;
             touch-action: manipulation !important;
           }
-          .lux-zoom-close:hover { transform: scale(1.08) !important; background: #ffffff !important; color: #070709 !important; }
+          .lux-zoom-close:hover { transform: scale(1.08) !important; background: var(--lux-overlay-fg, #fff) !important; color: var(--bg-dark, #000) !important; }
           .lux-zoom-nav {
-            position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; background: rgba(35,35,38,0.85) !important; backdrop-filter: blur(10px) !important;
-            border: 1px solid rgba(255,255,255,0.1) !important; color: #fff !important; width: 44px !important; height: 44px !important; border-radius: 50% !important;
+            position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; background: color-mix(in srgb, color-mix(in srgb, var(--lux-overlay-fg, #fff) 13%, var(--bg-dark, #000)) 85%, transparent) !important; backdrop-filter: blur(10px) !important;
+            border: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 10%, transparent) !important; color: var(--lux-overlay-fg, #fff) !important; width: 44px !important; height: 44px !important; border-radius: 50% !important;
             font-size: 1.8rem !important; display: flex !important; align-items: center !important; justify-content: center !important; cursor: pointer !important; z-index: 100000 !important;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.6) !important;
+            box-shadow: 0 4px 20px color-mix(in srgb, var(--bg-dark, #000) 60%, transparent) !important;
           }
           .lux-zoom-nav.prev { left: 14px !important; }
           .lux-zoom-nav.next { right: 14px !important; }
@@ -496,10 +471,10 @@ export async function composeWeddingData(inv: any) {
             max-width: 90vw !important; max-height: 80vh !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
             position: relative !important; z-index: 99999 !important;
           }
-          .lux-zoom-img-box img { max-width: 100% !important; max-height: 75vh !important; object-fit: contain !important; border-radius: 8px !important; box-shadow: 0 15px 50px rgba(0,0,0,0.9) !important; }
+          .lux-zoom-img-box img { max-width: 100% !important; max-height: 75vh !important; object-fit: contain !important; border-radius: 8px !important; box-shadow: 0 15px 50px color-mix(in srgb, var(--bg-dark, #000) 90%, transparent) !important; }
           .lux-zoom-counter {
-            font-size: 0.75rem !important; letter-spacing: 0.2em !important; color: #fff !important;
-            margin-top: 0.8rem !important; font-weight: 600 !important; text-transform: uppercase !important; background: rgba(0,0,0,0.6) !important; padding: 4px 12px !important; border-radius: 20px !important; border: 1px solid rgba(255,255,255,0.1) !important;
+            font-size: 0.75rem !important; letter-spacing: 0.2em !important; color: var(--lux-overlay-fg, #fff) !important;
+            margin-top: 0.8rem !important; font-weight: 600 !important; text-transform: uppercase !important; background: color-mix(in srgb, var(--bg-dark, #000) 60%, transparent) !important; padding: 4px 12px !important; border-radius: 20px !important; border: 1px solid color-mix(in srgb, var(--lux-overlay-fg, #fff) 10%, transparent) !important;
           }
         </style>
       </section>
@@ -883,13 +858,13 @@ export async function composeWeddingData(inv: any) {
           if (!result.ok || !data.success) {
             var errMsg = data.error || ${jsonForInlineScript(dict.rsvpSendError)};
             if (statusBox) {
-              statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:rgba(248,113,113,0.15); border:1px solid rgba(248,113,113,0.3); color:#f87171;';
+              statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:color-mix(in srgb, var(--lux-danger, #f87171) 15%, transparent); border:1px solid color-mix(in srgb, var(--lux-danger, #f87171) 30%, transparent); color:var(--lux-danger, #f87171);';
               statusBox.textContent = errMsg;
             }
             return;
           }
           if (statusBox) {
-            statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:rgba(74,222,128,0.15); border:1px solid rgba(74,222,128,0.3); color:#4ade80; font-weight:600;';
+            statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:color-mix(in srgb, var(--lux-success, #4ade80) 15%, transparent); border:1px solid color-mix(in srgb, var(--lux-success, #4ade80) 30%, transparent); color:var(--lux-success, #4ade80); font-weight:600;';
             statusBox.textContent = ${jsonForInlineScript(dict.rsvpSentSuccess)};
           }
 
@@ -903,8 +878,8 @@ export async function composeWeddingData(inv: any) {
             newCard.className = 'wish-item';
             var isHadir = status === 'hadir';
             var badgeText = isHadir ? (${jsonForInlineScript(dict.attending)} + ' (' + count + ' ' + ${jsonForInlineScript(dict.paxUnit)} + ')') : ${jsonForInlineScript(dict.declined)};
-            var badgeBg = isHadir ? 'rgba(74,222,128,0.15)' : 'rgba(248,113,113,0.15)';
-            var badgeColor = isHadir ? '#4ade80' : '#f87171';
+            var badgeBg = isHadir ? 'color-mix(in srgb, var(--primary) 20%, transparent)' : 'color-mix(in srgb, var(--text-muted) 18%, transparent)';
+            var badgeColor = isHadir ? 'var(--primary)' : 'var(--text-muted)';
 
             var safeName = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             var safeMsg = message ? message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
@@ -924,7 +899,7 @@ export async function composeWeddingData(inv: any) {
         })
         .catch(function(err) {
           if (statusBox) {
-            statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:rgba(248,113,113,0.15); border:1px solid rgba(248,113,113,0.3); color:#f87171;';
+            statusBox.style.cssText = 'display:block; margin-top:1rem; padding:0.8rem 1rem; border-radius:8px; font-size:0.82rem; text-align:center; background:color-mix(in srgb, var(--lux-danger, #f87171) 15%, transparent); border:1px solid color-mix(in srgb, var(--lux-danger, #f87171) 30%, transparent); color:var(--lux-danger, #f87171);';
             statusBox.textContent = ${jsonForInlineScript(dict.rsvpSendError)};
           }
         })
@@ -949,8 +924,8 @@ export async function composeWeddingData(inv: any) {
               wishesList.innerHTML = data.rsvps.map(function(r) {
                 var isHadir = String(r.status).toLowerCase() === 'hadir';
                 var badgeText = isHadir ? (${jsonForInlineScript(dict.attending)} + ' (' + (r.guestCount || 1) + ' ' + ${jsonForInlineScript(dict.paxUnit)} + ')') : ${jsonForInlineScript(dict.declined)};
-                var badgeBg = isHadir ? 'rgba(74,222,128,0.15)' : 'rgba(248,113,113,0.15)';
-                var badgeColor = isHadir ? '#4ade80' : '#f87171';
+                var badgeBg = isHadir ? 'color-mix(in srgb, var(--primary) 20%, transparent)' : 'color-mix(in srgb, var(--text-muted) 18%, transparent)';
+                var badgeColor = isHadir ? 'var(--primary)' : 'var(--text-muted)';
                 var safeName = String(r.guestName || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 var safeMsg = r.message ? String(r.message).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
                 var safeReply = r.replyMessage ? String(r.replyMessage).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
@@ -979,7 +954,7 @@ export async function composeWeddingData(inv: any) {
   let dressCodeHtml = "";
   if (showDresscode && (dressCodeColors || dressCodeNote)) {
     const colorBadges = dressCodeColors
-      ? String(dressCodeColors).split(",").map((c: string) => `<span style="width:28px; height:28px; border-radius:50%; background:${escapeHtml(safeCssColor(c))}; display:inline-block; border:2px solid rgba(255,255,255,0.7); box-shadow:0 4px 10px rgba(0,0,0,0.35);"></span>`).join("")
+      ? String(dressCodeColors).split(",").map((c: string) => `<span style="width:28px; height:28px; border-radius:50%; background:${escapeHtml(safeCssColor(c))}; display:inline-block; border:2px solid color-mix(in srgb, currentColor 70%, transparent); box-shadow:0 4px 10px color-mix(in srgb, var(--bg-dark, #000) 35%, transparent);"></span>`).join("")
       : "";
 
     dressCodeHtml = `
@@ -988,7 +963,7 @@ export async function composeWeddingData(inv: any) {
         <h2 class="sec-main-title serif" data-lux-field="customLabels.dressCodeTitle">${escapeHtml(dressCodeTitle)}</h2>
         <p class="sec-sub" data-lux-field="customLabels.dressCodeSubtitle">${escapeHtml(dressCodeSubtitle)}</p>
         ${colorBadges ? `<div style="display:flex; justify-content:center; gap:12px; margin: 1.5rem 0;">${colorBadges}</div>` : ""}
-        ${dressCodeNote ? `<p style="margin:0; font-size:0.8rem; color:var(--dresscode-note, rgba(255,255,255,0.75)); line-height:1.5;">${escapeHtml(dressCodeNote)}</p>` : ""}
+        ${dressCodeNote ? `<p style="margin:0; font-size:0.8rem; color:var(--dresscode-note, color-mix(in srgb, currentColor 75%, transparent)); line-height:1.5;">${escapeHtml(dressCodeNote)}</p>` : ""}
       </section>
     `;
   }
@@ -1039,8 +1014,8 @@ export async function composeWeddingData(inv: any) {
         <span class="sec-eyebrow" data-lux-field="customLabels.turutMengundangEyebrow">${escapeHtml(turutMengundangEyebrow)}</span>
         <h2 class="sec-main-title serif" data-lux-field="customLabels.turutMengundangTitle">${escapeHtml(turutMengundangTitle)}</h2>
         <p class="sec-sub" data-lux-field="customLabels.turutMengundangSubtitle">${escapeHtml(turutMengundangSubtitle)}</p>
-        <div style="display:flex; flex-direction:column; gap:0.6rem; margin-top:1.5rem; font-size:0.88rem; color:rgba(255,255,255,0.85);">
-          ${lines.map((line: string) => `<p style="margin:0; padding:0.4rem 0; border-bottom:1px dashed rgba(255,255,255,0.12);">${escapeHtml(line.trim())}</p>`).join("")}
+        <div style="display:flex; flex-direction:column; gap:0.6rem; margin-top:1.5rem; font-size:0.88rem; color:color-mix(in srgb, currentColor 85%, transparent);">
+          ${lines.map((line: string) => `<p style="margin:0; padding:0.4rem 0; border-bottom:1px dashed color-mix(in srgb, currentColor 14%, transparent);">${escapeHtml(line.trim())}</p>`).join("")}
         </div>
       </section>
     `;
@@ -1107,7 +1082,7 @@ export async function composeWeddingData(inv: any) {
         ${hasAddress ? `
         <div class="bank-card">
           <span class="bank-label">${escapeHtml(locale === "en" ? "Gift Shipping Address" : "Alamat Pengiriman Kado")}</span>
-          <p style="font-size:0.8rem; color:rgba(255,255,255,0.7); line-height:1.5; margin:0.4rem 0 0.8rem;">
+          <p style="font-size:0.8rem; color:color-mix(in srgb, currentColor 70%, transparent); line-height:1.5; margin:0.4rem 0 0.8rem;">
             ${nl2br(String(inv.shippingAddress).trim())}
           </p>
           <button class="btn-copy" data-copy="${escapeHtml(String(inv.shippingAddress).trim())}" onclick="copyText(this.dataset.copy)">${escapeHtml(locale === "en" ? "Copy Address" : "Salin Alamat")}</button>
@@ -1143,12 +1118,13 @@ export async function composeWeddingData(inv: any) {
 
 
   // 13. QR Access Card HTML for Modal
+  // Latar QR sengaja putih tetap, bukan token: pemindai butuh kode gelap di atas latar terang apa pun palet temanya.
   const qrAccessCardHtml = `
     <div style="text-align:center; padding:1rem 0;">
-      <span style="font-size:0.65rem; letter-spacing:0.3em; text-transform:uppercase; color:rgba(255,255,255,0.6); display:block; margin-bottom:0.4rem; font-weight:600;">Check-In Ticket</span>
-      <h3 style="font-size:1.4rem; color:#fff; font-family:'Cormorant Garamond',serif; margin-bottom:0.2rem;" id="modalGuestName">Tamu Undangan</h3>
-      <p style="font-size:0.75rem; color:rgba(255,255,255,0.65); margin-bottom:1.2rem;">Tunjukkan kode QR ini kepada penerima tamu di lokasi acara.</p>
-      <div style="background:#ffffff; padding:14px; display:inline-block; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+      <span style="font-size:0.65rem; letter-spacing:0.3em; text-transform:uppercase; color:color-mix(in srgb, currentColor 60%, transparent); display:block; margin-bottom:0.4rem; font-weight:600;">Check-In Ticket</span>
+      <h3 style="font-size:1.4rem; color:inherit; font-family:'Cormorant Garamond',serif; margin-bottom:0.2rem;" id="modalGuestName">Tamu Undangan</h3>
+      <p style="font-size:0.75rem; color:color-mix(in srgb, currentColor 65%, transparent); margin-bottom:1.2rem;">Tunjukkan kode QR ini kepada penerima tamu di lokasi acara.</p>
+      <div style="background:#ffffff; padding:14px; display:inline-block; border-radius:12px; box-shadow:0 10px 30px color-mix(in srgb, var(--bg-dark, #000) 50%, transparent);">
         <img class="pass-qr-img" id="modalQrImg" src="${qrDefaultSrc}" alt="QR Check-In" style="width:160px; height:160px; display:block; margin:0 auto;">
       </div>
     </div>
@@ -1424,7 +1400,9 @@ export async function composeWeddingData(inv: any) {
     showQrCheckin,
 
     // Dynamic Section Flags (Theme Freedom & Conditional Blocks)
-    showStory,
+    // Ikut isi cerita, sama dengan mode personal/acara: master yang membungkus seksi dengan {{#if showStory}} tidak
+    // menampilkan judul tanpa isi saat klien belum mengisi cerita.
+    showStory: storyItemsHtml !== "",
     showGallery,
     showGift,
     showDressCode: showDresscode,

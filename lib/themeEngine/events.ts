@@ -56,7 +56,7 @@ export function buildWeddingEventsHtml(params: {
           <span class="ev-cat">${escapeHtml((ev.badge || (idx === 0 ? "SAKRAMEN / AKAD" : "RESEPSI")).toUpperCase())}</span>
           <h3 class="ev-name serif" data-lux-field="events.${idx}.title">${escapeHtml((ev.title || (idx === 0 ? "Akad Nikah" : "Resepsi Pernikahan")).toUpperCase())}</h3>
           ${ev.time ? `<p class="ev-time" data-lux-field="events.${idx}.time">${escapeHtml(ev.time)}</p>` : ""}
-          ${ev.notes ? `<p class="ev-notes" style="font-size:0.75rem; font-style:italic; margin-top:0.3rem; color:rgba(255,255,255,0.7);">${nl2brText(ev.notes)}</p>` : ""}
+          ${ev.notes ? `<p class="ev-notes" style="font-size:0.75rem; font-style:italic; margin-top:0.3rem; color:color-mix(in srgb, currentColor 70%, transparent);">${nl2brText(ev.notes)}</p>` : ""}
           ${buildCalendarButtonsHtml({
             event: {
               ...ev,
@@ -128,11 +128,11 @@ export function buildWeddingEventsHtml(params: {
         <div class="event-block-item">
           <span class="ev-cat">${escapeHtml((ev.badge || (idx === 0 ? "SAKRAMEN / AKAD" : "RESEPSI")).toUpperCase())}</span>
           <h3 class="ev-name serif" data-lux-field="events.${idx}.title">${escapeHtml((ev.title || (idx === 0 ? "Akad Nikah" : "Resepsi Pernikahan")).toUpperCase())}</h3>
-          ${showSessionDate ? `<p class="ev-session-date" style="font-size:0.85rem; letter-spacing:0.04em; color:rgba(255,255,255,0.92); font-weight:500; margin-bottom:0.25rem;">${sessionDateFormatted}</p>` : ""}
+          ${showSessionDate ? `<p class="ev-session-date" style="font-size:0.85rem; letter-spacing:0.04em; color:color-mix(in srgb, currentColor 92%, transparent); font-weight:500; margin-bottom:0.25rem;">${sessionDateFormatted}</p>` : ""}
           ${ev.time ? `<p class="ev-time" data-lux-field="events.${idx}.time">${escapeHtml(ev.time)}</p>` : ""}
           ${ev.location ? `<h4 class="ev-venue" data-lux-field="events.${idx}.location">${escapeHtml(ev.location)}</h4>` : ""}
           ${ev.address ? `<p class="ev-addr" data-lux-field="events.${idx}.address">${escapeHtml(ev.address)}</p>` : ""}
-          ${ev.notes ? `<p class="ev-notes" style="font-size:0.75rem; font-style:italic; margin-top:0.3rem; color:rgba(255,255,255,0.7);">${nl2brText(ev.notes)}</p>` : ""}
+          ${ev.notes ? `<p class="ev-notes" style="font-size:0.75rem; font-style:italic; margin-top:0.3rem; color:color-mix(in srgb, currentColor 70%, transparent);">${nl2brText(ev.notes)}</p>` : ""}
           ${
             safeHref(ev.mapsUrl)
               ? `

@@ -19,6 +19,7 @@ import { VALID_MEDIA_SLOTS } from "@/lib/mediaSlots";
 import { invalidateInvitationLookup } from "@/lib/cache";
 import { safeExternalUrl, safeMediaUrl } from "@/lib/safeUrl";
 import { deleteFile, isInvitationOwnedUpload } from "@/lib/storage";
+import { isDirectVideoFile, videoLinkError } from "@/lib/videoTeaser";
 import { purgeInvitationEdgeCache } from "@/lib/cloudflare";
 import { releaseInvitationSubdomain } from "@/lib/subdomainRelease";
 import { createPreviewToken } from "@/lib/previewAccess";
@@ -93,6 +94,22 @@ export function getInvitationLockStatus(inv: any) {
     unlockExpiresAt: null,
     lockReason: null,
   };
+}
+
+/**
+ * Video Teaser hanya tautan YouTube/Vimeo atau berkas hasil unggah slot VIDEO_TEASER milik undangan ini. Nilai yang tidak
+ * berubah dari yang tersimpan tidak diperiksa ulang: tautan lama (mis. Google Drive) tidak boleh menggagalkan simpan
+ * bagian Studio lain; mesin tema sudah tidak merender tautan semacam itu.
+ */
+function videoTeaserError(merged: unknown, stored: unknown, invitationId: string): string | null {
+  const next = parseFeatureSettings(merged).videoGalleryUrl;
+  const url = typeof next === "string" ? next.trim() : "";
+  const prev = parseFeatureSettings(stored).videoGalleryUrl;
+  if (!url || url === (typeof prev === "string" ? prev.trim() : "")) return null;
+  if (isInvitationOwnedUpload(url, invitationId)) {
+    return isDirectVideoFile(url) ? null : "Berkas Video Teaser harus berupa video hasil unggah di Studio.";
+  }
+  return videoLinkError(url);
 }
 
 export async function GET(
@@ -595,6 +612,8 @@ export async function PUT(
     } else if (body.featureSettings !== undefined) {
       const merged = await mergeFeatureSettingsInput(currentInv.featureSettings, body.featureSettings, currentInv.order?.planType, isAdmin);
       if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 });
+      const teaserError = videoTeaserError(merged.value, currentInv.featureSettings, id);
+      if (teaserError) return NextResponse.json({ error: teaserError, code: "VIDEO_TEASER_INVALID" }, { status: 400 });
       mergedFeatureSettings = merged.value;
     }
 
@@ -946,6 +965,8 @@ export async function PUT(
       addIfOwned(fsObj.welcomeBgVideo);
       addIfOwned(fsObj.welcomeBgVideoMobile);
       addIfOwned(fsObj.welcomeBgPoster);
+      addIfOwned(fsObj.videoGalleryUrl);
+      addIfOwned(fsObj.videoGalleryPoster);
       if (Array.isArray(fsObj.vendors)) {
         for (const v of fsObj.vendors) {
           if (v && typeof v === "object") {
@@ -1130,6 +1151,8 @@ export async function PATCH(
       }
       const merged = await mergeFeatureSettingsInput(currentInv.featureSettings, body.featureSettings, currentInv.order?.planType, isAdmin);
       if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 });
+      const teaserError = videoTeaserError(merged.value, currentInv.featureSettings, id);
+      if (teaserError) return NextResponse.json({ error: teaserError, code: "VIDEO_TEASER_INVALID" }, { status: 400 });
       if (
         currentInv.isFreeDraft &&
         !isAdmin &&

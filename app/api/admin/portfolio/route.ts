@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
         else if (fileName.endsWith(".png")) mimeType = "image/png";
         else if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) mimeType = "image/jpeg";
         else if (fileName.endsWith(".mp3")) mimeType = "audio/mpeg";
+        else if (fileName.endsWith(".mp4")) mimeType = "video/mp4";
 
         const buffer = await readMediaSource(url);
 

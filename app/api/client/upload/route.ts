@@ -3,7 +3,7 @@ import path from "path";
 import sharp from "sharp";
 import { fileTypeFromBuffer } from "file-type";
 import { listInvitationImageBases, uploadFile } from "@/lib/storage";
-import { optimizeFeatureLoopVideo, optimizeWebVideo, optimizeWebAudio } from "@/lib/videoOptimizer";
+import { optimizeFeatureLoopVideo, optimizeWebVideo, optimizeWebAudio, prepareTeaserVideo } from "@/lib/videoOptimizer";
 import { auth } from "@/auth";
 import { hasAdminPermission } from "@/lib/adminPermissions";
 import { logger } from "@/lib/logger";
@@ -13,7 +13,7 @@ import { removeIfExists } from "@/lib/fsSafe";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimitDb } from "@/lib/rateLimit";
 import { MEDIA_SLOT_FILE_NAMES } from "@/lib/mediaSlots";
-import { getAdminSetting } from "@/lib/settings";
+import { getAdminSetting, parseTeaserVideoMb, parseTeaserVideoSeconds } from "@/lib/settings";
 import { suggestBgScrim } from "@/lib/bgPhotoTone";
 import { getInvitationLockStatus } from "@/app/api/client/invitations/[id]/route";
 
@@ -26,6 +26,7 @@ const SLOT_FILE_NAMES: Record<string, string> = {
   WELCOME_BG: "welcome-bg",
   WELCOME_BG_VIDEO: "welcome-bg-video",
   OPENING_BG_VIDEO: "opening-bg-video",
+  VIDEO_TEASER: "video-teaser",
   MUSIC: "wedding-song",
 };
 
@@ -108,7 +109,12 @@ export async function POST(req: NextRequest) {
       "CLOSING_COVER",
       "WELCOME_BG_VIDEO",
       "OPENING_BG_VIDEO",
+      "VIDEO_TEASER",
     ]);
+    const isTeaser = slotKey === "VIDEO_TEASER";
+    if (isTeaser && !isVideo) {
+      return NextResponse.json({ error: "Video Teaser hanya menerima file video MP4." }, { status: 400 });
+    }
     if (isAudio && slotKey !== "MUSIC") {
       return NextResponse.json({ error: "Berkas audio hanya dapat diunggah pada slot Musik Latar." }, { status: 400 });
     }
@@ -182,7 +188,15 @@ export async function POST(req: NextRequest) {
       logger.warn("ClientUpload", "Gagal membaca batas ukuran unggah; memakai batas bawaan", { error: err instanceof Error ? err.message : String(err) });
     }
 
-    if (isVideo && file.size > maxVideoMb * 1024 * 1024) {
+    // Video Teaser punya batas sendiri: tidak dikompres ulang, jadi ukuran unggahan = data yang diunduh setiap tamu.
+    const teaserMaxMb = isTeaser ? parseTeaserVideoMb(await getAdminSetting("max_teaser_video_mb")) : 0;
+    if (isTeaser && file.size > teaserMaxMb * 1024 * 1024) {
+      return NextResponse.json(
+        { error: `Ukuran video ${(file.size / (1024 * 1024)).toFixed(1)} MB, batasnya ${teaserMaxMb} MB. Kecilkan dulu dengan panduan "Cara mengecilkan ukuran video".` },
+        { status: 400 }
+      );
+    }
+    if (isVideo && !isTeaser && file.size > maxVideoMb * 1024 * 1024) {
       return NextResponse.json(
         { error: `Ukuran video melebihi batas maksimal ${maxVideoMb} MB. Silakan potong durasi (maks 20 detik) atau kompres video Anda.` },
         { status: 400 }
@@ -221,6 +235,27 @@ export async function POST(req: NextRequest) {
         folder: safeInvitationId,
         sizeBytes: desktopMp4.length,
         mobileSizeBytes: mobileMp4.length,
+        mediaType: "video",
+      });
+    }
+
+    if (isTeaser) {
+      const maxSeconds = parseTeaserVideoSeconds(await getAdminSetting("max_teaser_video_seconds"));
+      const { mp4, posterWebp, durationSec } = await prepareTeaserVideo(buffer, baseSlug, maxSeconds);
+      const videoName = `${baseSlug}.mp4`;
+      const [videoUrl, posterUrl] = await Promise.all([
+        uploadFile(mp4, `${relativePathBase}/${videoName}`, "video/mp4"),
+        uploadFile(posterWebp, `${relativePathBase}/${baseSlug}-poster.webp`, "image/webp"),
+      ]);
+      const ts = Date.now();
+      return NextResponse.json({
+        success: true,
+        url: `${videoUrl}?t=${ts}`,
+        posterUrl: `${posterUrl}?t=${ts}`,
+        fileName: videoName,
+        folder: safeInvitationId,
+        sizeBytes: mp4.length,
+        durationSec,
         mediaType: "video",
       });
     }

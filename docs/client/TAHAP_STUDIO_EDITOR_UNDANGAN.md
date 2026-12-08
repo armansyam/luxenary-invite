@@ -105,7 +105,10 @@ Studio Editor membagi form input menjadi 16 seksi terorganisir untuk kenyamanan 
 
 ### Seksi 8: Galeri Foto & Video Prewedding (`SEC8`)
 - Galeri foto grid interaktif dengan lightbox full-screen.
-- Integrasi video prewedding dari YouTube / Vimeo atau video storage R2.
+- **Video Teaser** (semua mode; label "Pre-Wedding" hanya di mode pernikahan), tampil di atas galeri walau belum ada foto. Klien memilih salah satu tab:
+  - **Link YouTube / Vimeo:** tempel link video. Sarankan klien mengunggah ke YouTube sebagai *Tidak Publik (Unlisted)*. Link Google Drive ditolak dengan pesan "Video dari Google Drive tidak bisa diputar di undangan…", karena Drive tidak menyediakan pemutar video untuk situs lain.
+  - **Unggah Video:** file MP4, ukuran dan durasi maksimal mengikuti Admin Settings (bawaan 30 MB dan 3 menit). Video harus sudah dikompres klien; server tidak mengompres ulang. Panduan "Cara mengecilkan ukuran video" di form berisi langkah HandBrake (preset *Fast 720p30*, *Avg Bitrate* sesuai batas), CapCut (ekspor 720p, bitrate terendah), dan setelan iPhone (Pengaturan → Kamera → Format → Paling Kompatibel). Tidak tersedia untuk draf gratis.
+  - Pesan penolakan yang mungkin muncul dan artinya untuk tim support: ukuran/durasi melebihi batas (angkanya disebut), "HEVC, umumnya rekaman iPhone" (ekspor ulang ke H.264), "Format video/suara ini tidak bisa diputar di semua HP tamu" (ekspor ulang lewat HandBrake/CapCut), "Resolusi video terlalu besar" (ekspor ke 720p).
 
 ### Seksi 9: Tanda Kasih & Amplop Digital (`SEC9`)
 - **Saklar Fitur Amplop:** Menghidupkan/mematikan seksi tanda kasih secara global.

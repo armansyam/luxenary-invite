@@ -84,6 +84,24 @@ function escapeHtmlAttr(str: string): string {
   return escapeHtmlSafe(str);
 }
 
+const ELSE_SCAN_REGEX = /\{[\s\n]*\{[\s\n]*(#unless\b[^}]*|\/unless|else)[\s\n]*\}[\s\n]*\}/gi;
+
+/**
+ * Membelah isi blok `{{#if}}`/`{{#unless}}` pada `{{else}}` milik blok itu sendiri. Blok `{{#if}}` diproses dari yang
+ * terdalam sebelum `{{#unless}}`, sehingga isinya masih bisa memuat `{{#unless}}…{{else}}…{{/unless}}`: `{{else}}` di
+ * dalam blok bersarang itu dilewati. Tanpa `{{else}}`, bagian kedua null.
+ */
+export function splitElse(inner: string): [string, string | null] {
+  let depth = 0;
+  for (const m of inner.matchAll(ELSE_SCAN_REGEX)) {
+    const tag = m[1].toLowerCase();
+    if (tag.startsWith("#unless")) depth++;
+    else if (tag === "/unless") depth--;
+    else if (depth === 0) return [inner.slice(0, m.index), inner.slice(m.index! + m[0].length)];
+  }
+  return [inner, null];
+}
+
 const HTML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 /**
@@ -1083,7 +1101,9 @@ export async function renderTemplateFile(
       val = curr;
     }
     const isTruthy = Boolean(val && val !== "false" && val !== "0" && val !== 0);
-    tpl = tpl.replace(ifMatch[0], isTruthy ? innerContent : "");
+    const [whenTrue, whenFalse] = splitElse(innerContent);
+    // Fungsi pengganti: string pengganti biasa menafsirkan "$&" / "$1" di isi blok sebagai pola regex.
+    tpl = tpl.replace(ifMatch[0], () => (isTruthy ? whenTrue : whenFalse ?? ""));
   }
 
   // Conditional Template Blocks: recursively process innermost {{#unless ...}} ... {{/unless}} first
@@ -1108,7 +1128,8 @@ export async function renderTemplateFile(
       val = curr;
     }
     const isTruthy = Boolean(val && val !== "false" && val !== "0" && val !== 0);
-    tpl = tpl.replace(unlessMatch[0], !isTruthy ? innerContent : "");
+    const [whenFalsy, whenTruthy] = splitElse(innerContent);
+    tpl = tpl.replace(unlessMatch[0], () => (!isTruthy ? whenFalsy : whenTruthy ?? ""));
   }
 
   const RAW_HTML_KEY_REGEX = /(Html|html|Svg|svg|Style|Styles|Css|css|Script|Scripts)$/;

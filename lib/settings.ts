@@ -6,6 +6,7 @@ import { formatRetentionLabel, parseLifecycleSettings } from "./lifecycleDates";
 import { parseEnabledEventTypes } from "./invitationUtils";
 import { sanitizeGa4MeasurementId, sanitizeMetaPixelId, sanitizeTikTokPixelId } from "./pixelValidation";
 import { MEMORIES_QUOTA_RULES, isValidMemoriesQuotaValue } from "./memoriesQuotaRules";
+import { TEASER_VIDEO_MB, TEASER_VIDEO_SECONDS } from "./videoTeaser";
 
 export interface PricingPackageItem {
   id: "TIER_1" | "TIER_2" | "TIER_3";
@@ -65,6 +66,8 @@ export interface PublicPlatformSettings {
   maxVideoUploadMb: number;
   maxPhotoUploadMb: number;
   maxGuestMemoryUploadMb: number;
+  maxTeaserVideoMb: number;
+  maxTeaserVideoSeconds: number;
   cnameTarget: string;
   serverPublicIp: string;
   landingFeature1Title: string;
@@ -163,6 +166,14 @@ export function parseGuestMemoryUploadMb(raw: string | undefined): number {
   }
   return parsed;
 }
+
+function parseBoundedInt(raw: string | undefined, bounds: { default: number; min: number; max: number }): number {
+  const parsed = Number.parseInt(String(raw ?? "").trim(), 10);
+  return Number.isInteger(parsed) && parsed >= bounds.min && parsed <= bounds.max ? parsed : bounds.default;
+}
+
+export const parseTeaserVideoMb = (raw: string | undefined) => parseBoundedInt(raw, TEASER_VIDEO_MB);
+export const parseTeaserVideoSeconds = (raw: string | undefined) => parseBoundedInt(raw, TEASER_VIDEO_SECONDS);
 
 /**
  * Single Source of Truth for Platform & Pricing Settings
@@ -345,6 +356,8 @@ export async function getPublicPlatformSettings(): Promise<PublicPlatformSetting
     maxVideoUploadMb: Number(map["max_video_upload_mb"] || 50),
     maxPhotoUploadMb: Number(map["max_photo_upload_mb"] || 15),
     maxGuestMemoryUploadMb: parseGuestMemoryUploadMb(map["max_guest_memory_upload_mb"]),
+    maxTeaserVideoMb: parseTeaserVideoMb(map["max_teaser_video_mb"]),
+    maxTeaserVideoSeconds: parseTeaserVideoSeconds(map["max_teaser_video_seconds"]),
     cnameTarget: map["cname_target"] || "",
     serverPublicIp: map["server_public_ip"] || "",
     landingFeature1Title: map["landing_feature_1_title"] || "Desain Kalandra, Aurelia & Prameswari",

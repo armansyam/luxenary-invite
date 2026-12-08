@@ -331,6 +331,131 @@ export async function optimizeFeatureLoopVideo(inputBuffer: Buffer, baseName: st
   }
 }
 
+/** "3 menit", "1 menit 30 detik", "45 detik". */
+export function formatDurationId(totalSeconds: number): string {
+  const s = Math.round(totalSeconds);
+  const minutes = Math.floor(s / 60);
+  const seconds = s % 60;
+  if (!minutes) return `${seconds} detik`;
+  return seconds ? `${minutes} menit ${seconds} detik` : `${minutes} menit`;
+}
+
+const TEASER_EXPORT_HINT = "Ekspor ulang lewat HandBrake atau CapCut, nanti otomatis jadi format yang cocok.";
+// 4:2:0 8-bit: format yang didekode semua browser. 10-bit/HDR (mis. HLG iPhone) dan 4:2:2 tidak diputar di banyak HP.
+const BROWSER_SAFE_PIX_FMTS = new Set(["yuv420p", "yuvj420p"]);
+const TEASER_MAX_SIDE_PX = 1920;
+
+export interface PreparedTeaserVideo {
+  mp4: Buffer;
+  posterWebp: Buffer;
+  durationSec: number;
+}
+
+interface ProbeStream {
+  codec_type?: string;
+  codec_name?: string;
+  width?: number;
+  height?: number;
+  pix_fmt?: string;
+}
+
+/**
+ * Video Teaser galeri: klien mengompres sendiri, server tidak mengenkode ulang. Berkas diperiksa (H.264 4:2:0 8-bit,
+ * audio AAC atau tanpa audio, durasi, resolusi), lalu hanya di-remux tanpa enkode (`-c copy`): metadata `moov` dipindah
+ * ke depan agar video mulai diputar sebelum selesai diunduh, dan metadata berkas (termasuk lokasi GPS rekaman ponsel)
+ * dibuang. Remux dan pengambilan poster hanya membaca/menulis berkas, jadi tidak memakai antrean enkode.
+ */
+export async function prepareTeaserVideo(inputBuffer: Buffer, baseName: string, maxSeconds: number): Promise<PreparedTeaserVideo> {
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const tempDir = os.tmpdir();
+  const inputTempPath = path.join(tempDir, `teaserraw_${stamp}_${baseName}`);
+  const outputTempPath = path.join(tempDir, `teaser_${stamp}_${baseName}.mp4`);
+  const posterPngTempPath = path.join(tempDir, `teaserposter_${stamp}_${baseName}.png`);
+
+  try {
+    await fs.promises.writeFile(inputTempPath, inputBuffer);
+    const ffmpegPath = await getFfmpegPath();
+    const ffprobePath = await getFfprobePath();
+
+    let streams: ProbeStream[] = [];
+    let durationSec = NaN;
+    try {
+      const { stdout } = await execFileAsync(ffprobePath, [
+        "-v", "error",
+        "-show_entries", "stream=codec_type,codec_name,width,height,pix_fmt:format=duration",
+        "-of", "json",
+        inputTempPath,
+      ], { timeout: 15000 });
+      const probe = JSON.parse(stdout) as { streams?: ProbeStream[]; format?: { duration?: string } };
+      streams = Array.isArray(probe.streams) ? probe.streams : [];
+      durationSec = Number.parseFloat(probe.format?.duration ?? "");
+    } catch (err) {
+      logger.warn("VideoOptimizer", "ffprobe gagal membaca Video Teaser", { error: err instanceof Error ? err.message : String(err) });
+      throw new HttpError(422, "Video tidak dapat dibaca. Pastikan berkas tidak rusak, lalu unggah ulang.");
+    }
+
+    const video = streams.find((s) => s.codec_type === "video");
+    const audio = streams.find((s) => s.codec_type === "audio");
+    if (!video) throw new HttpError(422, "Berkas ini tidak berisi video. Unggah file MP4.");
+    if (video.codec_name === "hevc") {
+      throw new HttpError(422, `Format video ini (HEVC, umumnya rekaman iPhone) tidak bisa diputar di semua HP tamu. ${TEASER_EXPORT_HINT}`);
+    }
+    if (video.codec_name !== "h264" || !BROWSER_SAFE_PIX_FMTS.has(String(video.pix_fmt))) {
+      throw new HttpError(422, `Format video ini tidak bisa diputar di semua HP tamu. ${TEASER_EXPORT_HINT}`);
+    }
+    if (audio && audio.codec_name !== "aac") {
+      throw new HttpError(422, `Format suara video ini tidak bisa diputar di semua HP tamu. ${TEASER_EXPORT_HINT}`);
+    }
+    if (!Number.isFinite(durationSec) || durationSec <= 0) {
+      throw new HttpError(422, "Durasi video tidak terbaca. Pastikan berkas tidak rusak, lalu unggah ulang.");
+    }
+    if (durationSec > maxSeconds + 0.5) {
+      throw new HttpError(422, `Durasi video ${formatDurationId(durationSec)}, batasnya ${formatDurationId(maxSeconds)}. Potong dulu videonya.`);
+    }
+    if (Math.max(Number(video.width) || 0, Number(video.height) || 0) > TEASER_MAX_SIDE_PX) {
+      throw new HttpError(422, "Resolusi video terlalu besar. Ekspor ulang ke 720p.");
+    }
+
+    try {
+      await execFileAsync(ffmpegPath, [
+        "-y",
+        "-i", inputTempPath,
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
+        "-c", "copy",
+        "-map_metadata", "-1",
+        "-movflags", "+faststart",
+        "-f", "mp4",
+        outputTempPath,
+      ], { timeout: 30000 });
+      await execFileAsync(ffmpegPath, [
+        "-y",
+        "-ss", Math.min(1, durationSec / 10).toFixed(2),
+        "-i", outputTempPath,
+        "-frames:v", "1",
+        posterPngTempPath,
+      ], { timeout: 15000 });
+    } catch (err) {
+      logger.warn("VideoOptimizer", "Remux Video Teaser gagal; unggahan ditolak", { error: err instanceof Error ? err.message : String(err) });
+      throw new HttpError(422, "Video tidak dapat diproses. Pastikan berkas MP4 tidak rusak, lalu unggah ulang.");
+    }
+
+    const [mp4, rawPosterPng] = await Promise.all([
+      fs.promises.readFile(outputTempPath),
+      fs.promises.readFile(posterPngTempPath),
+    ]);
+    const posterWebp = await sharp(rawPosterPng)
+      .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80, effort: 4 })
+      .toBuffer();
+    return { mp4, posterWebp, durationSec };
+  } finally {
+    await removeIfExists(inputTempPath);
+    await removeIfExists(outputTempPath);
+    await removeIfExists(posterPngTempPath);
+  }
+}
+
 /**
  * Compresses any uploaded audio file to web-optimized MP3:
  * - Input: MP3, WAV, M4A, OGG, FLAC, AAC — semua format diterima

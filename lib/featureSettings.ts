@@ -138,6 +138,7 @@ export async function mergeFeatureSettingsInput(
     "welcomeBgVideo",
     "welcomeBgVideoMobile",
     "welcomeBgPoster",
+    "videoGalleryPoster",
   ]) {
     if (typeof merged[key] === "string") merged[key] = safeMediaUrl(merged[key]);
   }

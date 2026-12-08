@@ -31,6 +31,8 @@ export async function GET() {
       max_video_upload_mb: settings.maxVideoUploadMb,
       max_photo_upload_mb: settings.maxPhotoUploadMb,
       max_upload_mb: settings.maxUploadMb,
+      max_teaser_video_mb: settings.maxTeaserVideoMb,
+      max_teaser_video_seconds: settings.maxTeaserVideoSeconds,
       logo: logoExists ? "/brand/logo.webp" : null,
       favicon: faviconExists ? "/brand/favicon.png" : null,
       turnstileSiteKey: isTurnstileConfigured() ? getTurnstileSiteKey() : "",

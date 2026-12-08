@@ -29,8 +29,8 @@ Setiap tema wajib mengikuti struktur responsif dua panel (*Split-Screen Desktop 
 2. **Hero Section:** Banner pembuka setelah sampul dibuka.
 3. **Kutipan Doa / Ayat Suci (`{{openingQuote}}`):** Ar-Rum / Al-Hujurat / Matius / Sansekerta / Quotes inspiratif dengan sumber referensi.
 4. **Profil Tokoh / Penyelenggara:**
-   - Pernikahan: `{{groomName}}` & `{{brideName}}`, nama orang tua, dan Instagram.
-   - Non-Pernikahan: `{{personName}}` / `{{personNickname}}`, `{{fatherName}}`, `{{motherName}}`, `{{degree}}`, atau `{{organizer}}`.
+   - Pernikahan: `{{firstName}}`/`{{secondName}}` (urutan mengikuti pilihan klien), nama orang tua, dan Instagram.
+   - Non-Pernikahan: `{{mainName}}` / `{{mainNickname}}`, `{{mainPhotoUrl}}`, dan `{{parentsHtml}}` (khusus `PERSONAL`).
 5. **Jadwal & Lokasi Acara:** Sesi Utama & Resepsi/Syukuran, tombol *"Simpan ke Kalender"* dan *"Buka Peta Navigasi"*.
 6. **Hitung Mundur Waktu Nyata (*Live Countdown*):** Hari, jam, menit, detik menuju hari-H.
 7. **Perjalanan / Kilas Balik (*Story / Milestone Timeline*):** Kisah cinta, perjalanan masa kecil, jejak studi, atau riwayat komunitas.
@@ -46,50 +46,24 @@ Setiap tema wajib mengikuti struktur responsif dua panel (*Split-Screen Desktop 
 
 ## 3. Kamus Token Placeholder Template
 
-Mesin render [lib/renderTemplate.ts](../lib/renderTemplate.ts) secara otomatis menggantikan placeholder `{{token}}` dengan data riil dari database:
+Token dikirim oleh composer jenis acara masing-masing ([weddingComposer.ts](../lib/themeEngine/weddingComposer.ts) untuk `WEDDING`, [modeComposers.ts](../lib/themeEngine/modeComposers.ts) untuk `PERSONAL` dan `EVENT`), lalu [renderTemplate.ts](../lib/renderTemplate.ts) menggantinya di master. **Set token berbeda per mode.** Token yang tidak dikirim composer mode itu dirender sebagai string kosong tanpa galat, jadi periksa setiap master dengan `npm run themes:lint` (bagian 6.8).
 
-### A. Token Profil Pernikahan (Wedding)
-- `{{groomName}}`: Nama lengkap mempelai pria.
-- `{{groomNickname}}`: Nama panggilan mempelai pria.
-- `{{groomParents}}`: Nama ayah & ibu mempelai pria.
-- `{{groomInstagram}}`: Username / URL Instagram pria.
-- `{{brideName}}`: Nama lengkap mempelai wanita.
-- `{{brideNickname}}`: Nama panggilan mempelai wanita.
-- `{{brideParents}}`: Nama ayah & ibu mempelai wanita.
-- `{{brideInstagram}}`: Username / URL Instagram wanita.
+Daftar terlengkap dan pasti benar adalah token di tiga blueprint (`themes/_blueprints/<mode>/`), yang semuanya lolos lint. Ringkasannya:
 
-### B. Token Profil Mode `PERSONAL` & `EVENT`
-- **Mode `PERSONAL`:**
-  - `{{personName}}` & `{{personNickname}}`: Nama lengkap & panggilan tokoh utama (ulang tahun, khitan, aqiqah, wisuda, syukuran, tamatan ngaji, dll.).
-  - `{{personAge}}`, `{{fatherName}}`, `{{motherName}}`, `{{degree}}`, `{{major}}`, `{{institution}}`: Atribut opsional sesuai `subEvent`.
-  - `{{personPhotoUrl}}` / `{{mainPhotoUrl}}`: Foto profil (`PROFILE_PHOTO`).
-- **Mode `EVENT`:**
-  - `{{eventTitle}}`, `{{eventSubtitle}}`, `{{organizer}}`: Judul acara, tema/sub-judul, dan institusi/komunitas penyelenggara (murni non-personal).
-  - `{{eventPhotoUrl}}` / `{{mainPhotoUrl}}`: Foto visual/poster acara (`EVENT_PHOTO`).
+| Kelompok | `WEDDING` | `PERSONAL` | `EVENT` |
+|---|---|---|---|
+| Nama & profil | `firstName`, `secondName`, `firstFullName`, `secondFullName`, `firstDisplayName`, `firstFather`, `firstMother`, `firstParentPrefix`, `firstInstagram`, `firstRoleLabel` (dan padanan `second*`), `coupleMonogram`, `weddingTagline` | `mainName`, `mainNickname`, `mainInfoLine`, `mainDetailLine`, `parentsHtml`, `eventLabel`, `eventIntro` | sama dengan `PERSONAL`, tanpa `parentsHtml` |
+| Tanggal | `weddingDate`, `weddingDateDay`, `weddingDateMonth`, `weddingDateYear`, `targetDate`, `googleCalendarUrl` | `eventDateFormatted`, `countdownTarget` | `eventDateFormatted`, `countdownTarget` |
+| Seksi jadi (HTML) | `eventDataHtml`, `storyItemsHtml`, `gallerySectionHtml`, `giftSectionHtml`, `wishesHtml`, `dressCodeHtml`, `liveStreamingHtml`, `turutMengundangHtml`, `vendorsSectionHtml`, `memoriesSectionHtml`, `qrAccessSectionHtml`, `musicPlayerHtml` | `eventSectionHtml`, `storyItemsHtml`, `gallerySectionHtml`, `giftSectionHtml`, `rsvpSectionHtml`, `wishesSectionHtml`, `extraSectionsHtml`, `memoriesSectionHtml`, `qrPassHtml`, `musicPlayerHtml` | sama dengan `PERSONAL` |
+| Foto (URL) | `landingCoverUrl`, `landingCoverDesktopUrl`, `homePhotoUrl`, `firstPhotoUrl`, `secondPhotoUrl`, `sidebarPhotoUrl`, `globalBgUrl`, `closingBgStyle`, `closingPhotoClass` | `landingCoverUrl`, `landingCoverDesktopUrl`, `homePhotoUrl`, `mainPhotoUrl`, `sidebarPhotoUrl`, `globalBgUrl`, `closingBgStyle`, `closingPhotoClass` | sama dengan `PERSONAL` |
+| Judul seksi | `storySectionTitle`, `storySectionEyebrow`, `coupleSectionTitle`, `eventsSectionTitle`, `wishesSectionTitle`, `rsvpTitle`, `openBtn`, ... | `storySectionTitle`, `storySectionEyebrow`, `profileTitle`, `profileEyebrow`, `agendaTitle`, `closingText` | sama dengan `PERSONAL` |
+| Tamu & teks | `guestName` (dari `?to=`), `invitationId`, `openingQuote`, `openingQuoteRef`, `closingQuote` | `guestName`, `openingQuote`, `openingQuoteRef` | sama dengan `PERSONAL` |
 
-### C. Token Acara & Teks
-- `{{eventDateFormatted}}`: Tanggal acara utama (contoh: "Sabtu, 28 November 2026").
-- `{{eventTimeFormatted}}`: Jam acara (contoh: "08:00 - Selesai WIB").
-- `{{eventLocation}}`: Nama gedung / venue / tempat acara.
-- `{{eventAddress}}`: Alamat lengkap lokasi acara.
-- `{{mapsUrl}}`: Tautan ke Google Maps.
-- `{{openingQuote}}`: Teks kutipan doa atau kata mutiara.
-- `{{openingQuoteRef}}`: Sumber rujukan ayat/kutipan.
-
-### D. Token Media
-- `{{landingCoverUrl}}`: URL foto/video pembuka sampul depan.
-- `{{homePhotoUrl}}`: URL foto pembuka hero setelah sampul dibuka.
-- `{{groomPhotoUrl}}` / `{{personPhotoUrl}}`: URL foto profil utama.
-- `{{bridePhotoUrl}}`: URL foto mempelai wanita.
-- `{{sidebarPhotoUrl}}`: URL foto wallpaper desktop panel kiri.
-- `{{musicUrl}}`: URL file audio musik latar pengantin/penyelenggara.
+- Token berakhiran `Html`, `Css`, `Style`, `Script` disisipkan mentah. Token berakhiran `Url`, `Src`, `Link` disaring skemanya (`javascript:` ditolak). Token lain di-escape.
+- Token bertitik membaca isi objek: `{{featureSettings.language}}`, `{{customLabels.storyTitle}}`.
+- Seluruh daftar kunci per mode bisa dilihat dengan merender data demo (`composeInvitationData(buildDemoInvitation(id))`), cara yang sama dipakai lint.
 
 > ⚠️ **CATATAN ARSITEKTUR WARNA:** Token `{{colorPrimary}}`, `{{colorSecondary}}`, dan `{{colorAccent}}` **sudah dihapus permanen** dari engine. Engine TIDAK LAGI menginjeksi warna secara ad-hoc ke tema. Setiap tema WAJIB mendefinisikan palet identitasnya sendiri di dalam blok `:root { }` HTML master tema dengan CSS custom properties (`--primary`, `--accent`, `--bg-dark`, dll).
-
-### E. Token Interaksi & Tamu
-- `{{guestName}}`: Nama tamu yang sedang membuka undangan (dari parameter `?to=...`).
-- `{{invitationId}}`: UUID unik undangan untuk form RSVP & live memories.
-- `{{subdomain}}`: Nama subdomain aktif undangan.
 
 ---
 
@@ -151,4 +125,121 @@ menimpa variabel `:root` ini; warna atau huruf yang tertulis langsung tidak ikut
 > Cara tercepat tanpa menulis HTML adalah **Theme Builder** (`/admin/theme-builder`, tombol "Buat dengan Builder" di tab Tema), untuk ketiga mode (`WEDDING`, `PERSONAL`, `EVENT`). Mode dipilih saat tema baru dibuat dan terkunci setelah disimpan. Builder merakit master dari blueprint masing-masing mode (`themes/_blueprints/{wedding,personal,event}/`) dan menolak terbit bila kontrak engine rusak.
 3. Buka browser dan login ke **Admin Dashboard** (`/admin`) -> **Themes**, lalu klik tombol **"Sinkronisasi Tema (Scan Disk)"** (atau jalankan `npm run themes:sync` dari terminal).
 4. Tema baru Anda akan langsung terdaftar di PostgreSQL tabel `themes`, terkompilasi ke demo statis (`/demo/nama-tema`), dan siap digunakan oleh klien sesuai jenis acara mereka.
+
+---
+
+## 6. Alur Kerja Tema Tulisan Tangan (Handcrafted)
+
+Bagian ini dicocokkan dengan kode pada 8 Des 2026. Tema tulisan tangan bebas menentukan gaya setiap seksi. Yang wajib diikuti adalah kontrak token di bawah, supaya saklar tampil/sembunyi, custom label, dan form upload di Studio tetap bekerja.
+
+### 6.1 Perjalanan data sampai menjadi halaman
+
+```
+Invitation (DB) ──► composer per mode ──► objek token ──► renderTemplate ──► HTML undangan
+                    weddingComposer.ts                    1. piring undangan (invitation_drafts)
+                    modeComposers.ts                      2. {{#if}} / {{else}} / {{#unless}}
+                                                          3. ganti {{token}} (escape sesuai akhiran)
+                                                          4. teks label klien ke elemen data-lux-field="customLabels.*"
+                                                          5. skrip runtime (RSVP, galeri, musik, live edit di Studio)
+```
+
+- **Piring undangan:** saat klien memilih tema, master disalin ke tabel `invitation_drafts`, dan undangan itu dirender dari salinannya seterusnya. **Mengubah berkas master tidak mengubah undangan klien yang sudah ada.** Perbaikan master untuk undangan lama dijalankan lewat `scripts/refresh-theme-drafts.ts`. Demo (`demo-*`) selalu dirender dari master.
+- Undangan terbit (`PUBLISHED`) adalah HTML statis hasil render, jadi perubahan master juga tidak menyentuhnya.
+
+### 6.2 Seksi milik tema vs seksi buatan engine
+
+- **Milik tema (bebas penuh):** sampul, hero, profil, kutipan, penutup, serta bingkai seksi apa pun (latar, ornamen, judul, tata letak). Token teks dan foto ditaruh di markup buatanmu sendiri.
+- **Buatan engine (markup isinya dari TypeScript):** acara (`eventDataHtml`/`eventSectionHtml`), item cerita (`storyItemsHtml`), galeri (`gallerySectionHtml`), amplop, RSVP, ucapan, dress code, live streaming, turut mengundang, vendor, kenangan tamu, QR. Tema menaruhnya di dalam bingkainya sendiri dan mengatur gayanya lewat CSS (6.5).
+- Mesin template **tidak punya perulangan** (`{{#each}}`). Markup per item (tiap foto, tiap babak cerita) selalu dari engine. Untuk galeri berposisi tetap, token `{{luxGalleryPhoto1}}` sampai `{{luxGalleryPhoto6}}` tersedia di semua mode dan ikut saklar galeri.
+
+### 6.3 Saklar tampil/sembunyi dari Studio
+
+Bungkus setiap seksi opsional dengan **token isinya**, bukan flag `show*`. Token isi kosong bila saklar klien mati **atau** datanya belum diisi, dan berlaku di ketiga mode (mode `EVENT` tidak mengirim `showGallery`/`showGift`).
+
+```html
+{{#if storyItemsHtml}}
+<section id="story" class="kisah-gaya-tema">
+  <span data-lux-field="customLabels.storyEyebrow">{{storySectionEyebrow}}</span>
+  <h2 data-lux-field="customLabels.storyTitle">{{storySectionTitle}}</h2>
+  <div class="garis-waktu">{{storyItemsHtml}}</div>
+</section>
+{{/if}}
+
+{{#if gallerySectionHtml}}<div class="bingkai-galeri">{{gallerySectionHtml}}</div>{{/if}}
+```
+
+- `{{else}}` didukung di `{{#if}}` dan `{{#unless}}` (sejak 8 Des 2026): `{{#if hasCustomHomePhoto}}<img src="{{homePhotoUrl}}">{{else}}<div class="ilustrasi"></div>{{/if}}`.
+- Sejak 8 Des 2026 `showStory` di mode `WEDDING` juga false bila cerita kosong, sama dengan `PERSONAL`/`EVENT`. Master lama yang memakai `{{#if showStory}}` tidak lagi menampilkan judul tanpa isi.
+
+### 6.4 Custom label
+
+- Beri elemen teks atribut `data-lux-field="customLabels.<kunci>"`. Setelah render, engine mengganti isi elemen itu dengan label isian klien bila ada. Teks bawaan di dalamnya boleh token (`{{storySectionTitle}}`) atau teks tulisan langsung.
+- Kunci apa pun yang cocok dengan `customLabels.<huruf/angka>` bisa disunting langsung di pratinjau Studio ([liveEditFields.ts](../lib/liveEditFields.ts)), termasuk kunci baru yang hanya ada di temamu (misalnya `customLabels.prewedQuote`). Form label Studio menampilkan 33 kunci bawaan (`storyEyebrow`, `galleryEyebrow`, `giftTitle`, `rsvpTitle`, dan seterusnya).
+- Teks yang ditulis mati tanpa `data-lux-field` tidak bisa diubah klien.
+
+### 6.5 Menata gaya seksi buatan engine
+
+Seksi engine tidak memakai `!important` atau style inline untuk tata letak grid galeri, jadi **selector berawalan ID seksi selalu menang tanpa `!important`**:
+
+| Seksi | `WEDDING` | `PERSONAL` / `EVENT` | Kelas yang bisa ditata |
+|---|---|---|---|
+| Galeri | `#moments` | `#gallery` | `.moments-grid-10`, `.moment-photo-item`, `.moment-photo-item img`, `.btn-show-gallery` (wedding), `[data-lux-block="gallery-title"]` |
+| Cerita | bingkai milik tema (mis. `#story`) | bingkai milik tema | `.story-chapter-block`, `.sc-label`, `.sc-date` (tanggal babak), `.sc-title`, `.sc-desc` |
+| Dress code / turut mengundang | `#dresscode`, `#turut-mengundang` | - | `.sec-eyebrow`, `.sec-main-title`, `.sec-sub` |
+
+```css
+#moments .moments-grid-10 { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#moments .moment-photo-item { border-radius: 0; border: 6px solid var(--bg-card); transform: rotate(-2deg); }
+#story .story-chapter-block:nth-child(even) { text-align: right; }
+#story .sc-date { display: block; color: var(--accent); }
+```
+
+Warna seksi engine mengikuti tema tanpa diatur:
+- Garis dan teks redup memakai `color-mix(in srgb, currentColor X%, transparent)`, jadi mengikuti warna teks seksi (terang di tema gelap, gelap di tema terang).
+- Bayangan dan latar lightbox galeri memakai `--bg-dark`. Teks di lightbox memakai `--lux-overlay-fg` (bawaan putih). Definisikan `--lux-overlay-fg` di `:root` bila `--bg-dark` tema terang.
+- Pesan RSVP berhasil/gagal memakai `--lux-success` dan `--lux-danger` (bawaan hijau dan merah).
+- Badge kehadiran di daftar ucapan memakai `--primary` dan `--text-muted`.
+
+### 6.6 Foto klien dan form upload Studio
+
+Studio hanya menampilkan form upload untuk slot yang **dideklarasikan** tema. Engine juga membuang foto dari slot yang tidak dideklarasikan saat render. Deteksinya tidak otomatis dari HTML.
+
+| Token di master | Slot |
+|---|---|
+| `landingCoverUrl` / `landingCoverDesktopUrl` | `LANDING_COVER` / `LANDING_COVER_DESKTOP` |
+| `homePhotoUrl` (penanda `hasCustomHomePhoto`) | `HOME_PHOTO` |
+| `sidebarPhotoUrl` | `DESKTOP_SIDEBAR` |
+| `globalBgUrl` | `GLOBAL_FIXED_BG` |
+| `closingBgStyle` / `closingPhotoUrl` | `CLOSING_COVER` |
+| `firstPhotoUrl` / `secondPhotoUrl` (wedding) | `GROOM_PHOTO` / `BRIDE_PHOTO` (mengikuti urutan tampil) |
+| `mainPhotoUrl` | `PROFILE_PHOTO` (personal) / `EVENT_PHOTO` (acara) |
+
+Galeri tidak dideklarasikan karena diatur saklar galeri. Cara mendeklarasikan:
+1. Tambahkan entri tema ke [lib/themeMediaSlotsCatalog.json](../lib/themeMediaSlotsCatalog.json) sebelum sync pertama. `npm run themes:sync` menyalinnya ke `Theme.mediaSlots` hanya bila kolom itu masih kosong.
+   ```json
+   "nama-tema": {
+     "LANDING_COVER": { "places": ["Sampul"] },
+     "HOME_PHOTO": { "places": ["Seksi pembuka"] },
+     "PROFILE_PHOTO": { "places": ["Profil"] },
+     "CLOSING_COVER": { "places": ["Penutup"] }
+   }
+   ```
+2. Atau isi lewat panel slot di **Editor Master**. Tombol "Isi dari pemeriksa slot" mengusulkan deklarasi dari slot yang benar-benar terlihat.
+3. Pemeriksa visual lewat terminal: `npx tsx scripts/audit-slot-visibility.ts --theme=<id> --proposal=<berkas.json>` (Chrome headless).
+
+Tanpa deklarasi (kolom `null`), Studio menampilkan **semua** slot. Klien bisa mengunggah foto yang tidak pernah tampil di tema.
+
+### 6.7 Batasan yang perlu diketahui
+
+- Isi item cerita di mode `WEDDING`: label "CHAPTER n" + tanggal (`.sc-date`, bila diisi), judul, dan deskripsi. Foto per babak belum ada.
+- Struktur HTML item galeri dan cerita tetap. Desain yang butuh elemen baru di tiap item perlu varian baru di composer (`builderSpec.variants`), bukan dari tema.
+- Teks bawaan kartu QR wedding ("Check-In Ticket") belum mengikuti bahasa undangan.
+
+### 6.8 Daftar periksa sebelum sync dan commit
+
+1. `npm run themes:lint -- --file=themes/<mode>/<gaya>/<id>.html` memastikan setiap token dikirim composer mode itu dan tema punya deklarasi slot. Tes CI `__tests__/integration/themeEngineGaps.test.ts` menjalankan pemeriksaan yang sama untuk semua master.
+2. Warna lewat token `:root` (bagian 4A), lalu `npm run audit:master-contrast-pixels -- --theme=<id> --strict`.
+3. Uji di browser pada 375, 1440, dan 320 px: saklar setiap seksi di Studio (nyala/mati, data kosong), custom label, upload foto per slot, lightbox galeri.
+4. `npm run themes:sync`, lalu buka `/demo/<id>`.
+5. Untuk perapian CSS master yang tidak boleh mengubah tampilan: `npm run test:master-visual -- --theme=<id>`.
 

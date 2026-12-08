@@ -25,6 +25,7 @@
     "cron:cleanup": "npx tsx scripts/cron-cleanup.ts",
     "audit:integrity": "npx tsx scripts/audit-theme-integrity.ts",
     "themes:sync": "npx tsx scripts/sync-themes.ts",
+    "themes:lint": "npx tsx scripts/lint-theme-tokens.ts",
     "generate:thumbnails": "npx tsx scripts/generate-all-thumbnails.ts",
     "test:unit": "vitest run --reporter=verbose",
     "test:unit:watch": "vitest --reporter=verbose",

@@ -94,7 +94,7 @@ Memerlukan sesi aktif klien (`role: CLIENT` atau Admin Remote Session):
 | | `PATCH` | `/api/client/invitations/{id}` | Memperbarui atribut parsial undangan, termasuk perubahan `themeId` dengan pengawalan ketat *cross-event guard* (`theme.eventType === invitation.eventType`). Validasi kamera sama dengan PUT. |
 | | `POST` | `/api/client/invitations/{id}/preview` | Preview real-time live perubahan draf undangan ke canvas iframe. |
 | | `GET` | `/api/client/invitations/{id}/export` | Mengunduh berkas rekap data undangan dan respons kehadiran tamu. |
-| **Media** | `POST` | `/api/client/upload` | Mengunggah aset foto, video, lagu, atau QRIS (`slot: QRIS` WebP 800×800) ke Storage lokal / Cloudflare R2. |
+| **Media** | `POST` | `/api/client/upload` | Mengunggah aset foto, video, lagu, atau QRIS (`slot: QRIS` WebP 800×800) ke Storage lokal / Cloudflare R2. `slot: VIDEO_TEASER` menerima MP4 H.264 + AAC hasil kompres klien (batas `max_teaser_video_mb`/`max_teaser_video_seconds`), me-remux tanpa enkode ulang, dan menjawab `url` + `posterUrl`; berkas yang tidak lolos pemeriksaan ditolak 422 dengan pesan langkah perbaikan. |
 | **Buku Tamu** | `GET` | `/api/client/guests` | Mengambil daftar tamu undangan penyelenggara. |
 | | `POST` | `/api/client/guests` | Menambahkan satu tamu baru secara manual. Nama yang sudah ada (tanpa membedakan huruf besar/kecil) ditolak 400. |
 | | `POST` | `/api/client/guests/bulk` | Mengimpor puluhan/ratusan tamu sekaligus via berkas CSV (dengan parser koma/titik-koma cerdas). Nama kembar di berkas maupun yang sudah terdaftar dilewati dan dilaporkan di `skippedNames`. Sesi kosong menjadi "Akad & Resepsi" hanya untuk pernikahan. |

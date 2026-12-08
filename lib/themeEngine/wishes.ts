@@ -18,7 +18,7 @@ export function renderWeddingWishCardsHtml(rsvps: RenderRsvpItem[], locale: Invi
   const dict = getLocaleDict(locale);
   const visible = (rsvps || []).filter((r) => !r.isHidden);
   if (visible.length === 0) {
-    return `<p style="font-size:0.8rem; font-style:italic; color:var(--text-muted, rgba(255,255,255,0.5)); text-align:center;">${escapeHtml(dict.wishesEmptyWedding)}</p>`;
+    return `<p style="font-size:0.8rem; font-style:italic; color:var(--text-muted, color-mix(in srgb, currentColor 50%, transparent)); text-align:center;">${escapeHtml(dict.wishesEmptyWedding)}</p>`;
   }
   return visible
     .map((r) => {
