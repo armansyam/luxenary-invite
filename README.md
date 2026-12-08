@@ -326,7 +326,7 @@ Luxenary-Invite/
 │   ├── (public)/
 │   │   ├── [slug]/            # Canonical invitation route (memories, sharemoment, receptionist, welcome)
 │   │   └── s/[subdomain]/     # Sub-routes via subdomain
-│   ├── api/                   # 150 REST/SSE/Webhook/MCP route handlers (136 memakai routeError/forwardException)
+│   ├── api/                   # 151 REST/SSE/Webhook/MCP route handlers (137 memakai routeError/forwardException)
 │   │   ├── admin/             # 68 route (overview, orders, themes, master-editor, theme-builder, settings, finance, marketing, portfolio, monitoring, camera-filters + LUT, card-templates + assets)
 │   │   ├── auth/              # 5 route (nextauth, otp/request, register, reset-password, set-password)
 │   │   ├── client/            # 30 route (invitations, free-draft, guests, rsvps, upload, memories, card-templates, camera-filters LUT, checkout-bundle, custom-domain)
@@ -397,7 +397,7 @@ Luxenary-Invite/
 │   ├── demo/                  # Preview tema (runtime cache, gitignored)
 │   └── music/fonts/assets/    # Aset statis sistem (termasuk /assets/ornaments/background/)
 ├── prisma/
-│   ├── schema.prisma          # 29 model, 18 enum (0 kolom warisan Google OAuth / duplikat)
+│   ├── schema.prisma          # 33 model, 18 enum (0 kolom warisan Google OAuth / duplikat)
 │   ├── migrations/            # 55 migrasi kronologis (terakhir: 20261206181500_drop_memories_max_contributors)
 │   ├── defaultSettings.ts     # 124 pengaturan bawaan sistem (termasuk Free Draft dinamis)
 │   └── seed.ts                # Seeder non-destruktif
