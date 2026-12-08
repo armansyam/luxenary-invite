@@ -136,7 +136,7 @@
     }
 
     .cover-title {
-      font-size: 30px;
+      font-size: calc(clamp(1.25rem, 7.658vw - 2.9px, 30px) * var(--lux-name-fit, 1));
       font-weight: 800;
       line-height: 1.2;
       margin-bottom: 8px;
@@ -189,7 +189,7 @@
       border: 3px solid var(--accent);
       box-shadow: 0 0 20px color-mix(in srgb, var(--lux-c-f59e0b) 30%, transparent);
     }
-    .grad-fullname { font-size: 22px; font-weight: 800; color: #ffffff; margin-bottom: 4px; }
+    .grad-fullname { font-size: calc(clamp(0.85rem, 6.465vw - 5.8px, 22px) * var(--lux-name-fit, 1)); font-weight: 800; color: #ffffff; margin-bottom: 4px; }
     .grad-degree { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
     .grad-meta { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5; }
     .parents-info { font-size: 13px; color: var(--text-main); line-height: 1.6; }

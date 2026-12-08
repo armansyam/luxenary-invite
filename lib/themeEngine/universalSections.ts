@@ -298,7 +298,7 @@ export function buildUniversalQrPass(inv: any, eventLabel: string, mainName: str
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">${escapeHtml(dict.qrDesc)}</p>
       <div style="background: var(--card-bg); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); border-radius: var(--radius-lg, 20px); padding: 20px; text-align: center;">
         <span style="font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--card-accent, var(--primary));">${escapeHtml(eventLabel)}</span>
-        <h3 class="serif" style="font-size: 20px; color: var(--card-text, var(--text-main)); margin: 6px 0 2px;">${escapeHtml(mainName)}</h3>
+        <h3 class="serif" style="font-size: calc(clamp(1rem, 5.1vw, 20px) * var(--lux-name-fit, 1)); color: var(--card-text, var(--text-main)); margin: 6px 0 2px;">${escapeHtml(mainName)}</h3>
         ${dateLabel ? `<p style="font-size: 12px; color: var(--card-muted, var(--text-muted)); margin-bottom: 14px;">${escapeHtml(dateLabel)}</p>` : ""}
         <!-- Latar putih wajib: pemindai QR membutuhkan kontras gelap di atas terang, apa pun palet temanya. -->
         <div style="display: inline-block; padding: 12px; border-radius: var(--radius-md, 14px); background: #ffffff;">

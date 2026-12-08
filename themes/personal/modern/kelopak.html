@@ -84,7 +84,8 @@
     .wreath > *:not(svg) { position: relative; }
     @media (max-height: 700px) { .wreath { width: 250px; height: 250px; } }
     .cover-badge { font-size: 10px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--secondary); }
-    .cover-name { font-size: 56px; line-height: 1; color: var(--text-main); margin-top: 2px; overflow-wrap: anywhere; max-width: 190px; }
+    .cover-name { font-size: calc(clamp(1.5rem, min(18.189vw - 30.9px, 34.6px), 56px) * var(--lux-name-fit-single, 1)); line-height: 1; color: var(--text-main); margin-top: 2px; overflow-wrap: anywhere; max-width: 190px; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(56px * var(--lux-name-fit-single, 1)); } }
     .cover-info { margin: -4px auto 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: var(--secondary); max-width: 300px; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 0 auto 14px; max-width: 280px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-muted); }
@@ -168,7 +169,7 @@
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .flutter, .fly, .fall { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 44px; } .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .star-name { font-size: 26px; } .sec-block { padding: 52px 18px; } }
 
     /* Sampul desktop layar penuh (tanpa foto sampul): komposisi mendatar menggantikan gambar HP. */
     .cover-wide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

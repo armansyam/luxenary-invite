@@ -355,7 +355,7 @@
     .sc-desc { font-size: 0.84rem; color: rgba(255,255,255,0.85); line-height: 1.7; }
     .journey-footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem; }
     .jf-line { flex: 1; height: 1px; background: color-mix(in srgb, var(--lux-c-d4af37) 30%, transparent); }
-    .jf-signature { font-family: var(--lux-font-alex-brush); font-size: 2.2rem; color: var(--gold-primary); }
+    .jf-signature { font-family: var(--lux-font-alex-brush); font-size: calc(clamp(1.4rem, 9.877vw - 7.3px, 2.2rem) * var(--lux-name-fit, 1)); color: var(--gold-primary); }
 
     /* GALLERY PUZZLE GRID & LIGHTBOX */
 
@@ -422,7 +422,7 @@
       width: 100%; max-width: 440px;
     }
     .pass-tagline { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold-light); display: block; margin-bottom: 0.4rem; }
-    .pass-names { font-size: 2.2rem; color: var(--gold-primary); font-family: var(--lux-font-alex-brush); margin-bottom: 0.2rem; }
+    .pass-names { font-size: calc(clamp(1.3rem, 11.145vw - 12.7px, 2.2rem) * var(--lux-name-fit, 1)); color: var(--gold-primary); font-family: var(--lux-font-alex-brush); margin-bottom: 0.2rem; }
     .pass-qr-wrapper { background: #ffffff; padding: 14px; display: inline-block; border-radius: 12px; margin: 1.2rem 0; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
     .pass-guest-name { font-size: 1.3rem; color: #ffffff; font-family: var(--lux-font-cinzel-2); letter-spacing: 0.05em; }
 
@@ -690,7 +690,7 @@
             Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu bagi kami.
           </p>
           <p style="font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-light); font-weight: 600; margin-bottom: 0.5rem;">Kami Yang Berbahagia,</p>
-          <h3 class="font-royal-script" style="font-size: 3.2rem; color: var(--gold-primary); margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
+          <h3 class="font-royal-script" style="font-size: calc(clamp(1.8rem, 9.6vw, 3.2rem) * var(--lux-name-fit, 1)); color: var(--gold-primary); margin-bottom: 0.4rem;">{{firstName}} &amp; {{secondName}}</h3>
           <p style="font-size: 0.75rem; color: rgba(255,255,255,0.7); letter-spacing: 0.2em; text-transform: uppercase; margin-top: 0.5rem;">
             TERIMA KASIH ATAS DOA DAN KEHADIRAN ANDA
           </p>

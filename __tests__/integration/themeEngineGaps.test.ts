@@ -114,3 +114,13 @@ describe("galeri", () => {
     expect(String((await weddingData()).gallerySectionHtml)).toContain("LIHAT SEMUA FOTO (");
   });
 });
+
+describe("faktor skala nama di render", () => {
+  it("render menyuntikkan --lux-name-fit sesuai panjang nama mode undangan, satu kali di <head>", async () => {
+    const short = await render("<h1>{{firstName}}</h1>", await weddingData({ groomName: "Ali", brideName: "Sri" }));
+    expect(short).toContain('<style id="lux-name-fit">:root{--lux-name-fit:1;--lux-name-fit-single:1}</style>\n</head>');
+    const long = await render("<h1>{{mainName}}</h1>", await personalData({ personName: "Muhammad Rizky Pratama", personNickname: "Rizky" }));
+    expect(long).toContain("--lux-name-fit:0.73;--lux-name-fit-single:1");
+    expect(long.split('id="lux-name-fit"').length - 1).toBe(1);
+  });
+});

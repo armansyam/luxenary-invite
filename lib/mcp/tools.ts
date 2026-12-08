@@ -1016,6 +1016,8 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         const shouldSeedMediaSlots = Boolean(catalogMediaSlots && (!existing || existing.mediaSlots === null));
         const defaultSubEvent = THEME_MAP[d.id]?.subEvent ?? null;
         const shouldSeedSubEvent = Boolean(defaultSubEvent && (!existing || existing.subEvent === null));
+        // Sama dengan scripts/sync-themes.ts: tema baru tanpa deklarasi slot di katalog dibuat nonaktif.
+        const activeOnCreate = catalogMediaSlots !== null;
 
         await prisma.theme.upsert({
           where: { id: d.id },
@@ -1027,7 +1029,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
             sortOrder: existing?.sortOrder ?? i + 1,
             description: existing?.description || defaultDesc,
             thumbnail: existing?.thumbnail || demoData?.sidebarPhotoUrl || demoData?.landingCoverUrl || null,
-            ...(existing ? {} : { isActive: true }),
+            ...(existing ? {} : { isActive: activeOnCreate }),
             ...(shouldSeedSubEvent ? { subEvent: defaultSubEvent } : {}),
             ...(shouldSeedMediaSlots && catalogMediaSlots
               ? { mediaSlots: catalogMediaSlots as unknown as Prisma.InputJsonValue }
@@ -1043,7 +1045,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
             description: defaultDesc,
             thumbnail: demoData?.sidebarPhotoUrl || demoData?.landingCoverUrl || null,
             sortOrder: i + 1,
-            isActive: true,
+            isActive: activeOnCreate,
             ...(catalogMediaSlots
               ? { mediaSlots: catalogMediaSlots as unknown as Prisma.InputJsonValue }
               : {}),

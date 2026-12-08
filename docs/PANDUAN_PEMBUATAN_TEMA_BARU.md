@@ -112,6 +112,39 @@ menimpa variabel `:root` ini; warna atau huruf yang tertulis langsung tidak ikut
   kanvas gelap, definisikan `--canvas-accent` (tautan galeri tamu, tombol siaran langsung, "Powered by") dan `--on-primary`
   (teks tombol berlatar `--primary`). Label "CHAPTER" kisah memakai `--timeline-gold` (bawaan `--accent`).
 
+## 4B. Teks Tampilan di Ponsel: Diskala, Bukan Mengalir
+
+Teks tampilan (nama mempelai, nama tokoh, judul acara, mulai 20px) harus diskala sebanding dengan ruang barisnya.
+Baris yang patah harus sama di 360, 390, dan 430 px. Teks isi di bawah 20px boleh mengalir; batasnya hanya tidak boleh
+keluar layar atau menimpa teks lain.
+
+- **Ukuran huruf sebanding dengan ruang baris, bukan dengan lebar layar.** Ruang baris hampir selalu lebar layar dikurangi
+  padding tetap. Dengan padding 124px (kartu check-in), ruang di 360px adalah 65,6% layar dan di 430px 71,2%, sehingga
+  `9.6vw` murni membuat nama yang muat di 430px pindah baris di 360px. Tulis `A·vw − B·px`:
+  ```css
+  /* ruang = layar - 64px; 34,6px di 360px */
+  .cover-names { font-size: calc(clamp(1.7rem, 11.676vw - 7.5px, 5.8rem) * var(--lux-name-fit, 1)); }
+  ```
+  Wadah dengan `max-width` tetap (mis. `.cover-inner { max-width: 340px }`) berhenti melebar sebelum 430px. Huruf harus
+  ikut berhenti membesar lewat `min()`, lalu ukuran desktop dikembalikan di `@media (min-width: 600px)`:
+  ```css
+  .cover-name { font-size: calc(clamp(1.75rem, min(10.962vw - 5.3px, 37.3px), 42px) * var(--lux-name-fit-single, 1)); }
+  @media (min-width: 600px) { .cover-name { font-size: calc(42px * var(--lux-name-fit-single, 1)); } }
+  ```
+  Batas maksimal `clamp()` adalah ukuran desktop; jangan memakai batas minimal yang tinggi (`clamp(3.2rem, 13vw, 5.8rem)`
+  berhenti di 51,2px untuk semua ponsel di bawah 394px). Huruf di 390px paling besar 10% lebar layar (39px).
+- **Kalikan dengan faktor panjang nama dari engine.** `lib/renderTemplate.ts` menyuntikkan
+  `<style id="lux-name-fit">` berisi `--lux-name-fit` (nama gabungan, acuan 16 karakter) dan `--lux-name-fit-single`
+  (satu nama, acuan 10 karakter). Nilainya 1 untuk nama pendek dan turun sampai 0,5 untuk nama panjang; judul acara
+  memakai acuan 24 karakter dengan batas 0,7 karena boleh pindah baris di antara kata (`lib/themeEngine/nameFit.ts`).
+  Pakai `--lux-name-fit` untuk elemen berisi kedua nama mempelai, `{{mainName}}`, atau `{{eventTitle}}`; pakai
+  `--lux-name-fit-single` untuk satu nama (`{{mainNickname}}`, satu nama mempelai).
+- **`line-height` tanpa satuan** (mis. `1.1`) pada elemen nama. Nilai px tetap tidak ikut mengecil bersama huruf.
+- **Jangan menimpa ukuran nama dengan `@media (max-width: ...)`.** Rumus di atas sudah menangani ponsel kecil.
+- Ukur dengan `npm run audit:display-text -- --theme=<id> --strict`. Setiap master dirender dengan nama pendek, sedang,
+  dan panjang di 360/390/430 px. Temuannya: `PATAH` (nama orang terbelah dua baris), `MENGALIR` (jumlah baris berbeda
+  antar-lebar), `BESAR` (huruf di 390 px lebih dari 10% lebar layar), `MELUBER`, dan `TABRAK` (huruf menimpa huruf).
+
 ---
 
 ## 5. Cara Registrasi Tema Baru ke Sistem
@@ -227,7 +260,10 @@ Galeri tidak dideklarasikan karena diatur saklar galeri. Cara mendeklarasikan:
 2. Atau isi lewat panel slot di **Editor Master**. Tombol "Isi dari pemeriksa slot" mengusulkan deklarasi dari slot yang benar-benar terlihat.
 3. Pemeriksa visual lewat terminal: `npx tsx scripts/audit-slot-visibility.ts --theme=<id> --proposal=<berkas.json>` (Chrome headless).
 
-Tanpa deklarasi (kolom `null`), Studio menampilkan **semua** slot. Klien bisa mengunggah foto yang tidak pernah tampil di tema.
+Tanpa deklarasi (kolom `null`), Studio menampilkan **semua** slot. Klien bisa mengunggah foto yang tidak pernah tampil di tema. Karena itu, sejak 8 Des 2026 deklarasi menjadi syarat tema aktif:
+- Tema baru tanpa entri katalog dibuat **nonaktif**, baik lewat `npm run themes:sync`, tombol Sinkronisasi di admin, tool MCP `luxvite_sync_themes`, maupun unggah master di daftar tema. Ini berlaku untuk berkas yang hanya ditaruh di server, karena berkas seperti itu tidak punya entri katalog.
+- Mengaktifkan tema tanpa deklarasi ditolak dengan HTTP 422. Isi deklarasinya di Editor Master; untuk tema builder, simpan ulang di Theme Builder (deklarasinya dihitung dari spesifikasi saat disimpan).
+- Deklarasi milik tema aktif tidak bisa dihapus. Nonaktifkan temanya lebih dulu.
 
 ### 6.7 Batasan yang perlu diketahui
 
@@ -239,7 +275,8 @@ Tanpa deklarasi (kolom `null`), Studio menampilkan **semua** slot. Klien bisa me
 
 1. `npm run themes:lint -- --file=themes/<mode>/<gaya>/<id>.html` memastikan setiap token dikirim composer mode itu dan tema punya deklarasi slot. Tes CI `__tests__/integration/themeEngineGaps.test.ts` menjalankan pemeriksaan yang sama untuk semua master.
 2. Warna lewat token `:root` (bagian 4A), lalu `npm run audit:master-contrast-pixels -- --theme=<id> --strict`.
+   Ukuran nama dan judul (bagian 4B): `npm run audit:display-text -- --theme=<id> --strict`.
 3. Uji di browser pada 375, 1440, dan 320 px: saklar setiap seksi di Studio (nyala/mati, data kosong), custom label, upload foto per slot, lightbox galeri.
-4. `npm run themes:sync`, lalu buka `/demo/<id>`.
+4. `npm run themes:sync`, lalu buka `/demo/<id>`. Tema tanpa entri katalog masuk dalam keadaan nonaktif sampai deklarasi slotnya diisi (bagian 6.6).
 5. Untuk perapian CSS master yang tidak boleh mengubah tampilan: `npm run test:master-visual -- --theme=<id>`.
 

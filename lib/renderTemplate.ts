@@ -20,6 +20,7 @@ import {
   INLINE_LIVE_EDITOR_SCRIPT,
 } from "@/lib/renderTemplate/runtimeAssets";
 import { UNIFIED_CLIENT_RUNTIME_SCRIPT } from "@/lib/renderTemplate/clientRuntime";
+import { nameFitStyle } from "@/lib/themeEngine/nameFit";
 
 export { LUXENARY_BANNER, LUXENARY_PROTECTION_SCRIPT };
 // /css/* disajikan dengan Cache-Control 7 hari dan /fonts/* dengan `immutable` 1 tahun (next.config.ts): tanpa versi di
@@ -838,6 +839,7 @@ export async function renderTemplateFile(
     tpl = tpl.replace(/(<\/head>)/i, `${coverDesktopCssStyle}\n$1`);
   }
   tpl = tpl.replace(/(<\/head>)/i, `${DESKTOP_CONTAINMENT_STYLE}\n$1`);
+  tpl = tpl.replace(/(<\/head>)/i, () => `${nameFitStyle(data, currentEvent)}\n</head>`);
   if (sidebarVideoHtml) {
     tpl = tpl.replace(/(<div[^>]*class="[^"]*\bleft-hero\b[^"]*"[^>]*>)/i, `$1\n    ${sidebarVideoHtml}`);
   }

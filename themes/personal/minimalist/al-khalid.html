@@ -189,7 +189,7 @@
       border: 3px solid var(--accent);
       box-shadow: 0 0 20px color-mix(in srgb, var(--lux-c-38bdf8) 30%, transparent);
     }
-    .baby-fullname { font-size: 22px; font-weight: 800; color: #ffffff; margin-bottom: 4px; }
+    .baby-fullname { font-size: calc(clamp(0.85rem, 6.465vw - 5.8px, 22px) * var(--lux-name-fit, 1)); font-weight: 800; color: #ffffff; margin-bottom: 4px; }
     .baby-metrics {
       display: flex;
       justify-content: center;

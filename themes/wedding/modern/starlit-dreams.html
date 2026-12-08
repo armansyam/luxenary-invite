@@ -425,7 +425,7 @@
     }
 
     .cover-names {
-      font-size: clamp(2.4rem, 8.5vw, 3.4rem);
+      font-size: calc(clamp(1.55rem, 12.229vw - 12px, 3.4rem) * var(--lux-name-fit, 1));
       line-height: 1.15;
       color: var(--text-main);
       margin: 0.2rem 0 0.8rem;
@@ -1021,7 +1021,7 @@
 
     .jf-signature {
       font-family: var(--lux-font-geraldo-island-3);
-      font-size: 1.6rem;
+      font-size: calc(clamp(1.05rem, 7.002vw - 4.5px, 1.6rem) * var(--lux-name-fit, 1));
       color: var(--text-main);
     }
 

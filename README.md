@@ -476,7 +476,7 @@ npx prisma db seed
 # Untuk Deployment Produksi (VPS) — Baseline init terverifikasi
 npx prisma migrate deploy
 npx prisma db seed        # pengaturan admin dan preset musik; tidak menyentuh tabel themes
-npm run themes:sync       # satu-satunya sumber tema (memindai berkas tema, menjaga isActive suntingan admin)
+npm run themes:sync       # satu-satunya sumber tema (memindai berkas tema, menjaga isActive suntingan admin; tema baru tanpa deklarasi slot di katalog masuk nonaktif)
 ```
 
 ### 4. Jalankan Dev Server
@@ -655,6 +655,7 @@ Setiap developer atau AI Agent yang melakukan modifikasi pada codebase **WAJIB**
 1. **Dilarang keras push tanpa menyelaraskan docs:** Jika ada penambahan endpoint, migrasi kolom database, gateway baru, atau perubahan alur UI, ketiga file dokumen (`README.md`, `docs/SYSTEM_ARCHITECTURE.md`, `docs/S-Invitation.md`) wajib langsung disinkronkan di commit yang sama.
 2. **Katalog Tema Fisik:** Repositori memuat **81 tema master fisik** (`34 WEDDING`, `37 PERSONAL`, `10 EVENT` di `themes/{wedding,personal,event}/`); setiap master di repo harus punya baris tema di database (`npm run themes:sync`). Database produksi boleh memuat lebih banyak tema, karena tema buatan Theme Builder/MCP hanya disimpan di disk server, bukan di repo.
    - Sebelum menambah atau mengubah master, jalankan `npm run themes:lint`: perintah ini menolak token `{{...}}` yang tidak dikirim engine untuk mode tema (salah ketik tidak lagi tercetak kosong tanpa peringatan) dan master tanpa deklarasi slot media di `lib/themeMediaSlotsCatalog.json`. Alur kerja tema buatan tangan (token per mode, `{{#if}}`/`{{else}}`, custom label, selector gaya seksi engine, slot media) ada di [`docs/PANDUAN_PEMBUATAN_TEMA_BARU.md`](docs/PANDUAN_PEMBUATAN_TEMA_BARU.md) bagian 6.
+   - Nama dan judul di sampul, hero, dan penutup diskala mengikuti lebar layar (`vw`) dan dikalikan faktor panjang nama `--lux-name-fit`/`--lux-name-fit-single` yang disuntikkan engine, sehingga barisnya sama di 360–430 px. Ukur dengan `npm run audit:display-text -- --theme=<id> --strict` (panduan bagian 4B, `docs/SYSTEM_ARCHITECTURE.md` butir 148).
 3. **No Phantom Docs:** Dokumentasi harus mencantumkan path dan nama variabel lingkungan aktual (misal format AWS SDK `S3_*` untuk R2, bukan format lama).
 4. **Standar Kontrak Placeholder Nama Mempelai:** Cover buka undangan, hero title, sidebar desktop, dan closing footer **MUTLAK** menggunakan Nama Panggilan (`{{firstName}} & {{secondName}}`). Nama lengkap beserta gelar (`{{firstDisplayName}} & {{secondDisplayName}}`) hanya digunakan pada Seksi Profil Pasangan (*The Couple*).
 5. **Standar Navigasi Imersif (Smart Auto-Hide):** Seluruh tema fisik master dan starter blueprint menerapkan interaksi smart auto-hide untuk dock navigasi dan floating audio player saat pengguna menggulir ke bawah, dan otomatis kembali meluncur masuk saat menggulir ke atas atau mencapai footer.

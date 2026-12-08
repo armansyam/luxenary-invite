@@ -99,7 +99,8 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 340px; }
     .cover-badge { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); }
     .cover-rule { display: block; width: 140px; height: 14px; margin: 10px auto; }
-    .cover-name { font-size: clamp(32px, 10vw, 44px); line-height: 1.08; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.75rem, min(11.077vw - 5.3px, 37.7px), 44px) * var(--lux-name-fit-single, 1)); line-height: 1.08; overflow-wrap: break-word; }
+    @media (min-width: 600px) { .cover-name { font-size: calc(44px * var(--lux-name-fit-single, 1)); } }
     .cover-info { margin-top: 8px; font-size: 14px; font-style: italic; color: color-mix(in srgb, var(--on-dark) 85%, transparent); }
     .cover-sub { font-size: 13px; color: color-mix(in srgb, var(--on-dark) 85%, transparent); margin-top: 4px; }
     .guest-lbl { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: color-mix(in srgb, var(--on-dark) 80%, transparent); margin-top: 16px; }

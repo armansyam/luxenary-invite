@@ -96,10 +96,10 @@ describe.skipIf(!IS_TEST_DB)("API: deklarasi slot dan salinannya di undangan", (
     const ok = await masterEditorPut(request("/api/admin/master-editor", "PUT", { masterId: THEME_B, overrides: { colors: {}, fonts: {} }, mediaSlots: { HOME_PHOTO: { places: ["Latar Home"] } } }));
     expect(ok.status).toBe(200);
     expect((await prisma.theme.findUniqueOrThrow({ where: { id: THEME_B } })).mediaSlots).toEqual({ HOME_PHOTO: { places: ["Latar Home"] } });
+    // Tema aktif tidak boleh kehilangan deklarasinya (themeSlotActivation.test.ts menguji pengosongan pada tema nonaktif).
     const cleared = await masterEditorPut(request("/api/admin/master-editor", "PUT", { masterId: THEME_B, overrides: { colors: {}, fonts: {} }, mediaSlots: null }));
-    expect(cleared.status).toBe(200);
-    expect((await prisma.theme.findUniqueOrThrow({ where: { id: THEME_B } })).mediaSlots).toBeNull();
-    await masterEditorPut(request("/api/admin/master-editor", "PUT", { masterId: THEME_B, overrides: { colors: {}, fonts: {} }, mediaSlots: { HOME_PHOTO: { places: ["Latar Home"] } } }));
+    expect(cleared.status).toBe(422);
+    expect((await prisma.theme.findUniqueOrThrow({ where: { id: THEME_B } })).mediaSlots).toEqual({ HOME_PHOTO: { places: ["Latar Home"] } });
   });
 
   it("undangan menyalin deklarasi, menyalin ulang saat ganti tema tanpa menghapus foto", async () => {

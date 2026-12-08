@@ -72,7 +72,7 @@
     .cover-inner { position: relative; z-index: 2; width: 100%; }
     .cover-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--primary) 22%, transparent); color: var(--primary); font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; }
     .cover-badge::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: currentColor; }
-    .cover-name { font-size: 38px; line-height: 1.08; overflow-wrap: break-word; }
+    .cover-name { font-size: calc(clamp(1.55rem, 9.954vw - 4.8px, 38px) * var(--lux-name-fit-single, 1)); line-height: 1.08; overflow-wrap: break-word; }
     .cover-info { display: block; margin-top: 10px; font-size: 14px; color: color-mix(in srgb, var(--on-dark) 80%, transparent); }
     .cover-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 18px; }
     .cover-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--on-dark) 10%, transparent); font-size: 12px; }
@@ -152,7 +152,7 @@
     .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.6s ease, transform 0.6s ease; }
     .reveal.is-visible { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .cover-screen, .scroll-cue, .pulse { transition: none; animation: none; } }
-    @media (max-width: 340px) { .cover-name { font-size: 31px; } .sec-block { padding: 52px 18px; } }
+    @media (max-width: 340px) { .sec-block { padding: 52px 18px; } }
 
     @media (min-width: 900px) {
       .left-hero { display: block; }

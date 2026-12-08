@@ -55,6 +55,9 @@ async function main() {
     const shouldSeedMediaSlots = Boolean(catalogMediaSlots && (!existing || existing.mediaSlots === null));
     const defaultSubEvent = THEME_MAP[d.id]?.subEvent ?? null;
     const shouldSeedSubEvent = Boolean(defaultSubEvent && (!existing || existing.subEvent === null));
+    // Tanpa deklarasi slot Studio menampilkan semua form unggah, termasuk slot yang tidak pernah dirender tema. Berkas yang
+    // hanya ada di server tidak punya entri katalog, jadi tema baru seperti itu menunggu deklarasi di Editor Master.
+    const activeOnCreate = catalogMediaSlots !== null;
 
     // Nama, urutan, subEvent, dan status aktif yang diubah admin lewat panel dipertahankan; skrip ini berjalan di setiap deploy.
     // mediaSlots & subEvent hanya diisi otomatis bila kolomnya masih null.
@@ -65,7 +68,7 @@ async function main() {
         // "DRAFT_REVIEW" menandai draf yang belum dirilis (tab Draft Themes); perilisan oleh admin yang menggantinya.
         series: existing?.series === "DRAFT_REVIEW" ? "DRAFT_REVIEW" : d.series,
         eventType: d.eventType,
-        ...(existing ? {} : { isActive: true }),
+        ...(existing ? {} : { isActive: activeOnCreate }),
         ...(shouldSeedSubEvent ? { subEvent: defaultSubEvent } : {}),
         ...(shouldSeedMediaSlots && catalogMediaSlots
           ? { mediaSlots: catalogMediaSlots as unknown as Prisma.InputJsonValue }
@@ -79,7 +82,7 @@ async function main() {
         eventType: d.eventType,
         ...(defaultSubEvent ? { subEvent: defaultSubEvent } : {}),
         sortOrder: i + 1,
-        isActive: true,
+        isActive: activeOnCreate,
         ...(catalogMediaSlots
           ? { mediaSlots: catalogMediaSlots as unknown as Prisma.InputJsonValue }
           : {}),

@@ -224,6 +224,10 @@ export async function PUT(req: NextRequest) {
     if (input.mediaSlots !== undefined) {
       const checked = validateThemeMediaSlots(input.mediaSlots);
       if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+      // Editor selalu mengirim deklarasi (null bila kosong): yang ditolak hanya penghapusan deklarasi milik tema aktif.
+      if (!checked.value && master.theme.isActive && parseThemeMediaSlots(master.theme.mediaSlots)) {
+        return NextResponse.json({ error: "Tema aktif wajib punya deklarasi slot media. Nonaktifkan tema sebelum menghapus deklarasinya." }, { status: 422 });
+      }
       mediaSlots = checked.value ? (checked.value as Prisma.InputJsonValue) : Prisma.DbNull;
     }
 

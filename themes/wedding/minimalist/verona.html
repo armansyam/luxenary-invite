@@ -378,7 +378,7 @@
     }
 
     .cover-names {
-      font-size: clamp(2.4rem, 8vw, 3.2rem);
+      font-size: calc(clamp(1.6rem, 10.609vw - 6.2px, 3.2rem) * var(--lux-name-fit, 1));
       line-height: 1.15;
       font-family: var(--lux-font-playfair-display-2);
       color: #ffffff;
@@ -570,7 +570,7 @@
     }
 
     .home-names {
-      font-size: clamp(2.3rem, 7vw, 3rem);
+      font-size: calc(clamp(1.55rem, 10.252vw - 5.9px, 3rem) * var(--lux-name-fit, 1));
       line-height: 1.15;
       color: var(--text-main);
       font-family: var(--lux-font-playfair-display-2);
@@ -1207,7 +1207,7 @@
     }
 
     .closing-names {
-      font-size: 2.2rem;
+      font-size: calc(clamp(1.45rem, 9.47vw - 5.5px, 2.2rem) * var(--lux-name-fit, 1));
       font-family: var(--lux-font-playfair-display-2);
       color: var(--text-main);
       margin-bottom: 0.4rem;
