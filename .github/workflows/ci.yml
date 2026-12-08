@@ -77,6 +77,11 @@ jobs:
       - name: Production Build (next build)
         run: npx next build
 
+      # Produksi memakai ffmpeg/ffprobe dari apt. Tes Video Teaser memeriksa dan me-remux berkas sungguhan, dan tanpa
+      # ffmpeg tes itu ter-skip lalu ditolak langkah "Fail on Skipped Tests".
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg && ffmpeg -version | head -1
+
       - name: Unit & Integration Tests with Coverage (Vitest)
         run: npx vitest run --coverage --reporter=default --reporter=json --outputFile.json=vitest-report.json
 
