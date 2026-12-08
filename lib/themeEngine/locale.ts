@@ -70,6 +70,9 @@ export interface LocaleDictionary {
   memoriesSubtitle: string;
   memoriesOpenCam: string;
   memoriesViewGallery: string;
+  galleryEyebrow: string;
+  galleryViewAll: string;
+  galleryPhotoUnit: string;
   qrEyebrow: string;
   qrTitle: string;
   qrDesc: string;
@@ -159,6 +162,9 @@ export const LOCALE_DICTIONARIES: Record<InvitationLocale, LocaleDictionary> = {
     memoriesSubtitle: "Buka kamera dan bagikan momen Anda selama acara ke album kenangan bersama.",
     memoriesOpenCam: "Buka Kamera Momen",
     memoriesViewGallery: "Lihat galeri foto tamu",
+    galleryEyebrow: "Galeri",
+    galleryViewAll: "LIHAT SEMUA FOTO",
+    galleryPhotoUnit: "FOTO",
     qrEyebrow: "Kartu Akses",
     qrTitle: "QR Check-In Tamu",
     qrDesc: "Tunjukkan kode QR ini kepada penerima tamu di lokasi acara.",
@@ -246,6 +252,9 @@ export const LOCALE_DICTIONARIES: Record<InvitationLocale, LocaleDictionary> = {
     memoriesSubtitle: "Open the disposable camera and share your candid shots to our shared album.",
     memoriesOpenCam: "Open Moments Camera",
     memoriesViewGallery: "View guest photo gallery",
+    galleryEyebrow: "Gallery",
+    galleryViewAll: "VIEW ALL PHOTOS",
+    galleryPhotoUnit: "PHOTOS",
     qrEyebrow: "Access Pass",
     qrTitle: "Guest Check-In QR",
     qrDesc: "Please present this QR code to our receptionist upon arrival.",

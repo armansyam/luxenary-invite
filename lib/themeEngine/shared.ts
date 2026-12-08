@@ -1,5 +1,7 @@
 import { getGoogleDriveFolderPhotos } from "@/lib/driveHelper";
-import { safeExternalUrl } from "@/lib/safeUrl";
+import { safeExternalUrl, safeMediaUrl } from "@/lib/safeUrl";
+import { escapeHtml } from "@/lib/escapeHtml";
+import { isDirectVideoFile, videoEmbedUrl } from "@/lib/videoTeaser";
 import { parseFeatureSettings } from "@/lib/featureSettings";
 import { getPrimaryEvent } from "@/lib/lifecycleDates";
 import { logger } from "@/lib/logger";
@@ -59,21 +61,44 @@ async function readGalleryPhotos(inv: any, featureSettings: Record<string, any>)
 
 export const NUMBER_WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 
-export function parseVideoEmbed(url: string): string | null {
-  if (!url) return null;
-  const trimmed = url.trim();
+const VIDEO_TEASER_BOX_STYLE =
+  "margin: 1.5rem auto 2rem; max-width: 480px; width: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px color-mix(in srgb, var(--bg-dark) 50%, transparent); border: 1px solid color-mix(in srgb, currentColor 15%, transparent);";
 
-  const ytMatch = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
-  if (ytMatch && ytMatch[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}?enablejsapi=1&rel=0`;
+/**
+ * Pemutar Video Teaser galeri untuk ketiga mode: YouTube/Vimeo lewat iframe, berkas MP4/WebM (unggahan klien) lewat
+ * `<video>`. Tautan lain, mis. halaman Google Drive, tidak dirender: dulu dipasang sebagai `<source>` video sehingga tamu
+ * melihat pemutar yang tidak bisa diputar.
+ */
+export function buildVideoTeaserHtml(rawUrl: unknown, rawPoster: unknown, title: string): string {
+  const url = safeMediaUrl(rawUrl);
+  if (!url) return "";
+  const embed = videoEmbedUrl(url);
+  if (embed) {
+    return `
+      <div class="video-teaser-box" style="${VIDEO_TEASER_BOX_STYLE}">
+        <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+          <iframe
+            src="${escapeHtml(embed)}"
+            title="${escapeHtml(title)}"
+            style="position: absolute; top:0; left:0; width:100%; height:100%; border:0;"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen>
+          </iframe>
+        </div>
+      </div>
+    `;
   }
-
-  const vimeoMatch = trimmed.match(/(?:vimeo\.com\/)(\d+)/);
-  if (vimeoMatch && vimeoMatch[1]) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  }
-
-  return safeExternalUrl(trimmed) || null;
+  if (!isDirectVideoFile(url)) return "";
+  const poster = safeMediaUrl(rawPoster);
+  const type = /\.webm(?:\?|$)/i.test(url) ? "video/webm" : "video/mp4";
+  // preload="metadata": tamu yang tidak menekan putar hanya mengunduh header berkas, bukan isi videonya.
+  return `
+    <div class="video-teaser-box" style="${VIDEO_TEASER_BOX_STYLE}">
+      <video controls playsinline preload="metadata"${poster ? ` poster="${escapeHtml(poster)}"` : ""} title="${escapeHtml(title)}" style="width:100%; max-height:75vh; display:block; background: var(--bg-dark);">
+        <source src="${escapeHtml(url)}" type="${type}">
+      </video>
+    </div>
+  `;
 }
 
 /**

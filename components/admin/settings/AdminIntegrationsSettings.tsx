@@ -4,6 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { SettingsCard, FieldRow } from "@/components/admin/AdminSettingsUI";
 import type { AdminSettingsTabProps } from "@/components/admin/settings/types";
+import { TEASER_VIDEO_MB, TEASER_VIDEO_SECONDS } from "@/lib/videoTeaser";
+
+const UPLOAD_LIMIT_KEYS = [
+  "max_video_upload_mb",
+  "max_photo_upload_mb",
+  "max_guest_memory_upload_mb",
+  "max_teaser_video_mb",
+  "max_teaser_video_seconds",
+];
 
 export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
   const {
@@ -463,10 +472,10 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
     description="Tentukan batas ukuran berkas maksimum untuk media video dan foto yang diunggah calon pengantin di Studio Editor, serta foto tamu dari Kamera Momen."
     isEditing={Boolean(editSection["upload_limit"])}
     onEdit={() => toggleEditSection("upload_limit")}
-    onCancel={() => cancelEdit("upload_limit", ["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"])}
-    onSave={() => saveSettings(["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"], setSavingPlatformCustom, "upload_limit")}
+    onCancel={() => cancelEdit("upload_limit", UPLOAD_LIMIT_KEYS)}
+    onSave={() => saveSettings(UPLOAD_LIMIT_KEYS, setSavingPlatformCustom, "upload_limit")}
     saving={savingPlatformCustom}
-    isDirty={isSectionDirty(["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"])}
+    isDirty={isSectionDirty(UPLOAD_LIMIT_KEYS)}
     saveSuccess={settingsSaved["upload_limit"]}
     saveSuccessMessage="Batas upload berhasil disimpan"
     viewContent={
@@ -490,6 +499,20 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-2xl font-mono font-bold text-gray-900">{settingsMap["max_guest_memory_upload_mb"] || "5"}</span>
             <span className="text-xs text-gray-500 font-medium">MB</span>
+          </div>
+        </div>
+        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+          <span className="text-xs text-gray-500 font-medium block">Video Teaser Galeri</span>
+          <div className="flex items-baseline gap-1 mt-1">
+            <span className="text-2xl font-mono font-bold text-gray-900">{settingsMap["max_teaser_video_mb"] || String(TEASER_VIDEO_MB.default)}</span>
+            <span className="text-xs text-gray-500 font-medium">MB</span>
+          </div>
+        </div>
+        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+          <span className="text-xs text-gray-500 font-medium block">Durasi Video Teaser</span>
+          <div className="flex items-baseline gap-1 mt-1">
+            <span className="text-2xl font-mono font-bold text-gray-900">{settingsMap["max_teaser_video_seconds"] || String(TEASER_VIDEO_SECONDS.default)}</span>
+            <span className="text-xs text-gray-500 font-medium">detik</span>
           </div>
         </div>
       </div>
@@ -533,6 +556,32 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
             className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-900 focus:outline-none focus:border-amber-500 transition shadow-2xs max-w-[200px]"
           />
           <p className="text-[11px] text-gray-500">Berkas di atas batas ini ditolak. Foto yang lolos dikompres ulang di server ke JPEG sisi terpanjang 1440 px dan metadata lokasi (EXIF) dibuang.</p>
+        </div>
+      </FieldRow>
+      <FieldRow label="Batas Video Teaser Galeri (MB)">
+        <div className="space-y-1">
+          <input
+            type="number"
+            min={TEASER_VIDEO_MB.min}
+            max={TEASER_VIDEO_MB.max}
+            value={settingsMap["max_teaser_video_mb"] || String(TEASER_VIDEO_MB.default)}
+            onChange={(e) => setSetting("max_teaser_video_mb", e.target.value)}
+            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-900 focus:outline-none focus:border-amber-500 transition shadow-2xs max-w-[200px]"
+          />
+          <p className="text-[11px] text-gray-500">Video Teaser tidak dikompres ulang server: klien mengompres sendiri, jadi angka ini sama dengan data yang diunduh tiap tamu yang memutarnya. Bawaan {TEASER_VIDEO_MB.default} MB cukup untuk {TEASER_VIDEO_SECONDS.default / 60} menit pada 720p.</p>
+        </div>
+      </FieldRow>
+      <FieldRow label="Durasi Maksimal Video Teaser (detik)">
+        <div className="space-y-1">
+          <input
+            type="number"
+            min={TEASER_VIDEO_SECONDS.min}
+            max={TEASER_VIDEO_SECONDS.max}
+            value={settingsMap["max_teaser_video_seconds"] || String(TEASER_VIDEO_SECONDS.default)}
+            onChange={(e) => setSetting("max_teaser_video_seconds", e.target.value)}
+            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-900 focus:outline-none focus:border-amber-500 transition shadow-2xs max-w-[200px]"
+          />
+          <p className="text-[11px] text-gray-500">Video yang lebih panjang ditolak. Durasi lebih panjang dengan batas ukuran yang sama berarti kualitas gambar lebih rendah.</p>
         </div>
       </FieldRow>
     </div>

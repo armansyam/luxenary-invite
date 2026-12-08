@@ -73,22 +73,29 @@ export function buildUniversalGallerySection(
   galleryTitle: string = "Dokumentasi Momen",
   showGallery: boolean = true,
   galleryVariant: string = "grid",
+  locale: "id" | "en" = "id",
+  videoTeaserHtml: string = "",
 ): string {
-  if (!showGallery || galleryPhotos.length === 0) return "";
+  if (!showGallery || (galleryPhotos.length === 0 && !videoTeaserHtml)) return "";
+  const dict = getLocaleDict(locale);
 
   const galleryItemsHtml = galleryPhotos.map((src, idx) => `
-    <div class="moment-photo-item" data-idx="${idx}" onclick="luxOpenZoom(${idx})" style="aspect-ratio: 1/1; border-radius: var(--radius-md, 14px); overflow: hidden; border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); background: var(--card-bg);">
-      <img src="${escapeHtml(src)}" alt="Momen ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;" loading="lazy" referrerpolicy="no-referrer" />
+    <div class="moment-photo-item" data-idx="${idx}" onclick="luxOpenZoom(${idx})">
+      <img src="${escapeHtml(src)}" alt="Momen ${idx + 1}" loading="lazy" referrerpolicy="no-referrer" />
     </div>
   `).join("");
 
+  // Gaya grid dan foto dari public/css/modules.css (tanpa !important), sama dengan galeri mode wedding: selector master
+  // berawalan #gallery selalu menang. Style inline di sini dulu selalu kalah oleh !important modules.css.
   return `
     <section class="sec-block gallery-variant-${galleryVariant}" id="gallery" data-lux-section="gallery" data-gallery-variant="${galleryVariant}">
       <!-- lux-ornaments:gallery -->
-      <span class="sec-lbl" data-lux-field="customLabels.galleryEyebrow" data-lux-block="gallery-eyebrow">Galeri</span>
+      <span class="sec-lbl" data-lux-field="customLabels.galleryEyebrow" data-lux-block="gallery-eyebrow">${escapeHtml(dict.galleryEyebrow)}</span>
       <h2 class="sec-h2 serif" data-lux-field="customLabels.galleryTitle" data-lux-block="gallery-title">${escapeHtml(galleryTitle)}</h2>
+      ${videoTeaserHtml}
+      ${galleryPhotos.length > 0 ? `
       <div class="moments-grid-wrap moments-carousel-wrap" style="margin-top: 16px;">
-        <div class="moments-grid-10 is-${galleryVariant}" data-lux-block="gallery-grid" id="momentsGridContainer" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+        <div class="moments-grid-10 is-${galleryVariant}" data-lux-block="gallery-grid" id="momentsGridContainer">
           ${galleryItemsHtml}
         </div>
         ${galleryVariant === "carousel" ? `
@@ -108,6 +115,7 @@ export function buildUniversalGallerySection(
         </script>
         ` : ""}
       </div>
+      ` : ""}
     </section>
   `;
 }

@@ -958,6 +958,7 @@ export default function EditInvitation() {
     // Sec 8: Galeri & Video
     const dirty8 = (
       getFeatureSetting("videoGalleryUrl", "") !== getSavedFeatureSetting("videoGalleryUrl", "") ||
+      getFeatureSetting("videoGalleryPoster", "") !== getSavedFeatureSetting("videoGalleryPoster", "") ||
       getFeatureSetting("galleryDriveFolderUrl", "") !== getSavedFeatureSetting("galleryDriveFolderUrl", "") ||
       getFeatureSetting("galleryPhotosList", "") !== getSavedFeatureSetting("galleryPhotosList", "") ||
       Boolean(getFeatureSetting("showGallery", true)) !== Boolean(getSavedFeatureSetting("showGallery", true)) ||

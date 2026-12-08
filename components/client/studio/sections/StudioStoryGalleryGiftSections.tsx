@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { GiftRegistryEditor } from "@/components/client/studio/GiftRegistryEditor";
 import { LoveStorySectionEditor } from "@/components/client/studio/LoveStorySectionEditor";
+import { TeaserVideoField } from "@/components/client/studio/TeaserVideoField";
 import { Input, PhotoInput, SectionHeaderToggle, SectionHeaderActions } from "@/components/client/studio/StudioFormControls";
 import type { GiftRegistryItem } from "@/lib/giftRegistry";
 import { useStudioEditor } from "@/components/client/studio/StudioEditorContext";
@@ -177,17 +178,19 @@ export function StudioStoryGalleryGiftSections() {
                   placeholder="Galeri Momen / Our Moments / Ceritaku / Album Kenangan"
                 />
 
-                <div className="p-4 bg-amber-50/60 border border-amber-200/80 rounded-2xl space-y-2">
-                  <h4 className="text-xs font-bold text-amber-900">Video Teaser{isWeddingEvent ? " Pre-Wedding" : ""} (YouTube / Vimeo)</h4>
-                  <p className="text-[11px] text-stone-600">Tempelkan link video YouTube biasa (misal: <code>https://youtu.be/...</code>) untuk memutar teaser video di atas galeri.</p>
-                  <input
-                    type="text"
-                    value={getFeatureSetting("videoGalleryUrl", "")}
-                    onChange={(e) => updateFeatureSetting("videoGalleryUrl", e.target.value)}
-                    placeholder="https://youtu.be/abcdef12345 atau https://www.youtube.com/watch?v=..."
-                    className="w-full p-2.5 bg-white border border-amber-300 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-700/30 font-mono"
-                  />
-                </div>
+                <TeaserVideoField
+                  invitationId={invitationId}
+                  url={String(getFeatureSetting("videoGalleryUrl", "") || "")}
+                  poster={String(getFeatureSetting("videoGalleryPoster", "") || "")}
+                  isWedding={isWeddingEvent}
+                  isFreeDraft={Boolean(invitation?.isFreeDraft)}
+                  onChange={(nextUrl, nextPoster) => {
+                    updateFeatureSetting("videoGalleryUrl", nextUrl);
+                    updateFeatureSetting("videoGalleryPoster", nextPoster);
+                  }}
+                  onUploadStart={handleUploadStart}
+                  onUploadEnd={handleUploadEnd}
+                />
 
                 <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-3">
                   <h4 className="text-xs font-bold text-stone-900">Link Folder Google Drive (Live Stream CDN)</h4>

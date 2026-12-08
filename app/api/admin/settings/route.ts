@@ -7,6 +7,7 @@ import { adminActorId, requireAdminModule } from "@/lib/adminAuth";
 import { getClientIp } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
 import { findMemoriesQuotaSettingsError, invalidateSettingsCache, GUEST_MEMORY_UPLOAD_MB_MIN, GUEST_MEMORY_UPLOAD_MB_MAX } from "@/lib/settings";
+import { TEASER_VIDEO_MB, TEASER_VIDEO_SECONDS } from "@/lib/videoTeaser";
 import { EVENT_TYPES } from "@/lib/invitationUtils";
 import { defaultAdminSettings } from "@/prisma/defaultSettings";
 import { sanitizeGa4MeasurementId, sanitizeMetaPixelId, sanitizeTikTokPixelId } from "@/lib/pixelValidation";
@@ -118,6 +119,14 @@ export async function POST(req: NextRequest) {
         const parsed = Number.parseInt(String(u.value ?? "").trim(), 10);
         if (!Number.isInteger(parsed) || parsed < GUEST_MEMORY_UPLOAD_MB_MIN || parsed > GUEST_MEMORY_UPLOAD_MB_MAX) {
           return NextResponse.json({ error: `Batas foto Kamera Momen harus bilangan bulat ${GUEST_MEMORY_UPLOAD_MB_MIN} sampai ${GUEST_MEMORY_UPLOAD_MB_MAX} MB.` }, { status: 400 });
+        }
+        u.value = String(parsed);
+      } else if (u?.key === "max_teaser_video_mb" || u?.key === "max_teaser_video_seconds") {
+        const bounds = u.key === "max_teaser_video_mb" ? TEASER_VIDEO_MB : TEASER_VIDEO_SECONDS;
+        const unit = u.key === "max_teaser_video_mb" ? "MB" : "detik";
+        const parsed = Number.parseInt(String(u.value ?? "").trim(), 10);
+        if (!Number.isInteger(parsed) || parsed < bounds.min || parsed > bounds.max) {
+          return NextResponse.json({ error: `Batas Video Teaser harus bilangan bulat ${bounds.min} sampai ${bounds.max} ${unit}.` }, { status: 400 });
         }
         u.value = String(parsed);
       } else if (u?.key === "retention_leads_days") {

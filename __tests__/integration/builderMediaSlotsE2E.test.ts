@@ -198,6 +198,8 @@ describe.skipIf(!IS_TEST_DB)("E2E Theme Builder Fase 5 & Studio Klien", () => {
     expect(createInvRes.status).toBe(200);
     const { invitationId } = await createInvRes.json();
     cleanup.invitations.push(invitationId);
+    // Ornamen ART_COVER berada di seksi kisah, yang hanya dirender bila klien mengisi kisah.
+    await prisma.invitation.update({ where: { id: invitationId }, data: { loveStory: [{ title: "Awal", content: "Bertemu di kampus." }] } });
 
     // Studio GET mengembalikan themeMediaSlots beserta preview dan tanpa DESKTOP_SIDEBAR.
     const studioGet1 = await getInvitation(jsonReq(`/api/client/invitations/${invitationId}`, "GET") as never, {

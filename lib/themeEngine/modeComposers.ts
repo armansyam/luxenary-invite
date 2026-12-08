@@ -35,6 +35,7 @@ import {
   primaryEventDateLabel,
   collectGalleryPhotos,
   generateInitialAvatarSvg,
+  buildVideoTeaserHtml,
 } from "@/lib/themeEngine/shared";
 
 export async function composePersonalData(inv: any) {
@@ -190,7 +191,8 @@ export async function composePersonalData(inv: any) {
       })
     : "";
   const eventSectionHtml = buildUniversalEventCards(events, meta.eventLabel, { slug: realSlug, titlePrefix: calTitle, locale });
-  const gallerySectionHtml = buildUniversalGallerySection(galleryPhotos, customLabels.galleryTitle || (locale === "en" ? "Photo Gallery" : "Dokumentasi Momen"), showGallery, galleryVariant);
+  const galleryTitle = customLabels.galleryTitle || (locale === "en" ? "Photo Gallery" : "Dokumentasi Momen");
+  const gallerySectionHtml = buildUniversalGallerySection(galleryPhotos, galleryTitle, showGallery, galleryVariant, locale, buildVideoTeaserHtml(featureSettings.videoGalleryUrl, featureSettings.videoGalleryPoster, galleryTitle));
   const rsvpSectionHtml = buildUniversalRsvpSection(invitationId, locale);
   const wishesSectionHtml = buildUniversalWishesSection(inv.rsvps || [], invitationId, locale);
   const giftSectionHtml = buildUniversalGiftSection(bankAccounts, customLabels.giftTitle || dict.giftTitle, fatherName || personName, showGift, { giftRegistryHtml, locale });
@@ -677,7 +679,8 @@ export async function composeEventData(inv: any) {
     : "";
   const eventSectionHtml = buildUniversalEventCards(events, eventTitle, { slug: realSlug, titlePrefix: buildCalendarTitle("EVENT", { eventTitle }, subEvent), locale });
   const galleryVariant = storedVariant(inv.builderSpec ?? dbThemeBuilderSpec, "gallery");
-  const gallerySectionHtml = buildUniversalGallerySection(await collectGalleryPhotos(inv, featureSettings), customLabels.galleryTitle || (locale === "en" ? "Photo Gallery" : "Dokumentasi Momen"), featureSettings.showGallery !== false, galleryVariant);
+  const galleryTitle = customLabels.galleryTitle || (locale === "en" ? "Photo Gallery" : "Dokumentasi Momen");
+  const gallerySectionHtml = buildUniversalGallerySection(await collectGalleryPhotos(inv, featureSettings), galleryTitle, featureSettings.showGallery !== false, galleryVariant, locale, buildVideoTeaserHtml(featureSettings.videoGalleryUrl, featureSettings.videoGalleryPoster, galleryTitle));
   const giftSectionHtml = buildUniversalGiftSection(bankAccounts, customLabels.giftTitle || (locale === "en" ? "Digital Gift / Contribution" : "Kado Digital / Donasi"), organizerName || eventTitle, showGift, { giftRegistryHtml, locale });
   const rsvpSectionHtml = buildUniversalRsvpSection(invitationId, locale);
   const wishesSectionHtml = buildUniversalWishesSection(inv.rsvps || [], inv.id, locale);
