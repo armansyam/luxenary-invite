@@ -62,7 +62,8 @@ Setelah menekan tombol **"Buka Kamera"**, antarmuka bertransformasi menjadi kame
 - **Penghitung Sisa Roll Film (*Analog Frame Counter*):**
   Layar bidik menampilkan indikator sisa jepretan tamu (misal: `10 / 10`) yang berkurang otomatis setiap kali tombol shutter ditekan. Sejak 3 Des 2026 jatah ini berlaku per sesi: tamu mendapat roll baru di setiap sesi, dan bila roll sesi habis kamera menulis kapan roll baru tersedia ("Anda dapat 15 foto baru saat Resepsi dibuka pukul 11.00 WITA"). Angka sisa juga dipotong sisa foto sesi itu.
 - **Kompresi Klien Ringan (HTML5 Canvas to WebP):**
-  Foto beresolusi tinggi dikompresi di peramban menjadi format WebP berbobot 300–500 KB sebelum dikirim ke endpoint `/api/public/memories/upload`, memastikan pengunggahan instan tanpa lag bahkan pada jaringan venue padat.
+  Foto dikompresi di peramban menjadi JPEG 810×1080 kualitas 0,78 (foto dari galeri HP dikecilkan ke lebar 1080 px) sebelum dikirim ke endpoint `/api/public/memories/upload`, sehingga unggahan tetap ringan di jaringan venue padat.
+  Server tidak mempercayai kompresi itu, karena endpoint publik ini bisa dipanggil langsung tanpa melewati kamera: berkas di atas `max_guest_memory_upload_mb` (Admin Settings, bawaan 5 MB) ditolak, dan setiap berkas yang lolos ditulis ulang oleh `sharp` (`lib/guestMemoryImage.ts`) menjadi JPEG sisi terpanjang maks. 1440 px tanpa EXIF/GPS sebelum disimpan ke R2. Foto kamera 810×1080 tidak diperkecil lagi. Unggahan dibatasi per undangan dan per tamu, tidak per IP, karena tamu berbagi Wi-Fi gedung (commit `09de0418`).
 - **Antrean Offline & Resiliensi Jaringan:**
   Jika koneksi internet tamu terputus saat memotret, foto disimpan sementara di antrean memori lokal dan diunggah ulang secara otomatis begitu sinyal kembali stabil.
 

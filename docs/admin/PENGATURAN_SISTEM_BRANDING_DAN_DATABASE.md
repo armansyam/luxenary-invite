@@ -53,6 +53,7 @@ Seluruh media berat (foto prewedding, video teaser, berkas audio MP3, struk tran
 Administrator dapat mengatur ambang batas ukuran berkas media secara langsung tanpa menyentuh kode:
 - **Batas Unggah Video (`max_video_upload_mb`):** Batas kapasitas video prewedding (bawaan kode `50` MB, plafon 100 MB; tidak ada di seed). Disertai optimasi kompresi otomatis FFmpeg (kodek H.264 & audio AAC) untuk kelancaran streaming di jaringan seluler tamu.
 - **Batas Unggah Foto (`max_photo_upload_mb`, cadangan `max_upload_mb`):** Batas kapasitas berkas foto (bawaan kode `15` MB, plafon 50 MB; tidak ada di seed). Audio musik dibatasi tetap 20 MB di server. Dikonversi dan dikompresi otomatis ke format WebP via Sharp Engine.
+- **Batas Foto Kamera Momen Tamu (`max_guest_memory_upload_mb`):** Batas berkas mentah dari `/sharemoment` (bawaan `5` MB, rentang 1–10 divalidasi `POST /api/admin/settings`; tidak ada di seed). Berkas di atas batas ditolak, bukan dikompres. Berkas yang lolos ditulis ulang di server menjadi JPEG sisi terpanjang maks. 1440 px tanpa EXIF/GPS (`lib/guestMemoryImage.ts`), sehingga foto yang tersimpan di R2 tetap ±100–400 KB walau kiriman melewati kompresi browser.
 
 ### Mekanisme Sinkronisasi CORS Otomatis (`/api/admin/r2-cors`):
 Browser memblokir upload langsung (*direct client-to-storage upload*) jika header CORS bucket belum diizinkan. Administrator cukup menekan tombol **"Sinkronisasi CORS R2"**:

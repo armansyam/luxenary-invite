@@ -15,6 +15,7 @@ import { routeError } from "@/lib/routeError";
 import { readFormBody, readJsonBody } from "@/lib/requestBody";
 import { participantNames } from "@/lib/participantUtils";
 import { RSVP_NAME_MAX, RSVP_MESSAGE_MAX } from "@/lib/rsvpStatus";
+import { normalizeGuestMemoryPhoto, GuestMemoryImageError } from "@/lib/guestMemoryImage";
 
 export const dynamic = "force-dynamic";
 
@@ -50,8 +51,10 @@ function detectMimeFromMagicBytes(buffer: Buffer): { mimeType: string; ext: stri
 
 export async function POST(req: NextRequest) {
   try {
-    // Foto dibatasi 5 MB; ruang tambahan untuk overhead multipart/base64 sebelum body dibaca ke memori.
-    if (exceedsDeclaredBodySize(req, 8 * 1024 * 1024)) {
+    const settings = await getPublicPlatformSettings();
+    const maxPhotoBytes = settings.maxGuestMemoryUploadMb * 1024 * 1024;
+    // Ruang tambahan untuk overhead base64 (4/3) dan multipart sebelum body dibaca ke memori.
+    if (exceedsDeclaredBodySize(req, Math.ceil(maxPhotoBytes * 1.4) + 512 * 1024)) {
       return NextResponse.json({ error: "Ukuran unggahan terlalu besar." }, { status: 413 });
     }
 
@@ -324,27 +327,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ── HARD SECURITY BARRIER (Anti-DoS & Payload Protection) ──
-    // Seluruh foto dari Virtual Disposable Camera terkompresi otomatis di sisi browser (~300-500 KB).
-    // Batas 5 MB ini adalah batas pengaman server internal mutlak untuk menangkis eksploitasi payload mentah / DoS.
-    const MAX_MEMORY_PAYLOAD_BYTES = 5 * 1024 * 1024; // 5 MB Hard Ceiling
-    if (buffer.byteLength > MAX_MEMORY_PAYLOAD_BYTES) {
+    if (buffer.byteLength > maxPhotoBytes) {
       return NextResponse.json(
-        { error: "Ukuran berkas melebihi batas pengaman server (maksimal 5 MB)." },
+        { error: `Ukuran berkas melebihi batas (maksimal ${settings.maxGuestMemoryUploadMb} MB).` },
         { status: 400 }
       );
     }
 
-    // Gunakan extension dari magic bytes (bukan dari client)
-    const safeBaseName = `momen_${Date.now()}`;
-    const finalFileName = `${crypto.randomBytes(4).toString("hex")}_${safeBaseName}${detected.ext}`;
+    // Kompresi browser bisa dilewati dengan mengirim langsung ke endpoint ini, jadi ukuran dan metadata berkas yang
+    // disimpan ditentukan di server.
+    let photo: Buffer;
+    try {
+      photo = await normalizeGuestMemoryPhoto(buffer);
+    } catch (err) {
+      if (!(err instanceof GuestMemoryImageError)) throw err;
+      return NextResponse.json({ error: "Gambar tidak dapat dibaca. Silakan ambil ulang fotonya." }, { status: 400 });
+    }
+
+    const finalFileName = `${crypto.randomBytes(4).toString("hex")}_momen_${Date.now()}.jpg`;
     // Pemisahan folder agar Cloudflare R2 bisa melakukan Auto-Delete 60 hari khusus untuk folder tamu ini
     const relativePath = `guest-memories/${invitationId}/${finalFileName}`;
 
-    const mediaUrl = await uploadFile(buffer, relativePath, detected.mimeType);
+    const mediaUrl = await uploadFile(photo, relativePath, "image/jpeg");
 
-
-    const settings = await getPublicPlatformSettings();
     const configuredMilestones: number[] = (settings.memoriesNotifyMilestones && settings.memoriesNotifyMilestones.length > 0)
       ? settings.memoriesNotifyMilestones
       : [50, 80, 100];
