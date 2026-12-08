@@ -892,7 +892,7 @@ Daftar seluruh dokumen aktif beserta ruang lingkupnya ada di [`docs/README.md`](
 ## 21. Sistem Pemasaran Terpadu: Kupon Promo & Mitra Afiliasi (Referral Engine)
 
 1. **Struktur Master Pemasaran di Panel Admin (`/admin?tab=marketing`):**
-   - **Kupon Promo Mandiri & Event:** Pembuatan kode promo dengan persentase (%) atau potongan nominal tetap (Rp), batas kuota pemakaian, minimum transaksi, dan masa berlaku.
+   - **Kupon Promo Mandiri & Event:** Pembuatan kode promo dengan persentase (%) atau potongan nominal tetap (Rp), batas kuota pemakaian, minimum transaksi, dan masa berlaku. Kode 3–20 karakter huruf, angka, titik, atau minus (mis. `SOREHARI.STORY`); karakter lain ditolak dengan pesan (SYSTEM_ARCHITECTURE butir 143).
    - **Mitra Afiliasi (Referral Partner):** Pendaftaran mitra tanpa portal publik luar. Komisi mitra dapat diset berbasis persentase transaksi atau nominal per transaksi, lengkap dengan rekening bank pencairan.
    - **Log Transaksi & Riwayat Komisi:** Memantau setiap transaksi yang menggunakan kode kupon atau referral mitra secara terperinci.
    - **Pencairan Komisi Atomik ke Buku Kas:** Tombol *Pencairan Komisi* memproses payout langsung dalam transaksi database: menandai komisi menjadi `PAID`, mengkredit saldo mitra, dan secara otomatis mencatat pengeluaran di tabel `expenses` dengan kategori `MARKETING` sehingga pembukuan laba rugi di tab Finance selalu presisi.

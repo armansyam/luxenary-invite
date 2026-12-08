@@ -32,6 +32,8 @@ Admin memiliki kendali penuh untuk membuat dan memonitor kupon promo publik:
           └─ Anti-Stacking Otomatis: Ditolak pada akun klien Mitra WO
 ```
 
+**Format kode kupon (sejak 8 Des 2026):** 3–20 karakter huruf, angka, titik, atau tanda minus, diawali dan diakhiri huruf atau angka (contoh `SOREHARI.STORY`, `WO-BERKAH`). Huruf kecil diubah ke huruf besar. Karakter lain (spasi di tengah, garis bawah, dll.) ditolak dengan pesan oleh `POST /api/admin/marketing` (`CREATE_COUPON`), tidak lagi dibuang diam-diam: sebelumnya `SOREHARI.STORY` tersimpan sebagai `SOREHARISTORY`, sementara pembeli yang mengetik kode bertitik mendapat "Kode promo tidak ditemukan". Kupon buatan tim AI lewat MCP (`create_coupon`) tetap 4–20 huruf besar atau angka.
+
 ### Parameter Konfigurasi Kupon:
 | Bidang Input | Tipe | Keterangan |
 |---|---|---|
