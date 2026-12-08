@@ -460,17 +460,17 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
   {/* Limit Upload Media & Galeri */}
   <SettingsCard
     title="Batas Upload Media &amp; Galeri"
-    description="Tentukan batas ukuran berkas maksimum untuk media video dan foto yang diunggah oleh calon pengantin di Studio Editor."
+    description="Tentukan batas ukuran berkas maksimum untuk media video dan foto yang diunggah calon pengantin di Studio Editor, serta foto tamu dari Kamera Momen."
     isEditing={Boolean(editSection["upload_limit"])}
     onEdit={() => toggleEditSection("upload_limit")}
-    onCancel={() => cancelEdit("upload_limit", ["max_video_upload_mb", "max_photo_upload_mb"])}
-    onSave={() => saveSettings(["max_video_upload_mb", "max_photo_upload_mb"], setSavingPlatformCustom, "upload_limit")}
+    onCancel={() => cancelEdit("upload_limit", ["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"])}
+    onSave={() => saveSettings(["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"], setSavingPlatformCustom, "upload_limit")}
     saving={savingPlatformCustom}
-    isDirty={isSectionDirty(["max_video_upload_mb", "max_photo_upload_mb"])}
+    isDirty={isSectionDirty(["max_video_upload_mb", "max_photo_upload_mb", "max_guest_memory_upload_mb"])}
     saveSuccess={settingsSaved["upload_limit"]}
     saveSuccessMessage="Batas upload berhasil disimpan"
     viewContent={
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
           <span className="text-xs text-gray-500 font-medium block">Video Studio Klien</span>
           <div className="flex items-baseline gap-1 mt-1">
@@ -482,6 +482,13 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
           <span className="text-xs text-gray-500 font-medium block">Foto Studio Klien</span>
           <div className="flex items-baseline gap-1 mt-1">
             <span className="text-2xl font-mono font-bold text-gray-900">{settingsMap["max_photo_upload_mb"] || "15"}</span>
+            <span className="text-xs text-gray-500 font-medium">MB</span>
+          </div>
+        </div>
+        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+          <span className="text-xs text-gray-500 font-medium block">Foto Kamera Momen (Tamu)</span>
+          <div className="flex items-baseline gap-1 mt-1">
+            <span className="text-2xl font-mono font-bold text-gray-900">{settingsMap["max_guest_memory_upload_mb"] || "5"}</span>
             <span className="text-xs text-gray-500 font-medium">MB</span>
           </div>
         </div>
@@ -513,6 +520,19 @@ export function AdminIntegrationsSettings(props: AdminSettingsTabProps) {
             className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-900 focus:outline-none focus:border-amber-500 transition shadow-2xs max-w-[200px]"
           />
           <p className="text-[11px] text-gray-500">Maksimal ukuran foto JPG/PNG/WebP sebelum dikompresi otomatis ke WebP.</p>
+        </div>
+      </FieldRow>
+      <FieldRow label="Batas Foto Kamera Momen Tamu (MB)">
+        <div className="space-y-1">
+          <input
+            type="number"
+            min="1"
+            max="10"
+            value={settingsMap["max_guest_memory_upload_mb"] || "5"}
+            onChange={(e) => setSetting("max_guest_memory_upload_mb", e.target.value)}
+            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-900 focus:outline-none focus:border-amber-500 transition shadow-2xs max-w-[200px]"
+          />
+          <p className="text-[11px] text-gray-500">Berkas di atas batas ini ditolak. Foto yang lolos dikompres ulang di server ke JPEG sisi terpanjang 1440 px dan metadata lokasi (EXIF) dibuang.</p>
         </div>
       </FieldRow>
     </div>

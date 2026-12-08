@@ -6,7 +6,7 @@ import { readJsonBody } from "@/lib/requestBody";
 import { adminActorId, requireAdminModule } from "@/lib/adminAuth";
 import { getClientIp } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
-import { findMemoriesQuotaSettingsError, invalidateSettingsCache } from "@/lib/settings";
+import { findMemoriesQuotaSettingsError, invalidateSettingsCache, GUEST_MEMORY_UPLOAD_MB_MIN, GUEST_MEMORY_UPLOAD_MB_MAX } from "@/lib/settings";
 import { EVENT_TYPES } from "@/lib/invitationUtils";
 import { defaultAdminSettings } from "@/prisma/defaultSettings";
 import { sanitizeGa4MeasurementId, sanitizeMetaPixelId, sanitizeTikTokPixelId } from "@/lib/pixelValidation";
@@ -112,6 +112,12 @@ export async function POST(req: NextRequest) {
         const parsed = Number.parseInt(String(u.value ?? "").trim(), 10);
         if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
           return NextResponse.json({ error: "Batas foto draf gratis harus bilangan bulat 1 sampai 50." }, { status: 400 });
+        }
+        u.value = String(parsed);
+      } else if (u?.key === "max_guest_memory_upload_mb") {
+        const parsed = Number.parseInt(String(u.value ?? "").trim(), 10);
+        if (!Number.isInteger(parsed) || parsed < GUEST_MEMORY_UPLOAD_MB_MIN || parsed > GUEST_MEMORY_UPLOAD_MB_MAX) {
+          return NextResponse.json({ error: `Batas foto Kamera Momen harus bilangan bulat ${GUEST_MEMORY_UPLOAD_MB_MIN} sampai ${GUEST_MEMORY_UPLOAD_MB_MAX} MB.` }, { status: 400 });
         }
         u.value = String(parsed);
       } else if (u?.key === "retention_leads_days") {

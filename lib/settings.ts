@@ -64,6 +64,7 @@ export interface PublicPlatformSettings {
   maxUploadMb: number;
   maxVideoUploadMb: number;
   maxPhotoUploadMb: number;
+  maxGuestMemoryUploadMb: number;
   cnameTarget: string;
   serverPublicIp: string;
   landingFeature1Title: string;
@@ -148,6 +149,19 @@ export async function getServiceAvailability(): Promise<ServiceStatusSettings> {
     reopenDate: reopenDate.trim() || undefined,
     contactWa: contactWa.trim() || undefined,
   };
+}
+
+/** Batas berkas mentah Kamera Momen sebelum dikompres ulang di server (`max_guest_memory_upload_mb`). */
+export const GUEST_MEMORY_UPLOAD_MB_DEFAULT = 5;
+export const GUEST_MEMORY_UPLOAD_MB_MIN = 1;
+export const GUEST_MEMORY_UPLOAD_MB_MAX = 10;
+
+export function parseGuestMemoryUploadMb(raw: string | undefined): number {
+  const parsed = Number.parseInt(String(raw ?? "").trim(), 10);
+  if (!Number.isInteger(parsed) || parsed < GUEST_MEMORY_UPLOAD_MB_MIN || parsed > GUEST_MEMORY_UPLOAD_MB_MAX) {
+    return GUEST_MEMORY_UPLOAD_MB_DEFAULT;
+  }
+  return parsed;
 }
 
 /**
@@ -330,6 +344,7 @@ export async function getPublicPlatformSettings(): Promise<PublicPlatformSetting
     maxUploadMb: Number(map["max_upload_mb"] || 5),
     maxVideoUploadMb: Number(map["max_video_upload_mb"] || 50),
     maxPhotoUploadMb: Number(map["max_photo_upload_mb"] || 15),
+    maxGuestMemoryUploadMb: parseGuestMemoryUploadMb(map["max_guest_memory_upload_mb"]),
     cnameTarget: map["cname_target"] || "",
     serverPublicIp: map["server_public_ip"] || "",
     landingFeature1Title: map["landing_feature_1_title"] || "Desain Kalandra, Aurelia & Prameswari",
