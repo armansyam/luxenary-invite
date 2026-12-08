@@ -242,31 +242,44 @@ export default function WelcomeScreenClient({
       return;
     }
 
-    fetch(`/api/receptionist/guests?invitationId=${encodeURIComponent(invitationId)}`, {
-      headers: { "x-receptionist-token": token },
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!active) return;
-        if (res.status === 401) {
-          onLockRef.current?.();
-          return;
-        }
-        const data = await res.json();
-        if (data.success && Array.isArray(data.guests)) {
-          setTotalGuestsCount(data.guests.length);
-          const present = data.guests.filter((g: { isTokenRedeemed?: boolean; id: string }) => g.isTokenRedeemed);
-          seenGuestIdsRef.current = new Set(present.map((g: { id: string }) => g.id));
-          setCheckedInCount(present.length);
-        }
+    // NOTIFY tidak disimpan, jadi check-in selama stream terputus tidak pernah sampai ke layar. Setelah tersambung lagi,
+    // jumlah hadir diambil ulang tanpa sorotan atau bunyi: tamunya sudah lewat. Hasil digabung dengan ID yang sudah
+    // terlihat karena event bisa tiba sebelum respons ini, dan check-in tidak pernah dibatalkan.
+    const syncPresence = () =>
+      fetch(`/api/receptionist/guests?invitationId=${encodeURIComponent(invitationId)}`, {
+        headers: { "x-receptionist-token": token },
+        cache: "no-store",
       })
-      .catch(() => {});
+        .then(async (res) => {
+          if (!active) return;
+          if (res.status === 401) {
+            onLockRef.current?.();
+            return;
+          }
+          const data = await res.json();
+          if (data.success && Array.isArray(data.guests)) {
+            setTotalGuestsCount(data.guests.length);
+            const present = data.guests.filter((g: { isTokenRedeemed?: boolean; id: string }) => g.isTokenRedeemed);
+            for (const g of present as { id: string }[]) seenGuestIdsRef.current.add(g.id);
+            setCheckedInCount(seenGuestIdsRef.current.size);
+          }
+        })
+        .catch(() => {});
+
+    seenGuestIdsRef.current = new Set();
+    syncPresence();
 
     const sseUrl = `/api/sse/checkin?invitationId=${encodeURIComponent(invitationId)}&token=${encodeURIComponent(token)}`;
     const es = new EventSource(sseUrl);
+    let streamLost = false;
 
     es.onopen = () => {
-      if (active) setConnStatus("LIVE");
+      if (!active) return;
+      setConnStatus("LIVE");
+      if (streamLost) {
+        streamLost = false;
+        syncPresence();
+      }
     };
 
     es.onmessage = (event) => {
@@ -298,7 +311,9 @@ export default function WelcomeScreenClient({
     };
 
     es.onerror = () => {
-      if (active) setConnStatus("RECONNECTING");
+      if (!active) return;
+      streamLost = true;
+      setConnStatus("RECONNECTING");
     };
 
     return () => {

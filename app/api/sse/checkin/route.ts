@@ -45,6 +45,10 @@ export async function GET(req: Request) {
       const encoder = new TextEncoder();
       let closed = false;
 
+      // Header respons baru terkirim bersama potongan pertama. Tanpa baris ini `onopen` di Layar Sapa menunggu heartbeat
+      // 30 detik, sehingga status "Menghubungkan" dan sinkron ulang jumlah hadir setelah koneksi putus ikut tertunda.
+      controller.enqueue(encoder.encode(": connected\n\n"));
+
       const heartbeat = setInterval(() => {
         if (!closed) controller.enqueue(encoder.encode(": heartbeat\n\n"));
       }, 30000);
