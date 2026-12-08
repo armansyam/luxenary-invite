@@ -1330,7 +1330,11 @@ Untuk menjamin visibilitas organik dan pengindeksan optimal oleh Googlebot:
    - Mengisolasi dan memblokir perayapan (*disallow*) pada area privat/otentikasi: `/admin/*`, `/dashboard/*`, `/api/*`, `/login`, `/checkout/*`, `/onboarding`, dan `/setup`.
 3. **Dynamic Verification & Metadata (`app/layout.tsx`):**
    - Mendukung integrasi token verifikasi Google Search Console otomatis via variabel lingkungan `GOOGLE_SITE_VERIFICATION` atau `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
-   - Menghasilkan JSON-LD `WebSite` Schema.org dengan aksi pencarian terintegrasi dan canonical URL dinamis per domain.
+   - Menghasilkan JSON-LD `WebSite` Schema.org tanpa `SearchAction` (dihentikan Google; dihapus 8 Des 2026).
+4. **Canonical & Noindex (8 Des 2026):**
+   - Canonical per halaman tanpa query: `proxy.ts` mengirim `x-lux-pathname` untuk halaman platform di domain utama, root layout membentuk `<link rel="canonical">` darinya. HTML mentah `/demo/<tema>` dan `/portfolio/<slug>` diberi tag lewat `lib/canonicalLink.ts`.
+   - Undangan klien (`/<slug>` beserta sub-rutenya, `/s/<subdomain>`, seluruh host subdomain dan custom domain) diberi header `X-Robots-Tag: noindex, nofollow`.
+   - `/demo/<tema>-acara` (varian yang dihapus 21 Nov) dialihkan 301 ke `/demo/<tema>` (`next.config.ts`). `/packages` (wajib login) keluar dari sitemap dan masuk Disallow.
 
 ---
 

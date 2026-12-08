@@ -43,10 +43,14 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [settings, siteUrl] = await Promise.all([
+  const [settings, siteUrl, reqHeaders] = await Promise.all([
     getPublicPlatformSettings(),
     getDynamicServerAppUrl(),
+    headers(),
   ]);
+  // Canonical per halaman tanpa query (/demo?style=modern -> /demo). Path dikirim proxy.ts hanya untuk domain utama,
+  // karena halaman klien seperti /demo dirender di klien dan tidak bisa mengekspor metadata sendiri.
+  const canonicalPath = reqHeaders.get("x-lux-pathname");
   const brandName = settings.platformName || "Sistem Undangan";
   const tagline = settings.heroTagline || "Undangan Digital Elegan, Hangat & Berkelas";
   const desc = settings.heroSubtitle || "Platform undangan digital self-service dengan desain estetika mewah dan eksklusif.";
@@ -88,9 +92,7 @@ export async function generateMetadata(): Promise<Metadata> {
       "Undangan Website",
       "Undangan Online",
     ],
-    alternates: {
-      canonical: siteUrl,
-    },
+    alternates: canonicalPath?.startsWith("/") ? { canonical: `${siteUrl}${canonicalPath}` } : undefined,
     verification: {
       google: process.env.GOOGLE_SITE_VERIFICATION || process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
     },
@@ -154,11 +156,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               "alternateName": [brandName],
               "url": siteUrl,
               "description": tagline,
-              "potentialAction": {
-                "@type": "SearchAction",
-                "target": `${siteUrl}/demo?q={search_term_string}`,
-                "query-input": "required name=search_term_string",
-              },
             }),
           }}
         />

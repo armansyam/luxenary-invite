@@ -48,7 +48,7 @@ Luxenary Invite adalah platform SaaS undangan pernikahan digital berbasis model 
      - `/privacy` (Kebijakan Privasi Data; memuat pengecualian penayangan portofolio)
      - `/refund` (Kebijakan Pengembalian Dana)
      - `/contact` (Pusat Bantuan & Kontak WhatsApp/Email Resmi)
-     - `/sitemap.xml` & `/robots.txt` (Dynamic SEO XML Sitemap agregasi statis, showroom tema, dan portofolio)
+     - `/sitemap.xml` & `/robots.txt` (Dynamic SEO XML Sitemap agregasi statis, showroom tema, dan portofolio; canonical per halaman, undangan klien `X-Robots-Tag: noindex`)
    *(Seluruh informasi nama platform, kontak, meta title & tab browser terhubung dinamis ke DB Admin Settings)*
      │
      ▼
