@@ -40,7 +40,8 @@ export type ElementEdits = Partial<Record<ElementView, ElementEdit>>;
 
 const ELEMENT_SEGMENT_RE = /^(?:#[A-Za-z][\w-]{0,60}|[a-z][a-z0-9]{0,15}(?:\.[A-Za-z_][\w-]{0,60}){0,6}(?::nth-of-type\(\d{1,3}\))?)$/;
 export const ELEMENT_VIEWS: readonly ElementView[] = ["mobile", "desktop", "desktopSplit"];
-export const ELEMENT_LIMITS = { x: [-1500, 1500], y: [-1500, 1500], scale: [0.2, 3], rotate: [-180, 180] } as const;
+/** x/y dalam persen ukuran elemen sendiri: label setinggi 25 px butuh ±5000% untuk menyeberangi layar HP setinggi 932 px. */
+export const ELEMENT_LIMITS = { x: [-5000, 5000], y: [-5000, 5000], scale: [0.2, 3], rotate: [-180, 180] } as const;
 export const MAX_ELEMENT_EDITS = 150;
 
 export function isElementSelector(selector: string): boolean {
