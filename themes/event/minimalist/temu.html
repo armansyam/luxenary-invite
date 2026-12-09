@@ -67,7 +67,8 @@
     .cover-screen.opened { transform: translate3d(0, -100%, 0); opacity: 0; visibility: hidden; pointer-events: none; }
     .cover-art { position: absolute; top: 0; left: 0; width: 100%; height: 44%; pointer-events: none; }
     .cover-inner { position: relative; z-index: 2; }
-    .cover-badge { display: inline-block; padding: 6px 14px; border-radius: var(--radius-full); border: 1.5px solid var(--text-main); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; }
+    .cover-badge { display: inline-flex; align-items: center; gap: 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; }
+    .cover-badge::before, .left-hero-eyebrow::before, .home-eyebrow::before, .sec-lbl::before, .sec-lbl::after { content: ""; flex: none; width: 18px; height: 2px; background: var(--primary); }
     .cover-name { font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 46px) * var(--lux-name-fit-single, 1)); line-height: 1; color: var(--text-main); overflow-wrap: break-word; }
     .cover-info { display: block; margin-top: 10px; font-size: 14px; color: var(--secondary); font-weight: 500; }
     .cover-sub { font-size: 13px; color: var(--text-muted); margin: 14px 0 18px; }
@@ -82,7 +83,7 @@
     .left-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; }
     .left-hero-content { position: absolute; left: 4rem; right: 4rem; bottom: 4rem; z-index: 2; color: var(--text-main); }
     .left-hero.has-photo .left-hero-content { color: var(--on-dark); }
-    .left-hero-eyebrow { display: inline-block; padding: 6px 14px; border-radius: var(--radius-full); border: 1.5px solid currentColor; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 1rem; }
+    .left-hero-eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 1rem; }
     .left-hero-name { font-size: clamp(3rem, 5.6vw, 5.6rem); line-height: 0.98; overflow-wrap: break-word; }
     .left-hero-info { display: block; margin-top: 0.8rem; color: var(--secondary); font-weight: 500; }
     .left-hero.has-photo .left-hero-info { color: var(--sun); }
@@ -98,7 +99,8 @@
     /* ── Beranda ── */
     .slide-home { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding: 90px 26px 70px; text-align: left; overflow: hidden; background: var(--primary); color: var(--on-dark); }
     .home-art { position: absolute; top: 0; left: 0; width: 100%; height: 60%; }
-    .home-eyebrow { position: relative; display: inline-block; padding: 5px 13px; border-radius: var(--radius-full); border: 1.5px solid var(--on-dark); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; align-self: flex-start; }
+    .home-eyebrow { position: relative; display: inline-flex; align-items: center; gap: 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; align-self: flex-start; }
+    .home-eyebrow::before { background: currentColor; }
     .home-name { position: relative; font-size: clamp(3rem, 13vw, 4rem); line-height: 1; overflow-wrap: break-word; }
     .home-info { position: relative; display: block; margin-top: 10px; color: var(--on-dark); font-weight: 500; }
     .home-quote { position: relative; font-size: 21px; line-height: 1.4; max-width: 350px; margin-top: 22px; }
@@ -108,7 +110,8 @@
 
     /* ── Seksi ── */
     .sec-block { position: relative; max-width: 480px; margin: 0 auto; padding: 62px 24px; text-align: center; }
-    .sec-lbl { display: inline-block; padding: 4px 12px; border-radius: var(--radius-full); border: 1.5px solid var(--text-main); font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-main); margin-bottom: 12px; }
+    .sec-lbl { display: inline-flex; align-items: center; gap: 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-main); margin-bottom: 12px; }
+    .sec-lbl::before { margin-right: 0.2em; }
     .sec-h2 { font-size: 34px; line-height: 1.1; color: var(--text-main); margin-bottom: 12px; }
     .sec-sub { font-size: 14px; color: var(--text-muted); max-width: 350px; margin: 0 auto 24px; }
 

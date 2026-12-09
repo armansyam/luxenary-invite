@@ -113,7 +113,7 @@
     .cover-screen.opened { opacity: 0; visibility: hidden; pointer-events: none; }
     .cover-inner { position: relative; z-index: 2; width: 100%; max-width: 360px; padding: 32px 24px 26px; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease; }
     .cover-screen.opened .cover-inner { transform: translateY(-18px) scale(1.06); opacity: 0; }
-    .cover-badge { display: inline-block; padding: 5px 14px; border-radius: var(--radius-full); font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
+    .cover-badge { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--primary); }
     .cover-name { font-size: calc(clamp(1.65rem, min(12.309vw - 10.8px, 38.4px), 40px) * var(--lux-name-fit-single, 1)); line-height: 1.08; margin-top: 14px; color: var(--on-dark); font-weight: 600; overflow-wrap: break-word; }
     @media (min-width: 600px) { .cover-name { font-size: calc(40px * var(--lux-name-fit-single, 1)); } }
     .cover-spectrum { display: block; width: 96px; height: 3px; margin: 14px auto 0; border-radius: 3px; background: linear-gradient(90deg, var(--aura-1), var(--aura-3), var(--aura-4), var(--aura-2)); }

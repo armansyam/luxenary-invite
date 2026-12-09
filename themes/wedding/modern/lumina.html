@@ -109,11 +109,6 @@
     .font-cinema-body { font-family: var(--lux-font-plus-jakarta-sans); }
 
     /* ANIMATIONS & MICRO-INTERACTIONS */
-    @keyframes cinemaGlow {
-      0%, 100% { box-shadow: 0 0 20px rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); }
-      50% { box-shadow: 0 0 35px rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.35); }
-    }
-
     .reveal-on-scroll {
       opacity: 0;
       transform: translateY(25px);
@@ -153,10 +148,15 @@
     }
 
     .cover-badge {
+      display: inline-block; padding-left: 0.35em;
       font-size: 0.72rem; letter-spacing: 0.35em; text-transform: uppercase; color: var(--silver-white);
-      border: 1px solid var(--cinema-border); padding: 0.45rem 1.5rem; border-radius: 50px;
-      margin-bottom: 1.5rem; background: rgba(255,255,255,0.03); backdrop-filter: blur(10px);
-      animation: cinemaGlow 4s infinite ease-in-out;
+      margin-bottom: 1.5rem;
+    }
+    /* Garis di atas teks, bukan di kiri-kanan: label lumina panjang dan memenuhi lebar HP 360 px. */
+    .cover-badge::before,
+    .cinema-premiere-badge::before {
+      content: ""; display: block; width: 2.5rem; height: 1px; margin: 0 auto 0.9rem;
+      background: color-mix(in srgb, currentColor 45%, transparent);
     }
     .cover-names {
       font-size: calc(clamp(1.75rem, 11.077vw - 5.3px, 4.8rem) * var(--lux-name-fit, 1)); font-family: var(--lux-font-cinzel-decorative); font-weight: 300;
@@ -265,13 +265,9 @@
       letter-spacing: 0.35em;
       text-transform: uppercase;
       color: var(--silver-white);
-      border: 1px solid var(--cinema-border);
-      padding: 0.4rem 1.3rem;
-      border-radius: 50px;
       margin-bottom: 1.2rem;
-      background: rgba(255,255,255,0.04);
-      backdrop-filter: blur(10px);
       display: inline-block;
+      padding-left: 0.35em;
     }
     .cinema-hero-title {
       font-size: clamp(2.6rem, 7.5vw, 4rem);
