@@ -51,6 +51,8 @@ export const RESERVED_SUBDOMAINS = new Set([
   "whatsapp",
   "help",
   "partner",
+  "studio",
+  "hq",
 ]);
 
 export function isReservedSubdomain(subdomain: string): boolean {
