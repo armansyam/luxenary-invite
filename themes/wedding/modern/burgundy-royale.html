@@ -389,10 +389,9 @@
     }
 
     .cover-royale-badge {
-      display: inline-block;
-      padding: 6px 20px;
-      border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-      border-radius: var(--radius-full);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.9em;
       font-size: 0.72rem;
       letter-spacing: 0.28em;
       text-transform: uppercase;
@@ -400,8 +399,20 @@
       font-weight: 600;
       font-family: var(--lux-font-cinzel);
       margin-bottom: 1rem;
-      background: rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(6px);
+      text-shadow: 0 1px 10px color-mix(in srgb, var(--bg-dark) 70%, transparent);
+    }
+
+    .cover-royale-badge::before,
+    .cover-royale-badge::after {
+      content: "";
+      flex: none;
+      width: 1.75rem;
+      height: 1px;
+      background: color-mix(in srgb, currentColor 60%, transparent);
+    }
+
+    .cover-royale-badge::before {
+      margin-right: 0.28em;
     }
 
     .cover-tagline {

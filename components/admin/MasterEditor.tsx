@@ -6,6 +6,7 @@ import { GoogleFontPicker } from "@/components/admin/themeBuilder/GoogleFontPick
 import { FONT_OPTIONS, PALETTE_PRESETS, customCssError, ornamentMediaSlotsForMode, fontLabel, isGoogleFontId, type BuilderEventType, type OrnamentMediaSlot } from "@/lib/themeBuilder/spec";
 import { ELEMENT_LIMITS, isElementSelector, masterExtraCss, overrideCount, overrideCssFromTokens, recolorWithPalette, type ColorUsage, type ColorUsageKind, type ElementEdit, type ElementView, type MasterFontToken, type MasterOverrides } from "@/lib/masterOverrideCss";
 import { measureText, newlyUnreadable, type TextSample } from "@/components/admin/masterReadability";
+import { measureElement, showGuides, snapAxis, type ElementMeasure, type SnapHit } from "@/components/admin/masterLayoutSnap";
 import { checkSlots, seenPlaceLabels, SLOT_SEEN, type SlotCheck } from "@/components/admin/slotVisibility";
 import { parseSimMedia, simSlotsFor, type SimMedia } from "@/lib/themeBuilder/simSlots";
 import { MASTER_BG_TOKENS, ornamentStyle, type MasterFreeSection, type MasterOrnament, type MasterSectionBg } from "@/lib/masterLayout";
@@ -128,6 +129,39 @@ function structuralKey(o: MasterOverrides): string {
 const newLayerId = () => (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 10);
 
 const DEFAULT_ELEMENT_EDIT: ElementEdit = { x: 0, y: 0, scale: 1, rotate: 0 };
+const SNAP_TOLERANCE_PX = 6;
+/** Geser lebih jauh dari ini (px pratinjau) bergantung pada tinggi layar, karena blok sampul sering menempel ke bawah. */
+const FAR_MOVE_PX = 200;
+const clampElement = (v: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, Math.round(v * 10) / 10));
+
+function NumberField({ value, min, max, step, label, onCommit }: { value: number; min: number; max: number; step: number; label: string; onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (raw: string) => {
+    const n = Number(raw.trim().replace(",", "."));
+    if (!raw.trim() || !Number.isFinite(n)) return;
+    onCommit(Math.max(min, Math.min(max, n)));
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={label}
+      value={draft ?? String(value)}
+      onFocus={() => setDraft(String(value))}
+      onChange={(e) => { setDraft(e.target.value); commit(e.target.value); }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { e.currentTarget.blur(); return; }
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const next = Math.round((value + (e.key === "ArrowUp" ? 1 : -1) * step * (e.shiftKey ? 10 : 1)) * 100) / 100;
+        setDraft(String(Math.max(min, Math.min(max, next))));
+        onCommit(Math.max(min, Math.min(max, next)));
+      }}
+      className="w-20 rounded-md border border-stone-200 bg-white px-1.5 py-0.5 text-right font-mono text-[11px] font-normal text-stone-700 outline-none focus:border-amber-500"
+    />
+  );
+}
 const STATE_CLASS_RE = /^(?:is-|has-|lux-|active$|opened$|open$|show$|visible$|reveal$|in-view|animate|aos)/;
 
 /**
@@ -417,6 +451,51 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
     interaction.current = { layoutMode, selected, view: viewFor(selected) };
   }, [layoutMode, selected, viewFor]);
 
+  const measureSelected = useCallback(() => {
+    const doc = iframeRef.current?.contentDocument;
+    const { selected: sel, view } = interaction.current;
+    if (!doc || !sel || !isElementSelector(sel)) return null;
+    const el = doc.querySelector(sel);
+    if (!el) return null;
+    const edit = overridesRef.current.elements?.[sel]?.[view] ?? DEFAULT_ELEMENT_EDIT;
+    return { sel, view, edit, m: measureElement(doc, el, edit) };
+  }, []);
+
+  const centerSelected = useCallback((axis: "x" | "y") => {
+    const s = measureSelected();
+    if (!s) return;
+    const { m } = s;
+    const value = axis === "x" ? ((m.container.left + m.container.width / 2 - m.cx0) / m.w) * 100 : ((m.container.top + m.container.height / 2 - m.cy0) / m.h) * 100;
+    setElementEdit(s.sel, s.view, { [axis]: clampElement(value, ELEMENT_LIMITS[axis]) });
+  }, [measureSelected, setElementEdit]);
+
+  const nudgeRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    nudgeRef.current = (e: KeyboardEvent) => {
+      if (!interaction.current.layoutMode || !e.key.startsWith("Arrow")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const s = measureSelected();
+      if (!s) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+      const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+      setElementEdit(s.sel, s.view, { x: clampElement(s.edit.x + (dx / s.m.w) * 100, ELEMENT_LIMITS.x), y: clampElement(s.edit.y + (dy / s.m.h) * 100, ELEMENT_LIMITS.y) });
+    };
+  }, [measureSelected, setElementEdit]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => nudgeRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const [selectedSize, setSelectedSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const s = measureSelected();
+    setSelectedSize(s ? { w: s.m.w, h: s.m.h } : null);
+  }, [selected, device, coverView, docVersion, measureSelected]);
+
   const updateOrnament = useCallback((id: string, patch: Partial<MasterOrnament> | null) => {
     setOverrides((prev) => {
       const list = (prev.ornaments ?? []).flatMap((o) => (o.id !== id ? [o] : patch ? [{ ...o, ...patch }] : []));
@@ -563,7 +642,7 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
     if (!doc) return;
     splitStyleRef.current = doc.getElementById("lux-cover-desktop-split")?.textContent ?? "";
     setCoverView(doc.querySelector('[data-lux-desktop-cover="full"]') || !doc.getElementById("lux-cover-desktop-split") ? "full" : "split");
-    let drag: { selector: string; view: ElementView; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; moved: boolean } | null = null;
+    let drag: { selector: string; view: ElementView; startX: number; startY: number; baseX: number; baseY: number; m: ElementMeasure; moved: boolean } | null = null;
     let justDragged = false;
     let ornDrag: { id: string; startX: number; startY: number; baseX: number; baseY: number; w: number; h: number; moved: boolean } | null = null;
     doc.addEventListener("click", (e) => {
@@ -598,21 +677,7 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
       if (!el || !el.contains(e.target as Node)) return;
       e.preventDefault();
       const current = overridesRef.current.elements?.[sel]?.[view] ?? DEFAULT_ELEMENT_EDIT;
-      let w: number;
-      let h: number;
-      const svgEl = el as unknown as SVGGraphicsElement;
-      const ctm = typeof svgEl.getBBox === "function" && el.namespaceURI === "http://www.w3.org/2000/svg" && el.tagName.toLowerCase() !== "svg" ? svgEl.getScreenCTM() : null;
-      if (ctm) {
-        const box = svgEl.getBBox();
-        const k = Math.hypot(ctm.a, ctm.b) / current.scale;
-        w = box.width * k;
-        h = box.height * k;
-      } else {
-        const rect = el.getBoundingClientRect();
-        w = rect.width / current.scale;
-        h = rect.height / current.scale;
-      }
-      drag = { selector: sel, view, startX: e.clientX, startY: e.clientY, baseX: current.x, baseY: current.y, w: w || 1, h: h || 1, moved: false };
+      drag = { selector: sel, view, startX: e.clientX, startY: e.clientY, baseX: current.x, baseY: current.y, m: measureElement(doc, el, current), moved: false };
     }, true);
     doc.addEventListener("pointermove", (e) => {
       if (ornDrag) {
@@ -626,13 +691,27 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
       if (!drag) return;
       if (!drag.moved && Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) < 3) return;
       drag.moved = true;
-      const clamp = (v: number, [min, max]: readonly [number, number]) => Math.max(min, Math.min(max, Math.round(v * 10) / 10));
+      const { m } = drag;
+      let cx = m.cx0 + ((drag.baseX / 100) * m.w) + (e.clientX - drag.startX);
+      let cy = m.cy0 + ((drag.baseY / 100) * m.h) + (e.clientY - drag.startY);
+      let hitX: SnapHit | null = null;
+      let hitY: SnapHit | null = null;
+      if (!e.altKey) {
+        const frame = iframeRef.current;
+        const tolerance = SNAP_TOLERANCE_PX / (frame ? frame.getBoundingClientRect().width / (frame.offsetWidth || 1) || 1 : 1);
+        hitX = snapAxis(cx, m.hw, m.xs, tolerance);
+        hitY = snapAxis(cy, m.hh, m.ys, tolerance);
+        if (hitX) cx += hitX.delta;
+        if (hitY) cy += hitY.delta;
+      }
+      showGuides(doc, hitX?.line ?? null, hitY?.line ?? null);
       setElementEdit(drag.selector, drag.view, {
-        x: clamp(drag.baseX + ((e.clientX - drag.startX) / drag.w) * 100, ELEMENT_LIMITS.x),
-        y: clamp(drag.baseY + ((e.clientY - drag.startY) / drag.h) * 100, ELEMENT_LIMITS.y),
+        x: clampElement(((cx - m.cx0) / m.w) * 100, ELEMENT_LIMITS.x),
+        y: clampElement(((cy - m.cy0) / m.h) * 100, ELEMENT_LIMITS.y),
       });
     }, true);
-    const end = () => { if (drag?.moved || ornDrag?.moved) justDragged = true; drag = null; ornDrag = null; };
+    const end = () => { if (drag?.moved || ornDrag?.moved) justDragged = true; if (drag) showGuides(doc, null, null); drag = null; ornDrag = null; };
+    doc.addEventListener("keydown", (e) => nudgeRef.current(e), true);
     doc.addEventListener("pointerup", end, true);
     doc.addEventListener("pointercancel", end, true);
     setDocVersion((v) => v + 1);
@@ -857,16 +936,30 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
             const edit = selected ? editOf(selected, view) : DEFAULT_ELEMENT_EDIT;
             const viewLabel = view === "mobile" ? "HP" : view === "desktopSplit" ? "desktop, sampul split" : selected && isCoverSelector(selected) ? "desktop, sampul layar penuh" : "desktop";
             const editedList = Object.keys(overrides.elements ?? {});
-            const slider = (label: string, key: "x" | "y" | "scale" | "rotate", [min, max]: readonly [number, number], step: number, unit: string) => (
-              <label className="block text-[11px] font-semibold text-stone-600">
-                <span className="flex justify-between"><span>{label}</span><span className="font-mono font-normal text-stone-500">{edit[key]}{unit}</span></span>
-                <input type="range" min={min} max={max} step={step} value={edit[key]} onChange={(e) => selected && setElementEdit(selected, view, { [key]: Number(e.target.value) })} className="mt-1 w-full accent-stone-900" />
-              </label>
-            );
+            const pxOf = (key: "x" | "y") => (selectedSize ? Math.round((edit[key] / 100) * (key === "x" ? selectedSize.w : selectedSize.h)) : null);
+            const slider = (label: string, key: "x" | "y" | "scale" | "rotate", [min, max]: readonly [number, number], step: number, unit: string) => {
+              const px = key === "x" || key === "y" ? pxOf(key) : null;
+              const set = (v: number) => selected && setElementEdit(selected, view, { [key]: key === "x" || key === "y" ? clampElement(v, ELEMENT_LIMITS[key]) : v });
+              return (
+                <div className="text-[11px] font-semibold text-stone-600">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{label}</span>
+                    <span className="flex items-center gap-1.5 font-normal text-stone-500">
+                      {px !== null && <span className="font-mono text-[10.5px] text-stone-400">≈ {px} px</span>}
+                      <NumberField value={edit[key]} min={min} max={max} step={step} label={`${label} (${unit})`} onCommit={set} />
+                      <span className="w-3 font-mono">{unit}</span>
+                    </span>
+                  </div>
+                  <input type="range" aria-label={label} min={min} max={max} step={step} value={edit[key]} onChange={(e) => set(Number(e.target.value))} className="mt-1 w-full accent-stone-900" />
+                </div>
+              );
+            };
+            const farPx = Math.max(Math.abs(pxOf("x") ?? 0), Math.abs(pxOf("y") ?? 0));
             return (
               <section className="border-b border-stone-200/80 px-5 py-4">
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-500">Tata letak elemen</h3>
                 <p className="mt-1 text-[11px] text-stone-500">Klik elemen apa pun di pratinjau (teks, foto, potongan ilustrasi), lalu seret atau atur di bawah. Posisi HP dan Desktop disimpan terpisah.</p>
+                <p className="mt-1 text-[11px] text-stone-500">Saat diseret, elemen menempel ke garis tengah dan tepi sampul atau seksinya serta elemen di sekitarnya; tahan Alt untuk melepas. Panah keyboard menggeser 1 px, Shift + panah 10 px.</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <button type="button" onClick={() => setLayoutMode((v) => !v)} aria-pressed={layoutMode} className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${layoutMode ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-700"}`}>{layoutMode ? "Mode pilih elemen: aktif" : "Mode pilih elemen: mati"}</button>
                   <button type="button" onClick={() => setShowCover((v) => !v)} aria-pressed={!showCover} className="rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-stone-700 cursor-pointer">{showCover ? "Sembunyikan sampul" : "Tampilkan sampul"}</button>
@@ -894,8 +987,15 @@ export default function MasterEditor({ masterId }: { masterId: string | null }) 
                       </span>
                       <button type="button" onClick={() => setSelected(null)} className="text-[10.5px] font-semibold text-stone-500 hover:text-stone-800 cursor-pointer">Batal pilih</button>
                     </div>
-                    {slider("Geser mendatar", "x", ELEMENT_LIMITS.x.map((n) => n / 3) as unknown as readonly [number, number], 0.5, "%")}
-                    {slider("Geser tegak", "y", ELEMENT_LIMITS.y.map((n) => n / 3) as unknown as readonly [number, number], 0.5, "%")}
+                    {slider("Geser mendatar", "x", ELEMENT_LIMITS.x, 0.5, "%")}
+                    {slider("Geser tegak", "y", ELEMENT_LIMITS.y, 0.5, "%")}
+                    <div className="flex gap-1.5">
+                      <button type="button" onClick={() => centerSelected("x")} className="flex-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:border-stone-400 cursor-pointer">Tengahkan mendatar</button>
+                      <button type="button" onClick={() => centerSelected("y")} className="flex-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:border-stone-400 cursor-pointer">Tengahkan tegak</button>
+                    </div>
+                    {farPx > FAR_MOVE_PX && (
+                      <p className="text-[10.5px] text-amber-800">Elemen ini bergeser {farPx} px dari tempat aslinya. Di layar yang lebih tinggi atau pendek, jaraknya ke elemen lain bisa berbeda.</p>
+                    )}
                     {slider("Ukuran", "scale", ELEMENT_LIMITS.scale, 0.05, "×")}
                     {slider("Putar", "rotate", ELEMENT_LIMITS.rotate, 1, "°")}
                     <label className="flex items-center gap-2 text-[11px] font-semibold text-stone-600 cursor-pointer">

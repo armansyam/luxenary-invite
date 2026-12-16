@@ -411,17 +411,28 @@
     }
 
     .cover-badge-pill {
-      display: inline-block;
-      padding: 5px 18px;
-      border-radius: var(--radius-full);
-      background: var(--glass-bg);
-      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.9em;
       color: var(--text-main);
       font-size: 0.72rem;
       letter-spacing: 0.24em;
       text-transform: uppercase;
       font-weight: 700;
       margin-bottom: 0.8rem;
+    }
+
+    .cover-badge-pill::before,
+    .cover-badge-pill::after {
+      content: "";
+      flex: none;
+      width: 1.75rem;
+      height: 1px;
+      background: color-mix(in srgb, var(--accent) 70%, transparent);
+    }
+
+    .cover-badge-pill::before {
+      margin-right: 0.24em;
     }
 
     .cover-names {
@@ -669,10 +680,9 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 18px;
-      border-radius: var(--radius-full);
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
+      padding: 0.5rem 0.25rem;
+      border-top: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
       color: var(--text-main);
       font-size: 0.8rem;
       letter-spacing: 0.18em;

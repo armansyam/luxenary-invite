@@ -330,18 +330,29 @@
     }
 
     .cover-badge-box {
-      display: inline-block;
-      padding: 5px 16px;
-      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-      border-radius: var(--radius-full);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.9em;
       font-size: 0.7rem;
       letter-spacing: 0.3em;
       text-transform: uppercase;
       color: var(--accent);
       font-weight: 600;
       margin-bottom: 1rem;
-      background: rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(4px);
+      text-shadow: 0 1px 10px color-mix(in srgb, var(--bg-dark) 70%, transparent);
+    }
+
+    .cover-badge-box::before,
+    .cover-badge-box::after {
+      content: "";
+      flex: none;
+      width: 1.75rem;
+      height: 1px;
+      background: color-mix(in srgb, currentColor 60%, transparent);
+    }
+
+    .cover-badge-box::before {
+      margin-right: 0.3em;
     }
 
     .cover-tagline {
