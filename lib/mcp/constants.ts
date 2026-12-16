@@ -54,7 +54,7 @@ export const MCP_SCOPE_DEFINITIONS: readonly McpScopeDefinition[] = [
     label: "Monitoring Server & KPI Non-Finansial",
     kind: "READ_ONLY",
     description:
-      "Membaca kesehatan DB/memori/backup, log webhook/audit, dan laporan KPI non-finansial (konversi Draf Gratis, tema populer, tamu/RSVP).",
+      "Membaca kesehatan DB/memori/backup, log webhook/audit, log galat server (disensor), corong penjualan, dan laporan KPI non-finansial (konversi Draf Gratis, tema populer, tamu/RSVP).",
   },
   {
     id: "finance:read",
