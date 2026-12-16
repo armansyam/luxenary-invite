@@ -322,7 +322,7 @@ function PaymentContent() {
         body: JSON.stringify({ orderId }),
       });
       const data = await res.json();
-      if (data.isOrderExpired) {
+      if (data.isOrderExpired || data.status === "EXPIRED") {
         await loadOrder();
         return;
       }

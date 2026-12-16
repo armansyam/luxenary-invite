@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { getGatewayById, getActiveGateway } from "@/lib/gatewayRegistry";
 import { applyUpgradePlan } from "@/lib/upgradeHelper";
 import { paymentEmitter } from "@/lib/paymentEvents";
+import { releaseOrderPromoHold } from "@/lib/marketing";
 import { GATEWAY_CLAIM_PREFIX } from "@/lib/paymentSession";
 import { isGatewayAmountValid, isOrderPaid, settleOrderAsPaid, settlementSourceStatuses } from "@/lib/paymentSettlement";
 
@@ -14,6 +15,8 @@ const BATCH_SIZE = 100;
 export interface PaymentReconcileResult {
   checked: number;
   settled: string[];
+  /** Order tanpa pembayaran yang ditutup pada eksekusi ini. */
+  expired: string[];
   /** Uang diterima tetapi order tidak dapat dilunasi otomatis; hanya yang baru ditemukan pada eksekusi ini. */
   needsReview: Array<{ orderId: string; invoiceNumber: string; reason: "amount_mismatch" | "paid_on_closed_order" }>;
   failed: number;
@@ -38,11 +41,13 @@ export async function reconcileGatewayPayments(options: { now?: Date; orderIds?:
     take: BATCH_SIZE,
   });
 
-  const result: PaymentReconcileResult = { checked: orders.length, settled: [], needsReview: [], failed: 0 };
+  const result: PaymentReconcileResult = { checked: orders.length, settled: [], expired: [], needsReview: [], failed: 0 };
   for (const order of orders) {
     try {
       const gateway = order.gatewayId ? await getGatewayById(order.gatewayId) : await getActiveGateway();
       const status = await gateway.verify(order.gatewayTxId!);
+      // Cadangan bila notifikasi expire/cancel dari Midtrans tidak pernah sampai.
+      if (status.status === "FAILED") await expireUnpaidOrder(order, result);
       if (status.status !== "PAID") continue;
 
       if (status.grossAmount === undefined || !isGatewayAmountValid(order, status.grossAmount)) {
@@ -65,7 +70,32 @@ export async function reconcileGatewayPayments(options: { now?: Date; orderIds?:
       logger.error(CONTEXT, "Rekonsiliasi order gagal; dicoba lagi pada eksekusi berikutnya", err, { orderId: order.id });
     }
   }
+
+  // Batas hidup 24 jam ditegakkan di sini juga, tanpa menunggu ada yang membuka halaman pembayaran atau dasbor admin.
+  // Dijalankan sesudah pengecekan gateway agar uang yang sudah masuk dilunasi lebih dulu.
+  const overdue = await prisma.order.findMany({
+    where: {
+      ...(options.orderIds ? { id: { in: options.orderIds } } : {}),
+      status: "PENDING",
+      proofImageUrl: null,
+      expiredAt: { lt: now },
+    },
+    take: BATCH_SIZE,
+  });
+  for (const order of overdue) await expireUnpaidOrder(order, result);
   return result;
+}
+
+/** Bersyarat PENDING tanpa bukti: order yang baru lunas atau baru menerima bukti transfer tidak ditimpa. */
+async function expireUnpaidOrder(order: { id: string; planType: string }, result: PaymentReconcileResult): Promise<void> {
+  const closed = await prisma.order.updateMany({
+    where: { id: order.id, status: "PENDING", proofImageUrl: null },
+    data: { status: "EXPIRED" },
+  });
+  if (closed.count === 0) return;
+  await releaseOrderPromoHold(order.id);
+  paymentEmitter.emit(order.id, { status: "EXPIRED", planType: order.planType });
+  result.expired.push(order.id);
 }
 
 /** Dicatat sekali per transaksi di webhook_logs agar eksekusi berulang tidak mengirim peringatan yang sama. */
