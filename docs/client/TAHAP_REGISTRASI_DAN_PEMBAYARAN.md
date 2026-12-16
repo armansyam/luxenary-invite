@@ -97,7 +97,7 @@ flowchart TD
        - Jika checkout sudah dikonfirmasi (`checkoutConfirmedAt`) ➔ Return `redirectUrl: "/payment?order=ID"`, `hasPaidOrder: false`.
        - Jika checkout baru terbit ➔ Return `redirectUrl: "/checkout?order=ID"`, `hasPaidOrder: false`.
      - Jika ada transaksi `FAILED` karena ditolak admin (`rejectReason`) ➔ Tetap return `redirectUrl: "/checkout?order=ID"` agar klien melihat alasan penolakan dan mengunggah ulang bukti pembayaran pada tagihan yang sama.
-     - Jika ada transaksi `EXPIRED` (QRIS kedaluwarsa) ➔ Return `redirectUrl: "/checkout?plan=PLAN&msg=order_expired"` untuk pembuatan sesi pembayaran baru.
+     - Jika ada transaksi `EXPIRED` (QRIS kedaluwarsa) ➔ Return `redirectUrl: "/checkout?plan=PLAN&msg=qris_expired"` untuk pembuatan sesi pembayaran baru.
 
 ---
 
@@ -181,13 +181,13 @@ flowchart TD
 #### B. Penanganan Kedaluwarsa (Expired Lifecycle)
 * **Saat Timer Habis (`00:00`):**
   - Gambar QRIS **seketika dilenyapkan dari layar** untuk mencegah pembayaran ke barcode mati.
-  - Kasir memunculkan pesan peringatan: *"QRIS sebelumnya sudah kedaluwarsa. Silakan bayar tagihan baru."*
-  - Tombol bayar kembali aktif untuk meminta kode QRIS baru yang segar.
+  - Begitu notifikasi `expire` Midtrans diterima, order menjadi `EXPIRED` dan halaman menampilkan pesanan dibatalkan/kedaluwarsa.
+  - Pelanggan membuat order baru dari halaman paket.
 * **Jika Pengguna Membayar QRIS Expired di HP:**
   - Gateway (Midtrans) menolak transaksi di aplikasi m-Banking (*"Kode QRIS tidak berlaku"*). Saldo pengguna tidak akan terpotong.
 * **Pencegahan Data Sampah di Database:**
-  - Sistem **tidak membuat invoice baru** saat user mencoba bayar ulang paket yang sama.
-  - Sistem mendaur ulang (*re-use*) record order yang expired tersebut dan mereset statusnya kembali ke `PENDING`.
+  - Selama order masih `PENDING`, bayar ulang paket yang sama memakai order itu, tidak membuat invoice baru.
+  - Order `EXPIRED` tidak dipakai ulang: percobaan berikutnya membuat order baru.
 
 #### C. Pembatalan & Proteksi Celah Waktu (Gateway Cancel Sync)
 * **Sebelum Klik Bayar:** Pengguna bebas berpindah paket (`Ubah`), tidak ada order yang terkirim ke payment gateway.

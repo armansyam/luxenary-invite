@@ -906,7 +906,7 @@ Daftar seluruh dokumen aktif beserta ruang lingkupnya ada di [`docs/README.md`](
 2. **Arsitektur Pemisahan Kasir (`/checkout`) vs Pembayaran Mandiri (`/payment`):**
    - Kasir `/checkout` menangani validasi nomor kontak WhatsApp, preview paket, dan validasi kupon promo dengan mekanisme lock kuota `PromoHold` selama 15 menit menggunakan `SELECT ... FOR UPDATE` (mencegah eksploitasi saat kuota tinggal 1).
    - Setelah tagihan dikonfirmasi, pembeli diarahkan ke `/payment?order=ID`.
-   - `/payment` menyajikan antarmuka pembayaran murni (QRIS dengan SSE realtime listening dan transfer bank manual). Jika sesi QRIS 15 menit habis, pembeli dapat memperbarui QRIS seketika melalui tombol regenerasi tanpa kehilangan diskon promo yang sudah dikunci pada pesanan 24 jam.
+   - `/payment` menyajikan antarmuka pembayaran murni (QRIS dengan SSE realtime listening dan transfer bank manual). QRIS yang habis **membatalkan order** (`EXPIRED`); pelanggan yang masih ingin membayar membuat order baru.
 
 ---
 

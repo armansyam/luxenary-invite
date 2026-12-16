@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: result.failed === 0,
       ...result,
-      message: `${result.checked} order diperiksa, ${result.settled.length} dilunasi, ${result.needsReview.length} perlu ditinjau, ${result.failed} gagal diperiksa.`,
+      message: `${result.checked} order diperiksa, ${result.settled.length} dilunasi, ${result.expired.length} dibatalkan, ${result.needsReview.length} perlu ditinjau, ${result.failed} gagal diperiksa.`,
     });
   } catch (error) {
     return routeError("CronReconcilePayments", error, "Gagal menjalankan rekonsiliasi pembayaran");

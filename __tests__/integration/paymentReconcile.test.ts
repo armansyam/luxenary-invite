@@ -1,6 +1,6 @@
 /**
  * Uang yang masuk tidak boleh hilang dari catatan: rekonsiliasi berkala ke gateway saat webhook tidak pernah sampai, QR
- * habis tidak mematikan tagihan yang belum lewat batas hidupnya, dan perubahan pengaturan admin selalu punya pelaku.
+ * yang habis langsung membatalkan tagihannya, dan perubahan pengaturan admin selalu punya pelaku.
  * (hanya berjalan di database `luxenary_test`)
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
@@ -149,6 +149,31 @@ describe.skipIf(!IS_TEST_DB)("rekonsiliasi pembayaran", () => {
     if (secret !== undefined) process.env.CRON_SECRET = secret;
   });
 
+  describe("penutupan order yang tidak dibayar", () => {
+    const failed = (txId: string | null) => state.statuses.set(txId!, { status: "FAILED" });
+
+    it("notifikasi expire tidak pernah sampai: order ditutup saat rekonsiliasi", async () => {
+      const order = await makeOrder();
+      failed(order.gatewayTxId);
+      const result = await reconcile(order.id);
+      expect(result.expired).toEqual([order.id]);
+      expect(await statusOf(order.id)).toBe("EXPIRED");
+    });
+
+    it("lewat batas 24 jam tanpa sesi gateway: order ditutup", async () => {
+      const order = await makeOrder({ gatewayTxId: null, gatewaySessionExpiresAt: null, expiredAt: new Date(Date.now() - 1000) });
+      expect((await reconcile(order.id)).expired).toEqual([order.id]);
+      expect(await statusOf(order.id)).toBe("EXPIRED");
+    });
+
+    it("order berbukti transfer menunggu admin: tidak ditutup", async () => {
+      const order = await makeOrder({ proofImageUrl: "/uploads/proofs/uji.webp", expiredAt: new Date(Date.now() - 1000) });
+      failed(order.gatewayTxId);
+      expect((await reconcile(order.id)).expired).toEqual([]);
+      expect(await statusOf(order.id)).toBe("PENDING");
+    });
+  });
+
   describe("notifikasi expire dari Midtrans", () => {
     const expire = (orderId: string, tx: string | null) =>
       webhook(
@@ -161,12 +186,10 @@ describe.skipIf(!IS_TEST_DB)("rekonsiliasi pembayaran", () => {
         })
       );
 
-    it("batas hidup order belum lewat: order tetap PENDING dan sesi QR ditandai habis", async () => {
+    it("QRIS habis: order langsung EXPIRED walau batas 24 jam belum lewat", async () => {
       const order = await makeOrder({ gatewaySessionExpiresAt: new Date(Date.now() + 60_000) });
       expect((await expire(order.id, order.gatewayTxId)).status).toBe(200);
-      const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
-      expect(after).toMatchObject({ status: "PENDING", gatewayTxId: order.gatewayTxId });
-      expect(after.gatewaySessionExpiresAt!.getTime()).toBeLessThanOrEqual(Date.now());
+      expect(await statusOf(order.id)).toBe("EXPIRED");
     });
 
     it("batas hidup order sudah lewat: order EXPIRED", async () => {
