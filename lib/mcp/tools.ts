@@ -28,6 +28,7 @@ import { DAY_MS } from "@/lib/lifecycleDates";
 import { resolvePublicAppOrigin } from "@/lib/domainUtils";
 import { invalidateInvitationLookup, masterTemplateCache } from "@/lib/cache";
 import { MCP_SERVER_VERSION, type McpScope } from "./constants";
+import { buildSalesFunnel, summarizeLogLines, type LogGroup } from "./insights";
 
 export interface McpToolDefinition {
   name: string;
@@ -124,6 +125,23 @@ async function scanDiskThemes(): Promise<
     }
   }
   return discovered;
+}
+
+const LOG_TAIL_BYTES = 512 * 1024;
+
+/** Ekor berkas log PM2 di logs/ (error.log, out.log, atau berakhiran nomor instance). */
+async function readLogTail(dir: string, file: string): Promise<string[]> {
+  const handle = await fs.promises.open(path.join(dir, file), "r");
+  try {
+    const { size } = await handle.stat();
+    const length = Math.min(size, LOG_TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    await handle.read(buffer, 0, length, size - length);
+    const lines = buffer.toString("utf-8").split("\n");
+    return size > length ? lines.slice(1) : lines; // baris pertama bisa terpotong
+  } finally {
+    await handle.close();
+  }
 }
 
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
@@ -984,6 +1002,103 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           details: a.details ? a.details.slice(0, 300) : null,
           createdAt: a.createdAt.toISOString(),
         })),
+      };
+    },
+  },
+  {
+    name: "luxvite_get_sales_funnel",
+    description:
+      "Read-only: Corong penjualan pendaftar mandiri dalam N hari (akun → draf → order → konfirmasi bayar → lunas → terbit): berapa yang berhenti di tiap langkah, plus order belum lunas terbaru tanpa data pribadi. Kunjungan situs tidak tercatat di database.",
+    requiredScopes: ["ops:read", "finance:read"],
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", description: "Akun yang dibuat dalam N hari terakhir (1–365, bawaan 30).", minimum: 1, maximum: 365 },
+      },
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const days = clampInt(args.days, 30, 1, 365);
+      const since = new Date(Date.now() - days * DAY_MS);
+      const [users, unpaid] = await Promise.all([
+        prisma.user.findMany({
+          where: { role: "CLIENT", createdAt: { gte: since } },
+          orderBy: { createdAt: "desc" },
+          take: 5000,
+          select: {
+            provisionedByPartnerId: true,
+            invitations: { select: { publishedAt: true } },
+            orders: { select: { status: true, checkoutConfirmedAt: true, proofUploadedAt: true, paidAt: true } },
+          },
+        }),
+        prisma.order.findMany({
+          where: { status: { in: ["PENDING", "EXPIRED"] }, createdAt: { gte: since } },
+          orderBy: { createdAt: "desc" },
+          take: 15,
+          select: {
+            status: true,
+            planType: true,
+            orderType: true,
+            amount: true,
+            paymentMethod: true,
+            checkoutConfirmedAt: true,
+            proofUploadedAt: true,
+            createdAt: true,
+          },
+        }),
+      ]);
+
+      return {
+        generatedAt: new Date().toISOString(),
+        periodDays: days,
+        ...buildSalesFunnel(users),
+        truncated: users.length === 5000,
+        unpaidOrders: unpaid.map((o) => ({
+          status: o.status,
+          planType: o.planType,
+          orderType: o.orderType,
+          amount: Number(o.amount),
+          paymentMethod: o.paymentMethod,
+          paymentConfirmed: Boolean(o.checkoutConfirmedAt),
+          proofUploaded: Boolean(o.proofUploadedAt),
+          createdAt: o.createdAt.toISOString(),
+        })),
+        note: "Jumlah pengunjung sebelum membuat akun ada di Google Analytics, bukan di database.",
+      };
+    },
+  },
+  {
+    name: "luxvite_get_server_logs",
+    description:
+      "Read-only: Galat dan peringatan aplikasi dari log server, digabung per masalah dengan jumlah kejadian. Email, nomor, token, dan IP disensor; jejak tumpukan tidak disertakan.",
+    requiredScopes: ["ops:read"],
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        hours: { type: "integer", description: "Rentang jam ke belakang (1–168, bawaan 24).", minimum: 1, maximum: 168 },
+        limit: { type: "integer", description: "Jumlah masalah unik (1–40, bawaan 20).", minimum: 1, maximum: 40 },
+      },
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const hours = clampInt(args.hours, 24, 1, 168);
+      const limit = clampInt(args.limit, 20, 1, 40);
+      const since = new Date(Date.now() - hours * 3600_000);
+      const dir = path.join(/*turbopackIgnore: true*/ process.cwd(), "logs");
+      const files = (await fs.promises.readdir(dir).catch(() => [] as string[])).filter((f) => /^(error|out)(-\d+)?\.log$/.test(f));
+      const issues: LogGroup[] = [];
+      for (const file of files) {
+        issues.push(...summarizeLogLines(await readLogTail(dir, file), { since, limit, errorFile: file.startsWith("error") }));
+      }
+      issues.sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? "") || b.count - a.count);
+      return {
+        generatedAt: new Date().toISOString(),
+        periodHours: hours,
+        logFiles: files,
+        issues: issues.slice(0, limit),
+        note: files.length === 0 ? "Berkas log tidak ditemukan di folder logs/ aplikasi." : "Hanya bagian akhir tiap berkas log (512 KB) yang dibaca.",
       };
     },
   },
