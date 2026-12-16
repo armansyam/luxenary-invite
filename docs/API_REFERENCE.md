@@ -124,7 +124,7 @@ Memerlukan sesi aktif klien (`role: CLIENT` atau Admin Remote Session):
 |:---:|---|---|
 | `POST` | `/api/payments/checkout` | Membuat tagihan baru (charge QRIS Core API Midtrans, fallback URL Snap, atau transfer manual). |
 | `POST` | `/api/payments/checkout/confirm` | Mengonfirmasi pesanan dan mengunci diskon kupon promo (reservasi PromoHold 15 menit). |
-| `POST` | `/api/payments/qris/regenerate` | Me-regenerasi sesi invoice QRIS baru jika 15 menit kedaluwarsa tanpa mereset pesanan atau diskon. |
+| `POST` | `/api/payments/qris/regenerate` | Menerbitkan sesi QRIS baru untuk order yang masih `PENDING` (mis. sesi lama dibatalkan karena ganti kupon). Order yang QRIS-nya sudah habis berstatus `EXPIRED` dan ditolak; buat order baru. |
 | `POST` | `/api/payments/upgrade` | Menghitung selisih harga dan membuat invoice kenaikan paket langganan. |
 | `GET` | `/api/payments/status-stream/{orderId}` | Long-polling / SSE stream status lunas invoice di kasir ditenagai PostgreSQL LISTEN/NOTIFY. |
 | `POST` | `/api/webhook/midtrans` | Webhook HTTP callback notifikasi pembayaran resmi Midtrans. |
@@ -247,7 +247,7 @@ Memerlukan autentikasi admin (`role: ADMIN` atau `SUPER_ADMIN`):
 Endpoint otomatis yang dipanggil oleh Crontab Linux dengan proteksi `CRON_SECRET` (kegagalan total/parsial otomatis mengirim email peringatan ke seluruh `SUPER_ADMIN` via `sendCronFailureAlertEmail`):
 - `POST /api/cron/cleanup`: Pembersihan data kadaluarsa, verifikasi arsip NAS sebelum `purgeGuestMemories` + `$transaction`, daur ulang subdomain, dan penghapusan Free Draft melewati `retention_free_draft_days` (bawaan 14 hari).
 - `POST /api/cron/backup`: Pencadangan database PostgreSQL harian otomatis (`pg_dump` format custom `.dump`, rotasi `backup_retention_count`, hanya menerima `POST`).
-- `POST /api/cron/reconcile-payments`: Tiap 10 menit (`scripts/cron-reconcile.sh`), mencocokkan order `PENDING`/`EXPIRED` yang sesi gateway-nya berakhir dalam 24 jam terakhir dengan status Midtrans. Hanya `CRON_SECRET`, tanpa jalur sesi admin.
+- `POST /api/cron/reconcile-payments`: Tiap 10 menit (`scripts/cron-reconcile.sh`), mencocokkan order `PENDING`/`EXPIRED` yang sesi gateway-nya berakhir dalam 24 jam terakhir dengan status Midtrans, lalu membatalkan (`EXPIRED`) order tanpa bukti transfer yang pembayarannya habis/gagal atau lewat batas 24 jam. Hanya `CRON_SECRET`, tanpa jalur sesi admin.
 
 ---
 
