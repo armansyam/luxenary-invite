@@ -21,6 +21,7 @@ import { THEME_EVENT_FOLDERS, THEME_STYLES, eventFolderOf, masterDir, masterPath
 import { isSafePathSegment } from "@/lib/fsSafe";
 import { shareFile } from "@/lib/sharedFiles";
 import { getCatalogMediaSlots } from "@/lib/themeMediaSlotsCatalog";
+import { parseThemeMediaSlots, validateThemeMediaSlots } from "@/lib/themeMediaSlots";
 import { THEME_MAP } from "@/lib/renderTemplate";
 import { wibMonthStart, wibParts } from "@/lib/financePeriods";
 import { ADDON_KINDS, splitOrderRevenue } from "@/lib/orderRevenueSplit";
@@ -125,6 +126,9 @@ async function scanDiskThemes(): Promise<
   }
   return discovered;
 }
+
+/** Penanda tema yang diterbitkan tim AI lewat MCP; hanya tema ini yang boleh ditarik kembali lewat MCP. */
+const MCP_PUBLISHED_SERIES = "AI_LAB";
 
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
@@ -1235,6 +1239,83 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         previewUrl: `${appOrigin}/demo/${slug}`,
         adminReviewUrl: `${appOrigin}/admin?tab=themes`,
         masterEditorUrl: `${appOrigin}/admin/master-editor?id=${slug}`,
+      };
+    },
+  },
+  {
+    name: "luxvite_set_theme_active",
+    description:
+      "Write non-finansial (ops:write): Menerbitkan draf tema buatan tim AI (series DRAFT_REVIEW) ke katalog publik, atau menariknya kembali menjadi draf. Hanya draf MCP; tema bawaan, tema admin, dan tema Theme Builder ditolak. Mengaktifkan wajib menyertakan deklarasi slot media (mediaSlots) bila tema belum punya, plus nama pemeriksa QA (reviewedBy). Menonaktifkan hanya untuk tema yang dulu diterbitkan lewat alat ini.",
+    requiredScopes: ["ops:write"],
+    readOnly: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        themeId: { type: "string", description: "Slug tema." },
+        active: { type: "boolean", description: "true = terbitkan ke katalog, false = tarik kembali ke draf." },
+        reviewedBy: { type: "string", description: "Nama pemeriksa QA yang meluluskan tema (wajib saat menerbitkan)." },
+        mediaSlots: {
+          type: "object",
+          description: "Deklarasi slot foto yang benar-benar tampil, mis. {\"HOME\":{\"places\":[\"Sampul\"]}}. Wajib bila tema belum punya deklarasi.",
+        },
+      },
+      required: ["themeId", "active"],
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const themeId = String(args.themeId ?? "").trim().toLowerCase();
+      const active = args.active === true;
+      if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(themeId) || !isSafePathSegment(themeId)) {
+        throw new Error("themeId tidak valid.");
+      }
+      const theme = await prisma.theme.findUnique({
+        where: { id: themeId },
+        select: { id: true, name: true, isActive: true, series: true, eventType: true, category: true, builderSpec: true, mediaSlots: true },
+      });
+      if (!theme) throw new Error(`Tema '${themeId}' tidak ditemukan.`);
+      if (theme.builderSpec !== null || Object.prototype.hasOwnProperty.call(THEME_MAP, themeId)) {
+        throw new Error("Hanya draf buatan tim AI yang bisa diatur lewat alat ini.");
+      }
+
+      if (!active) {
+        if (!theme.isActive) return { success: true, id: themeId, isActive: false, unchanged: true };
+        if (theme.series !== MCP_PUBLISHED_SERIES) {
+          throw new Error("Tema ini tidak diterbitkan lewat alat ini; menonaktifkannya hanya lewat panel admin.");
+        }
+        await prisma.theme.update({ where: { id: themeId }, data: { isActive: false, series: "DRAFT_REVIEW" } });
+      } else {
+        if (theme.isActive) return { success: true, id: themeId, isActive: true, unchanged: true };
+        if (theme.series !== "DRAFT_REVIEW") throw new Error("Hanya draf tim AI (DRAFT_REVIEW) yang bisa diterbitkan lewat alat ini.");
+        const reviewedBy = String(args.reviewedBy ?? "").trim().slice(0, 60);
+        if (!reviewedBy) throw new Error("reviewedBy wajib diisi: nama pemeriksa QA yang meluluskan tema.");
+        if (!fs.existsSync(masterPathOf(theme.eventType, theme.category, themeId))) {
+          throw new Error("Berkas master tema tidak ada di disk.");
+        }
+        let slots = parseThemeMediaSlots(theme.mediaSlots);
+        if (args.mediaSlots !== undefined) {
+          const checked = validateThemeMediaSlots(args.mediaSlots);
+          if (!checked.ok) throw new Error(checked.error);
+          slots = checked.value;
+        }
+        if (!slots) throw new Error("Tema aktif wajib punya deklarasi slot media. Sertakan mediaSlots.");
+        await prisma.theme.update({
+          where: { id: themeId },
+          data: { isActive: true, series: MCP_PUBLISHED_SERIES, mediaSlots: slots as Prisma.InputJsonValue },
+        });
+      }
+
+      masterTemplateCache.clear();
+      try {
+        for (const p of ["/api/public/themes", "/demo", "/admin"]) revalidatePath(p);
+      } catch {
+        // revalidatePath hanya aktif dalam request runtime Next.js
+      }
+      return {
+        success: true,
+        id: themeId,
+        name: theme.name,
+        isActive: active,
+        catalogUrl: `${resolvePublicAppOrigin()}/demo/${themeId}`,
       };
     },
   },
