@@ -438,9 +438,9 @@ describe("Remote MCP Server (/api/mcp) — Auth, RBAC, Tools, Resources & Rate L
       await prisma.theme.create({ data: { id: slug, name: "Terbit Uji", category: "modern", series: "DRAFT_REVIEW", eventType: "WEDDING", isActive: false, sortOrder: 9998 } });
       await prisma.theme.create({ data: { id: adminId, name: "Admin Uji", category: "modern", series: "Modern", eventType: "WEDDING", isActive: true, sortOrder: 9999 } });
 
-      expect((await call({ themeId: slug, active: true, mediaSlots: { HOME: { places: ["Sampul"] } } })).isError).toBe(true);
+      expect((await call({ themeId: slug, active: true, mediaSlots: { HOME_PHOTO: { places: ["Sampul"] } } })).isError).toBe(true);
       expect((await call({ themeId: slug, active: true, reviewedBy: "Dimas" })).isError).toBe(true);
-      const ok = await call({ themeId: slug, active: true, reviewedBy: "Dimas", mediaSlots: { HOME: { places: ["Sampul"] } } });
+      const ok = await call({ themeId: slug, active: true, reviewedBy: "Dimas", mediaSlots: { HOME_PHOTO: { places: ["Sampul"] } } });
       expect(ok.isError).toBe(false);
       expect(await prisma.theme.findUniqueOrThrow({ where: { id: slug } })).toMatchObject({ isActive: true, series: "AI_LAB" });
 
