@@ -417,6 +417,45 @@ describe("Remote MCP Server (/api/mcp) — Auth, RBAC, Tools, Resources & Rate L
     }
   });
 
+  it("luxvite_set_theme_active menerbitkan dan menarik draf tim AI saja, wajib pemeriksa dan deklarasi slot", async () => {
+    const gen = generateMcpApiKey();
+    const row = await prisma.mcpApiKey.create({
+      data: { name: "Test Theme Publish Key", department: "DEPT_2_THEMES", keyPrefix: gen.keyPrefix, keyHash: gen.keyHash, scopes: ["ops:write"] },
+    });
+    createdKeyIds.push(row.id);
+    const slug = `vitest-mcp-terbit-${Date.now()}`;
+    const adminId = `vitest-mcp-admin-${Date.now()}`;
+    const masterPath = path.join(process.cwd(), "themes", "wedding", "modern", `${slug}.html`);
+    const call = async (args: Record<string, unknown>) => {
+      const res = await mcpPost(
+        makeMcpReq({ jsonrpc: "2.0", id: 61, method: "tools/call", params: { name: "luxvite_set_theme_active", arguments: args } }, gen.rawKey)
+      );
+      return (await res.json()).result as { isError: boolean; content: { text: string }[] };
+    };
+    try {
+      fs.mkdirSync(path.dirname(masterPath), { recursive: true });
+      fs.writeFileSync(masterPath, "<!DOCTYPE html><html><body>uji</body></html>");
+      await prisma.theme.create({ data: { id: slug, name: "Terbit Uji", category: "modern", series: "DRAFT_REVIEW", eventType: "WEDDING", isActive: false, sortOrder: 9998 } });
+      await prisma.theme.create({ data: { id: adminId, name: "Admin Uji", category: "modern", series: "Modern", eventType: "WEDDING", isActive: true, sortOrder: 9999 } });
+
+      expect((await call({ themeId: slug, active: true, mediaSlots: { HOME_PHOTO: { places: ["Sampul"] } } })).isError).toBe(true);
+      expect((await call({ themeId: slug, active: true, reviewedBy: "Dimas" })).isError).toBe(true);
+      const ok = await call({ themeId: slug, active: true, reviewedBy: "Dimas", mediaSlots: { HOME_PHOTO: { places: ["Sampul"] } } });
+      expect(ok.isError).toBe(false);
+      expect(await prisma.theme.findUniqueOrThrow({ where: { id: slug } })).toMatchObject({ isActive: true, series: "AI_LAB" });
+
+      expect((await call({ themeId: adminId, active: false })).isError).toBe(true);
+      expect((await prisma.theme.findUniqueOrThrow({ where: { id: adminId } })).isActive).toBe(true);
+      expect((await call({ themeId: "kalandra", active: false })).isError).toBe(true);
+
+      expect((await call({ themeId: slug, active: false })).isError).toBe(false);
+      expect(await prisma.theme.findUniqueOrThrow({ where: { id: slug } })).toMatchObject({ isActive: false, series: "DRAFT_REVIEW" });
+    } finally {
+      fs.rmSync(masterPath, { force: true });
+      await prisma.theme.deleteMany({ where: { id: { in: [slug, adminId] } } });
+    }
+  });
+
   it("kupon tim AI (marketing:write) hanya dibuat dalam batas admin, menolak margin tipis, dan tidak bisa menyentuh kupon admin", async () => {
     const gen = generateMcpApiKey();
     const row = await prisma.mcpApiKey.create({
